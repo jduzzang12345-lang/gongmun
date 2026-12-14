@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공문서 작성 도우미</title>
+<meta name="claude:search" content="사용법 탭에서 예시를 단계별로 따라 해 볼 수 있고, 엑셀 표 탭에서 엑셀 표를 붙여넣거나 행사 진행표·추진 일정표·보고자 칸·순서도 양식을 불러와 공문 양식 표로 바꿔 한글에 붙일 수 있습니다. 제목 상자, Ⅰ Ⅱ 소제목, 참고 머리, 글상자 서식도 넣을 수 있습니다. 보고서와 공문 문장을 붙여넣고 버튼 한 번으로 □○-※ 개조식 글머리, 금액 한글화, 만나이, 공문식 날짜, 순번, 줄 정리, 정렬, 다중 교체를 적용하는 문서 서식 도구입니다. 마크다운(AI 답변)을 보고서 개조식으로 바꾸고, 선택한 숫자의 합계를 바로 보여주며, 증감률 계산, 당첨자 뽑기와 팀 나누기, 특수문자 넣기를 제공합니다. 왼쪽은 편집기, 오른쪽은 한글 보고서처럼 보이는 미리보기로, 서식째 복사할 수 있고, Claude 데스크톱 앱에서 컴퓨터용 앱으로 설치할 수 있습니다.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="공문 도우미">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0c1714);--ink:light-dark(#10201c,#e8efe9);--mute:light-dark(#5a6b66,#98aaa3);
+--deep:#00463c;--lime:#e6f5c8;--coral:#ff6f59;
+--line:light-dark(#d9e2de,#24352f);--card:light-dark(#f4f8f5,#13221d);--btn:light-dark(#ffffff,#172a24);--btnh:light-dark(#e6f5c8,#1f3a31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.in{max-width:1400px;margin:0 auto}
+header{background:var(--deep);color:#fff;padding-block:22px 0}
+header .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px}
+h1{font:800 clamp(28px,4vw,42px)/1.05 "Noto Sans KR",sans-serif;margin:0;letter-spacing:-.02em}
+#app button{font:700 15px "Noto Sans KR",sans-serif;background:var(--coral);color:#1a0b07;border:0;border-radius:10px;padding:10px 18px;min-height:44px;cursor:pointer}
+header p{margin:6px 0 0;color:var(--lime);font-size:16px}
+.tabs{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+.tabs button{flex:none;font:500 15px "Noto Sans KR",sans-serif;color:#cfe3da;background:transparent;border:0;border-radius:10px 10px 0 0;padding:12px 16px;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:700}
+.tabs button:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.tools{padding-block:14px 6px}
+.grid{display:flex;flex-wrap:wrap;gap:8px}
+.tool{font:500 15px "Noto Sans KR",sans-serif;color:var(--ink);background:var(--btn);border:1.5px solid var(--line);border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.tool b{font-size:18px;font-weight:700}
+.tool:hover{background:var(--btnh);border-color:var(--deep)}
+.tool.k{background:var(--deep);color:#fff;border-color:var(--deep)}
+.opt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;color:var(--mute);font-size:14px}
+input,select,textarea{font:16px "Noto Sans KR",sans-serif;color:var(--ink);background:var(--btn);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+input[type=number]{width:7em}
+.guide{width:100%}
+.guide .lead{margin:0 0 12px;font-size:16px}
+.guide .lead b{color:var(--deep)}
+:root[data-theme=dark] .guide .lead b{color:var(--lime)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .guide .lead b{color:var(--lime)}}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.steps li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 10px;align-items:start;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px}
+.steps li.done{border-color:var(--deep)}
+.steps .n{grid-row:span 3;width:36px;height:36px;border-radius:50%;background:var(--deep);color:#fff;display:grid;place-items:center;font:700 17px "Inter Tight","Noto Sans KR",sans-serif}
+.steps li.done .n{background:var(--coral);color:#1a0b07}
+.steps h4{margin:0;font-size:16px}
+.steps p{margin:0;font-size:14px;color:var(--mute)}
+.steps .go{justify-self:start;margin-top:6px;font:700 14px "Noto Sans KR",sans-serif;background:var(--deep);color:#fff;border:0;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
+.steps li.done .go{background:var(--btn);color:var(--ink);border:1.5px solid var(--line)}
+.xl{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px}
+.xl h4{margin:0 0 6px;font-size:15px;color:var(--mute)}
+.xl textarea{width:100%;min-height:210px;resize:vertical;font:14px/1.5 ui-monospace,"Noto Sans KR",monospace;white-space:pre;tab-size:12}
+.xl .note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.xo{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px;margin-bottom:10px}
+.xo label{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+.xo input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--deep)}
+.xo input[type=text]{width:9.5em}
+.xo select{min-width:0}
+.xp{background:#fff;color:#000;border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto}
+.xp table{min-width:100%}
+.xb{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+@media(max-width:900px){.xl{grid-template-columns:minmax(0,1fr)}}
+.hint{min-height:1.6em;margin:10px 0 0;color:var(--mute);font-size:14px}
+.hint b{color:var(--ink)}
+main{padding-block:8px 28px}
+.panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px}
+.pane{display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ph h2{font-size:15px;margin:0;color:var(--mute);font-weight:700}
+.ph .acts{display:flex;gap:6px;flex-wrap:wrap}
+.sm{font:500 14px "Noto Sans KR",sans-serif;color:var(--ink);background:var(--btn);border:1.5px solid var(--line);border-radius:8px;padding:6px 12px;min-height:40px;cursor:pointer}
+.sm:hover{border-color:var(--deep)}
+.sm.k{background:var(--coral);border-color:var(--coral);color:#1a0b07;font-weight:700}
+#ed{width:100%;flex:1;min-height:520px;resize:vertical;font:16px/1.75 "Noto Sans KR",ui-monospace,sans-serif;padding:16px;border-radius:12px;tab-size:2;white-space:pre-wrap}
+.status{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);min-height:44px;align-items:center;background:var(--card);border-radius:10px;padding:6px 12px}
+.status strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.paper{flex:1;min-height:520px;background:#fff;color:#111;border:1px solid var(--line);border-radius:12px;padding:clamp(18px,3vw,40px);box-shadow:0 1px 0 var(--line),0 12px 30px -18px rgba(0,40,30,.35);overflow:auto}
+.paper div{font-family:"휴먼명조","Noto Serif KR",serif;font-size:15px;line-height:1.7;word-break:keep-all;overflow-wrap:break-word}
+.paper .t{border:2px solid #222;background:#e9eef8;text-align:center;font:700 19px "Noto Sans KR",sans-serif;padding:10px;margin-bottom:18px}
+.paper .l1{font:700 16.5px "Noto Sans KR",sans-serif;margin-top:16px;padding-left:1.25em;text-indent:-1.25em}
+.paper .l2{padding-left:2em;text-indent:-1em;margin-top:4px}
+.paper .l3{padding-left:3em;text-indent:-.9em}
+.paper .nt{font-family:"맑은 고딕","Noto Sans KR",sans-serif;font-size:13.5px;padding-left:3.6em;text-indent:-1.2em;color:#333}
+.paper .p{padding-left:1em}
+.paper .raw{text-indent:0;padding:0}
+.paper .gap{height:.6em}
+.paper .end{text-align:right;font-weight:700}
+.paper .empty{color:#888;font-family:"Noto Sans KR",sans-serif}
+.extras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.box{background:var(--card);border-radius:14px;padding:18px}
+.box h3{margin:0 0 4px;font-size:18px}
+.box p{margin:0 0 12px;color:var(--mute);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.row input{flex:1 1 7em}
+.out{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;font-size:15px;white-space:pre-wrap;margin-bottom:8px}
+.out em{font-style:normal;color:var(--coral);font-weight:700}
+#names{width:100%;min-height:110px;resize:vertical}
+.chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
+.chars button{min-height:44px;font:18px "Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;cursor:pointer}
+.chars button:hover{border-color:var(--deep);background:var(--btnh)}
+footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--mute);font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--deep);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media(max-width:1000px){.extras{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.mbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--deep);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));gap:8px}
+.mbar button{flex:1;min-height:48px;border:0;border-radius:10px;font:700 15px "Noto Sans KR",sans-serif;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+.mbar .k{background:var(--coral);color:#1a0b07}
+@media(max-width:760px){.panes,.extras{grid-template-columns:minmax(0,1fr)}#ed,.paper{min-height:300px}
+ header{padding-block:12px 0}header p{display:none}h1{font-size:26px}
+ .tabs{margin-top:10px}.tabs button{padding:10px 12px}
+ .tools{padding-block:10px 2px}
+ #tg{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}#tg .tool{flex:none}#tg .guide,#tg .xl{flex:1 0 100%}
+ .mbar{display:flex}body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+ .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}footer{padding-bottom:16px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="in">
+  <div class="top">
+   <div>
+    <h1>공문서 작성 도우미</h1>
+    <p>글을 붙여넣고, 고칠 줄을 드래그한 뒤 버튼을 누르세요. 선택이 없으면 문서 전체에 적용됩니다.</p>
+   </div>
+   <div id="app"></div>
+  </div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+ </div>
+</header>
+
+<section class="band tools">
+ <div class="in">
+  <div class="grid" id="tg"></div>
+  <div class="opt" id="opt"></div>
+  <p class="hint" id="hint">버튼에 마우스를 올리면 예시가 보입니다.</p>
+ </div>
+</section>
+
+<main class="band">
+ <div class="in">
+  <div class="panes">
+   <div class="pane">
+    <div class="ph"><h2>편집</h2>
+     <div class="acts">
+      <button class="sm" id="undo" title="Ctrl+Z">되돌리기</button>
+      <button class="sm" id="redo" title="Ctrl+Y">다시</button>
+      <button class="sm" id="sample">예시 불러오기</button>
+      <button class="sm" id="clear">비우기</button>
+     </div>
+    </div>
+    <textarea id="ed" spellcheck="false" aria-label="문서 편집"></textarea>
+    <div class="status" id="st"></div>
+   </div>
+   <div class="pane">
+    <div class="ph"><h2>미리보기 · 한글/워드에 붙이면 서식 유지</h2>
+     <div class="acts">
+      <button class="sm" id="cpt">글자만 복사</button>
+      <button class="sm k" id="cph">서식째 복사</button>
+     </div>
+    </div>
+    <div class="paper" id="pv"></div>
+   </div>
+  </div>
+
+  <div class="extras">
+   <section class="box">
+    <h3>증감 계산</h3>
+    <p>이전·이후 값을 넣으면 보고서 문구가 만들어집니다.</p>
+    <div class="row"><input id="a" inputmode="decimal" value="1,250" aria-label="이전 값"><span>→</span><input id="b" inputmode="decimal" value="1,480" aria-label="이후 값"></div>
+    <div class="row"><input id="u" value="백만원" aria-label="단위" style="flex:0 1 7em"><label><input type="checkbox" id="pp"> 비율(%p)</label></div>
+    <div class="out" id="dout"></div>
+    <button class="sm" id="dins">편집기에 넣기</button>
+   </section>
+   <section class="box">
+    <h3>당첨자 뽑기 · 팀 나누기</h3>
+    <p>한 줄에 한 명씩, 또는 쉼표로 구분하세요.</p>
+    <textarea id="names" aria-label="명단">김민준, 이서연, 박도윤, 최하은, 정시우, 강지아, 조하준, 윤서아, 장은우, 임수아</textarea>
+    <div class="row">
+     <select id="dm" aria-label="방식"><option value="w">당첨자</option><option value="t">팀</option></select>
+     <input type="number" id="dn" value="3" min="1" aria-label="수">
+     <button class="sm k" id="draw">뽑기</button>
+    </div>
+    <div class="out" id="rout">명단 예시입니다.</div>
+   </section>
+   <section class="box">
+    <h3>특수문자</h3>
+    <p>누르면 편집기 커서 위치에 들어갑니다.</p>
+    <div class="chars" id="chars"></div>
+   </section>
+  </div>
+ </div>
+</main>
+<footer class="band"><div class="in">작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const ed=$('#ed'),pv=$('#pv');
+const touch=matchMedia('(hover:none)').matches;
+const foc=()=>{if(!touch)ed.focus()};
+const HINT=touch?'버튼을 누르면 무엇이 바뀌는지 여기에 보입니다. 버튼 줄은 옆으로 밀어서 더 볼 수 있습니다.':'버튼에 마우스를 올리거나 포커스하면 예시가 보입니다.';
+const DAY='일월화수목금토';
+const GANA='가나다라마바사아자차카타파하';
+const CIRC='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+const BUL=/^(\s*)(□|■|○|●|◦|-|–|·|※|\*|ㅇ)\s+/;
+const MK=/^\s*(\[(제목|참고\s*\d*|글상자)\]\s*|[Ⅰ-Ⅻ]\.\s*)/;
+const ROM='ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ';
+const renum=v=>{let k=0;return v.replace(/^(\s*)[Ⅰ-Ⅻ]\.\s*/gm,(m,w)=>w+ROM[Math.min(k++,11)]+'. ')};
+const NUM=/^(\s*)(\d{1,3}[.)]|[가-하][.)]|\([0-9]{1,3}\)|\([가-하]\)|[①-⑳])\s+/;
+const pad=n=>String(n);
+const fmtD=d=>`${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.(${DAY[d.getDay()]})`;
+const fmtS=d=>`${d.getMonth()+1}. ${d.getDate()}.(${DAY[d.getDay()]})`;
+const comma=s=>{const [i,f]=String(s).replace(/,/g,'').split('.');return i.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(f!==undefined?'.'+f:'')};
+const num=s=>parseFloat(String(s).replace(/,/g,''));
+function kor(s){
+ s=String(s).replace(/\D/g,'').replace(/^0+/,'');if(!s)return'영';
+ const d='영일이삼사오육칠팔구',u=['천','백','십',''],big=['','만','억','조','경'];let out='';
+ for(let i=0;s.length>0;i++){const g=s.slice(-4).padStart(4,'0');s=s.slice(0,-4);let p='';
+  for(let j=0;j<4;j++){const c=+g[j];if(c)p+=d[c]+u[j]}
+  if(p)out=p+big[i]+out}
+ return out}
+function mkDate(y,m,d){const x=new Date(+y,+m-1,+d);return x.getMonth()===+m-1&&x.getDate()===+d?x:null}
+function ageOf(b){const t=new Date();let a=t.getFullYear()-b.getFullYear();if(t.getMonth()<b.getMonth()||(t.getMonth()===b.getMonth()&&t.getDate()<b.getDate()))a--;return a}
+
+/* ---- line helpers ---- */
+const mapLines=f=>s=>s.split('\n').map((l,i)=>l.trim()?f(l,i):l).join('\n');
+const strip=l=>l.replace(BUL,'$1').replace(NUM,'$1').trimStart();
+const bullet=(b,ind)=>mapLines(l=>ind+b+' '+strip(l));
+let cnt=0;
+const numberer=t=>s=>{cnt=0;return mapLines(l=>{const m=l.match(/^\s*/)[0];const body=l.replace(NUM,'$1').trimStart();cnt++;
+ const n=cnt,g=GANA[(n-1)%14];
+ const p={'1.':n+'.','가.':g+'.','1)':n+')','가)':g+')','(1)':'('+n+')','(가)':'('+g+')','①':CIRC[(n-1)%20]}[t];
+ return m+p+' '+body})(s)};
+const sortL=cmp=>s=>{const ls=s.split('\n').filter(l=>l.trim());return ls.sort(cmp).join('\n')};
+const key=l=>strip(l);
+
+/* markdown / AI answer → 개조식 */
+function md(s){
+ const out=[];let first=true;
+ for(let l of s.split('\n')){
+  l=l.replace(/\*\*(.+?)\*\*/g,'$1').replace(/__(.+?)__/g,'$1').replace(/`([^`]+)`/g,'$1').replace(/\s+$/,'');
+  if(/^\s*(---+|\*\*\*+)\s*$/.test(l))continue;
+  if(!l.trim()){if(out.length&&out[out.length-1]!=='')out.push('');continue}
+  let m;
+  if(m=l.match(/^#\s+(.*)/)){out.push(m[1]);first=false;continue}
+  if(m=l.match(/^#{2}\s+(.*)/)){out.push('□ '+m[1].replace(/^\d+[.)]\s*/,''));continue}
+  if(m=l.match(/^#{3,}\s+(.*)/)){out.push(' ○ '+m[1].replace(/^\d+[.)]\s*/,''));continue}
+  if(m=l.match(/^>\s?(.*)/)){out.push('   ※ '+m[1]);continue}
+  if(m=l.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)/)){const lv=Math.floor(m[1].replace(/\t/g,'  ').length/2);
+   out.push(lv===0?' ○ '+m[3]:lv===1?'  - '+m[3]:'   · '+m[3]);continue}
+  out.push(l.trim());first=false}
+ while(out[0]==='')out.shift();
+ return out.join('\n').replace(/\n{3,}/g,'\n\n')}
+
+/* ---- tools ---- */
+const opt={pre:'',suf:'',find:'',rep:'',pairs:'붙임=첨부\n하였음=함'};
+const T=[
+ {tab:'글머리·서식',items:[
+  {l:'제목',k:1,h:'선택한 줄을 테두리 있는 보고서 제목 상자로 (첫 줄은 표시 없이도 제목이 됩니다)',f:mapLines(l=>'[제목] '+strip(l.replace(MK,'')))},
+  {l:'<b>Ⅰ</b> 소제목',k:1,h:'추진 배경 → Ⅰ. 추진 배경 (남색 번호 칸 + 밑줄, 번호는 문서 전체에서 자동으로 Ⅰ Ⅱ Ⅲ)',f:mapLines(l=>'Ⅰ. '+strip(l.replace(MK,''))),post:renum},
+  {l:'참고 □',h:'참고자료 위쪽 머리 서식: [참고] 자료 제목 → 참고 1 칸 + 제목 (여러 개면 번호 자동)',f:mapLines(l=>'[참고] '+strip(l.replace(MK,'')))},
+  {l:'글상자',h:'선택한 줄을 위아래 굵은 선 상자로 묶습니다 (요약·핵심 문장). 이어진 줄은 한 상자로',f:mapLines(l=>'[글상자] '+l.replace(MK,'').trim())},
+  {l:'<b>□</b> 큰 항목',h:'교육 개요 → □ 교육 개요',f:bullet('□','')},
+  {l:'<b>○</b> 주요내용',h:'주요내용 → ␣○ 주요내용 (한 칸 들여씀)',f:bullet('○',' ')},
+  {l:'<b>-</b> 세부내용',h:'세부내용 → ␣␣- 세부내용',f:bullet('-','  ')},
+  {l:'<b>※</b> 참고',h:'참고내용 → ␣␣␣※ 참고내용 (작은 고딕)',f:bullet('※','   ')},
+  {l:'<b>*</b> 주석',h:'주석내용 → ␣␣␣* 주석내용',f:bullet('*','   ')},
+  {l:'글머리 지우기',h:'□ ○ - ※ * , 순번, 제목·소제목·참고·글상자 표시를 모두 떼어냅니다',f:mapLines(l=>strip(l.replace(MK,''))),post:renum},
+  {l:'( ) 괄호',h:'세부 설명 → (세부 설명)',f:s=>s.split('\n').map(l=>l.trim()?l.replace(/^(\s*)(.*?)(\s*)$/,'$1($2)$3'):l).join('\n'),inline:1},
+  {l:'「 」 낫표',h:'사업명 → 「사업명」',f:s=>'「'+s.trim()+'」',inline:1},
+  {l:'끝.',h:'문서 마지막 줄 뒤에 두 칸 띄우고 "끝." 을 붙입니다',whole:1,f:s=>s.replace(/\s*(끝\.)?\s*$/,'')+'  끝.'},
+  {l:'AI 답변 → 개조식',k:1,h:'ChatGPT·Claude 답변(마크다운)의 #, ##, -, ** 를 □ ○ - ※ 보고서 형식으로 바꿉니다',f:md},
+ ]},
+ {tab:'숫자·날짜',items:[
+  {l:'금액 한글화',k:1,won:1,h:'12340 → 금12,340원(금일만이천삼백사십원)',inline:1,f:s=>s.replace(/(?<![\d.])(\d[\d,]*)(?![\d.])\s*원?/g,(m,n)=>`금${comma(n)}원(금${kor(n)}원)`)},
+  {l:'만나이',h:'930705 → 930705(만 나이) · 8자리 19930705 도 됩니다',inline:1,f:s=>s.replace(/(?<!\d)(\d{2}|\d{4})(\d{2})(\d{2})(?!\d)(?!\s*\()/g,(m,y,mo,d)=>{
+   if(y.length===2){const cy=new Date().getFullYear()%100;y=(+y>cy?'19':'20')+y}
+   const b=mkDate(y,mo,d);return b?`${m}(${ageOf(b)})`:m})},
+  {l:'공문 날짜',k:1,h:'20260101, 2026-01-01, 2026.1.1, 2026년 1월 1일 → 2026. 1. 1.(목) · 여러 개 한꺼번에',inline:1,f:s=>s.replace(/(?<!\d)((?:19|20)\d{2})(?:(\d{2})(\d{2})|\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*(?:일|\.)?)(?:\s*\([월화수목금토일]\))?(?!\d)/g,(m,y,a,b,c,d)=>{const x=mkDate(y,a||c,b||d);return x?fmtD(x):m})},
+  {l:'콤마 넣기',h:'1234567 → 1,234,567',inline:1,f:s=>s.replace(/(?<![\d.,])\d{4,}(\.\d+)?(?![\d,])/g,m=>comma(m))},
+  {l:'콤마 빼기',h:'1,234,567 → 1234567',inline:1,f:s=>s.replace(/(\d),(?=\d{3})/g,'$1')},
+  {l:'오늘',h:'커서 위치에 오늘 날짜: '+fmtD(new Date()),ins:()=>fmtD(new Date())},
+  {l:'다음 주간',h:'다음 주 월~금 기간을 넣습니다',ins:()=>{const t=new Date();const m=new Date(t.getFullYear(),t.getMonth(),t.getDate()+((8-t.getDay())%7||7));const f=new Date(m);f.setDate(m.getDate()+4);return `${fmtD(m)} ~ ${m.getFullYear()===f.getFullYear()?fmtS(f):fmtD(f)}`}},
+  {l:'다음 월간',h:'다음 달 1일부터 말일까지',ins:()=>{const t=new Date();const a=new Date(t.getFullYear(),t.getMonth()+1,1),b=new Date(t.getFullYear(),t.getMonth()+2,0);return `${fmtD(a)} ~ ${fmtS(b)}`}},
+  {l:'합계 넣기',h:'선택한 숫자들의 합계를 선택 영역 뒤에 붙입니다',inline:1,f:s=>{const v=nums(s);return v.length?s.replace(/\s*$/,'')+` (합계 ${comma(+sum(v).toFixed(4))})`:s}},
+ ]},
+ {tab:'줄 정리',items:[
+  {l:'엔터 정리',k:1,h:'PDF·메일에서 복사해 중간에 끊긴 줄을 이어 붙입니다 (글머리로 시작하는 줄은 유지)',f:s=>{const o=[];for(const l of s.split('\n')){const p=o.length?o[o.length-1]:'';
+    if(l.trim()&&p.trim()&&!BUL.test(l)&&!NUM.test(l)&&!MK.test(l)&&!MK.test(p))o[o.length-1]=p.replace(/\s+$/,'')+(/[가-힣]$/.test(p.trim())&&/^[가-힣]/.test(l.trim())&&!/[.!?다요]$/.test(p.trim())?' ':' ')+l.trim();else o.push(l)}return o.join('\n')}},
+  {l:'여백 정리',h:'겹친 띄어쓰기, 줄 끝 공백, 연속된 빈 줄을 정리 (들여쓰기는 유지)',f:s=>s.split('\n').map(l=>{const m=l.match(/^\s*/)[0];return m+l.slice(m.length).replace(/[ \t ]+/g,' ').trimEnd()}).join('\n').replace(/\n{3,}/g,'\n\n')},
+  {l:'빈 줄 없애기',h:'빈 줄을 모두 지웁니다',f:s=>s.split('\n').filter(l=>l.trim()).join('\n')},
+  {l:'중복 줄 제거',h:'같은 내용의 줄은 처음 것만 남깁니다',f:s=>{const seen=new Set();return s.split('\n').filter(l=>{const k=l.trim();if(!k)return true;if(seen.has(k))return false;seen.add(k);return true}).join('\n')}},
+  {l:'맨 앞 1글자 제거',h:'각 줄의 첫 글자를 지웁니다 (들여쓰기 뒤부터)',f:mapLines(l=>l.replace(/^(\s*)\S/,'$1'))},
+  {l:'맨 뒤 1글자 제거',h:'각 줄의 마지막 글자를 지웁니다',f:mapLines(l=>l.replace(/\S(\s*)$/,'$1'))},
+  {l:'한 줄로 합치기',h:'선택한 여러 줄을 쉼표로 이어 한 줄로',f:s=>s.split('\n').map(l=>strip(l).trim()).filter(Boolean).join(', ')},
+  {l:'쉼표 → 줄바꿈',h:'가, 나, 다 → 한 줄에 하나씩',f:s=>s.split(/\s*[,，、]\s*/).join('\n')},
+ ]},
+ {tab:'순번·정렬',items:[
+  ...['1.','가.','1)','가)','(1)','(가)','①'].map(t=>({l:`<b>${t}</b>`,h:`각 줄 앞에 ${t} 순번을 붙입니다 (기존 순번은 바꿈)`,f:numberer(t)})),
+  {l:'오름차순',h:'가나다·숫자 순으로 줄 정렬 (글머리는 무시하고 비교)',f:sortL((a,b)=>key(a).localeCompare(key(b),'ko',{numeric:true}))},
+  {l:'내림차순',h:'역순으로 줄 정렬',f:sortL((a,b)=>key(b).localeCompare(key(a),'ko',{numeric:true}))},
+  {l:'짧은 차순',h:'글자 수가 짧은 줄부터',f:sortL((a,b)=>key(a).length-key(b).length)},
+  {l:'숫자 큰 순',h:'줄 안의 첫 숫자가 큰 순서로',f:sortL((a,b)=>(nums(b)[0]??-1e18)-(nums(a)[0]??-1e18))},
+ ]},
+ {tab:'붙이기·교체',items:[
+  {l:'앞뒤 붙임',k:1,h:'각 줄 앞뒤에 아래 칸의 글자를 붙입니다',f:mapLines(l=>{const m=l.match(/^\s*/)[0];return m+opt.pre+l.trim()+opt.suf}),o:'ps'},
+  {l:'바꾸기',h:'아래 칸의 찾을 말을 바꿀 말로',f:s=>opt.find?s.split(opt.find).join(opt.rep):s,o:'fr'},
+  {l:'다중 교체',k:1,h:'"찾을말=바꿀말" 을 한 줄에 하나씩 적고 한꺼번에 바꿉니다',f:s=>{for(const p of opt.pairs.split('\n')){const i=p.indexOf('=');if(i>0)s=s.split(p.slice(0,i)).join(p.slice(i+1))}return s},o:'mp'},
+  {l:'개조식 어미',h:'~하였다/~했습니다/~합니다 → ~함, ~이다 → ~임 (개조식 문장 끝)',f:mapLines(l=>l.replace(/(하였|했)(습니다|다|음)\.?\s*$/,'함').replace(/합니다\.?\s*$/,'함').replace(/(되었|됐)(습니다|다)\.?\s*$/,'됨').replace(/됩니다\.?\s*$/,'됨').replace(/(입니다|이다)\.?\s*$/,'임').replace(/있습니다\.?\s*$/,'있음').replace(/없습니다\.?\s*$/,'없음').replace(/예정입니다\.?\s*$/,'예정'))},
+ ]},
+];
+const nums=s=>(s.match(/-?\d[\d,]*(\.\d+)?/g)||[]).map(num).filter(n=>!isNaN(n));
+const sum=v=>v.reduce((a,b)=>a+b,0);
+
+/* ---- undo ---- */
+let hist=[],fut=[];
+function snap(){hist.push({v:ed.value,a:ed.selectionStart,b:ed.selectionEnd});if(hist.length>200)hist.shift();fut=[]}
+function restore(st,from,to){if(!from.length)return toast('더 되돌릴 내용이 없습니다');to.push({v:ed.value,a:ed.selectionStart,b:ed.selectionEnd});const s=from.pop();ed.value=s.v;ed.setSelectionRange(s.a,s.b);changed()}
+$('#undo').onclick=()=>restore(0,hist,fut);
+$('#redo').onclick=()=>restore(0,fut,hist);
+
+function apply(t){
+ foc();
+ let a=ed.selectionStart,b=ed.selectionEnd,v=ed.value;
+ if(t.ins){snap();const x=t.ins();ed.setRangeText(x,a,b,'end');changed();return toast('넣었습니다')}
+ if(t.whole||a===b){a=0;b=v.length}
+ else if(!t.inline){a=v.lastIndexOf('\n',a-1)+1;const e=v.indexOf('\n',b-(v[b-1]==='\n'?1:0));b=e<0?v.length:e}
+ if(t.won&&/^\s*원/.test(v.slice(b))&&!/원\s*$/.test(v.slice(a,b)))b+=v.slice(b).indexOf('원')+1;
+ const src=v.slice(a,b),res=t.f(src);
+ if(res===src)return toast('바뀐 내용이 없습니다');
+ snap();ed.setRangeText(res,a,b,'select');if(t.post){const sa=ed.selectionStart,sb=ed.selectionEnd;ed.value=t.post(ed.value);ed.setSelectionRange(sa,sb)}changed();toast('적용했습니다 · 되돌리기 Ctrl+Z')}
+
+/* ---- tabs & buttons ---- */
+T.unshift({tab:'사용법',items:[]});T.push({tab:'엑셀 표',xl:1,items:[]});
+const tool=n=>T.flatMap(g=>g.items).find(t=>t.l.replace(/<[^>]+>/g,'').includes(n));
+const pick=(x,n)=>{const i=ed.value.indexOf(x);if(i<0){toast('먼저 1·2단계를 눌러 주세요');return false}foc();ed.setSelectionRange(i,i+(n??x.length));return true};
+const none=()=>{foc();ed.setSelectionRange(0,0)};
+const S=[
+ {t:'예시 불러오기',d:'AI가 써 준 것 같은 정리 안 된 초안을 편집 칸에 넣습니다.',r:()=>$('#sample').click()},
+ {t:'AI 답변 → 개조식',d:'##, -, ** 표시가 □ ○ - ※ 보고서 형식으로 바뀝니다.',r:()=>{none();apply(tool('AI 답변'))}},
+ {t:'공문 날짜',d:'20260115 → 2026. 1. 15.(목) 처럼 공문 규정 날짜로 바꿉니다.',r:()=>{none();apply(tool('공문 날짜'))}},
+ {t:'금액 한글화',d:'1250000 을 선택한 상태로 누른 것과 같습니다. 금액 옆에 한글 금액이 붙습니다.',r:()=>{if(pick('1250000'))apply(tool('금액 한글화'))}},
+ {t:'개조식 어미',d:'"~있습니다", "~되었다" 같은 문장 끝을 "~있음", "~됨"으로 줄입니다.',r:()=>{none();apply(tool('개조식 어미'))}},
+ {t:'숫자 드래그 → 합계',d:'예산 숫자 120 340 85 210 을 선택합니다. 편집 칸 아래에 합계·평균이 나옵니다.',r:()=>{if(pick('120 340 85 210')){stats();toast('편집 칸 아래 상태줄을 보세요')}}},
+ {t:'끝. 붙이기',d:'문서 마지막 줄 뒤에 두 칸 띄우고 "끝." 을 붙입니다.',r:()=>{apply(tool('끝.'));const n=ed.value.length;ed.setSelectionRange(n,n);stats()}},
+ {t:'서식째 복사',d:'한글이나 워드를 열고 Ctrl+V 하면 글꼴·크기가 맞춰진 채 들어갑니다.',r:()=>$('#cph').click()},
+];
+const done=new Set();
+let cur=0;try{const v=localStorage.getItem('gm.tab2');if(v!==null)cur=+v||0}catch(_){}
+function renderTabs(){
+ $('#tabs').innerHTML=T.map((g,i)=>`<button role="tab" id="tab${i}" aria-selected="${i===cur}">${g.tab}</button>`).join('');
+ if(T[cur].xl){$('#opt').innerHTML='';xlTab();$('#hint').textContent='엑셀이나 한글 표를 복사(Ctrl+C)해서 왼쪽 칸에 붙여넣으세요(Ctrl+V). 병합된 칸도 그대로 옮겨집니다.';return}
+ if(cur===0){$('#opt').innerHTML='';
+  $('#tg').innerHTML=`<div class="guide"><p class="lead">기본 순서는 <b>붙여넣기 → 고칠 부분 드래그 → 위 탭의 버튼 → 서식째 복사</b> 입니다. 선택이 없으면 문서 전체에 적용되고, 잘못 눌렀으면 Ctrl+Z 로 되돌립니다. 아래 버튼을 1번부터 차례로 눌러 따라 해 보세요.</p><ol class="steps">`+
+   S.map((x,i)=>`<li class="${done.has(i)?'done':''}"><span class="n">${done.has(i)?'✓':i+1}</span><h4>${x.t}</h4><p>${x.d}</p><button class="go" data-s="${i}">${done.has(i)?'다시 해 보기':'해 보기'}</button></li>`).join('')+`</ol></div>`;
+  $('#hint').textContent='익숙해지면 글머리·서식, 숫자·날짜 같은 다른 탭에서 버튼을 직접 고르면 됩니다.';return}
+ $('#tg').innerHTML=T[cur].items.map((t,i)=>`<button class="tool${t.k?' k':''}" data-i="${i}" title="${t.h}">${t.l}</button>`).join('');
+ const os=new Set(T[cur].items.map(t=>t.o).filter(Boolean));
+ $('#opt').innerHTML=(os.has('ps')?`<label for="o-pre">앞</label><input id="o-pre" value="${opt.pre}" placeholder="예: 『" style="width:7em"><label for="o-suf">뒤</label><input id="o-suf" value="${opt.suf}" placeholder="예: 』" style="width:7em">`:'')+
+  (os.has('fr')?`<label for="o-find">찾을 말</label><input id="o-find" value="${opt.find}" style="width:9em"><label for="o-rep">바꿀 말</label><input id="o-rep" value="${opt.rep}" style="width:9em">`:'')+
+  (os.has('mp')?`<label for="o-pairs">다중 교체 목록</label><textarea id="o-pairs" rows="3" style="width:14em;min-height:44px">${opt.pairs}</textarea>`:'');
+ for(const [id,k] of [['o-pre','pre'],['o-suf','suf'],['o-find','find'],['o-rep','rep'],['o-pairs','pairs']]){const e=document.getElementById(id);if(e)e.oninput=()=>{opt[k]=e.value}}
+ $('#hint').textContent=HINT}
+$('#tabs').onclick=e=>{const b=e.target.closest('[role=tab]');if(!b)return;cur=+b.id.slice(3);try{localStorage.setItem('gm.tab2',cur)}catch(_){}renderTabs()};
+$('#tg').addEventListener('mousedown',e=>{if(e.target.closest('.tool'))e.preventDefault()});
+$('#tg').onclick=e=>{const g=e.target.closest('.go');if(g){const i=+g.dataset.s;S[i].r();done.add(i);renderTabs();return}const b=e.target.closest('.tool');if(b)apply(T[cur].items[+b.dataset.i])};
+const showHint=e=>{const b=e.target.closest('.tool');if(!b)return;const t=T[cur].items[+b.dataset.i];$('#hint').innerHTML='';const s=document.createElement('b');s.textContent=b.textContent.trim()+' ';$('#hint').append(s,t.h)};
+$('#tg').addEventListener('mouseover',showHint);$('#tg').addEventListener('focusin',showHint);
+
+/* ---- preview ---- */
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const G="font-family:'맑은 고딕','Noto Sans KR',sans-serif;";
+const M="font-family:'휴먼명조','Noto Serif KR',serif;";
+const subH=(n,t)=>`<table style="border-collapse:collapse;width:100%;margin:14pt 0 6pt"><tr><td style="width:1%;white-space:nowrap;background:#1f3864;color:#fff;${G}font-weight:bold;font-size:15pt;text-align:center;padding:2pt 9pt;border:none;text-indent:0">${n}</td><td style="border:none;border-bottom:2px solid #1f3864;${G}font-weight:bold;font-size:16pt;padding:2pt 10pt;text-indent:0">${t}</td></tr></table>`;
+const refH=(n,t)=>`<table style="border-collapse:collapse;margin:4pt 0 10pt"><tr><td style="border:1.5px solid #000;${G}font-weight:bold;font-size:14pt;padding:2pt 9pt;white-space:nowrap;text-indent:0">참고${n}</td><td style="border:none;${G}font-weight:bold;font-size:15pt;padding:2pt 10pt;text-indent:0">${t}</td></tr></table>`;
+const boxH=ls=>`<table style="border-collapse:collapse;width:100%;margin:8pt 0"><tr><td style="border:none;border-top:2px solid #000;border-bottom:2px solid #000;background:#f2f2f2;${M}font-size:14pt;line-height:1.6;padding:6pt 12pt;text-indent:0">${ls.join('<br>')}</td></tr></table>`;
+function render(){
+ const ls=ed.value.split('\n');let h='',auto=!/^\s*\[제목\]/m.test(ed.value),box=[];
+ const nref=(ed.value.match(/^\s*\[참고\s*\d*\]/gm)||[]).length;let ri=0,seen=false;
+ const flush=()=>{if(box.length){h+=`<div class="raw">${boxH(box)}</div>`;box=[]}};
+ ls.forEach((l,i)=>{const t=l.trim();let m;
+  if(m=t.match(/^\[글상자\]\s*(.*)/)){box.push(esc(m[1]));seen=true;return}
+  flush();
+  if(!t){if(seen)h+='<div class="gap"></div>';return}
+  if(m=t.match(/^\[제목\]\s*(.*)/)){h+=`<div class="t">${esc(m[1])}</div>`;seen=true;return}
+  if(m=t.match(/^([Ⅰ-Ⅻ])\.\s*(.*)/)){h+=`<div class="raw">${subH(m[1],esc(m[2]))}</div>`;seen=true;return}
+  if(m=t.match(/^\[참고\s*(\d*)\]\s*(.*)/)){ri++;h+=`<div class="raw">${refH(m[1]?' '+m[1]:nref>1?' '+ri:'',esc(m[2]))}</div>`;seen=true;return}
+  let c='p';
+  if(/^(□|■)/.test(t))c='l1';else if(/^(○|●|◦|ㅇ)/.test(t))c='l2';else if(/^(-|–|·)\s/.test(t))c='l3';else if(/^(※|\*)/.test(t))c='nt';
+  else if(auto&&!seen)c='t';
+  seen=true;
+  let body=esc(t);
+  if(/\s{2}끝\.$/.test(l)&&i===ls.length-1)body=esc(t.replace(/\s*끝\.$/,''))+'&nbsp;&nbsp;끝.';
+  h+=`<div class="${c}">${body}</div>`});
+ flush();
+ pv.innerHTML=h.replace(/(<div class="gap"><\/div>)+$/,'')||'<div class="empty">왼쪽에 글을 쓰면 보고서 모양으로 보입니다.</div>'}
+
+function stats(){
+ const a=ed.selectionStart,b=ed.selectionEnd,sel=ed.value.slice(a,b);
+ const st=$('#st');
+ if(a===b){const v=ed.value;st.innerHTML=`<span>전체 <strong>${v.length.toLocaleString()}</strong>자</span><span>공백 제외 <strong>${v.replace(/\s/g,'').length.toLocaleString()}</strong>자</span><span><strong>${v.split('\n').filter(l=>l.trim()).length}</strong>줄</span><span>숫자를 드래그하면 합계가 바로 보입니다</span>`;return}
+ const n=nums(sel);
+ if(!n.length){st.innerHTML=`<span>선택 <strong>${sel.length}</strong>자</span><span><strong>${sel.split('\n').length}</strong>줄</span>`;return}
+ const s=sum(n),f=x=>comma(+x.toFixed(2));
+ st.innerHTML=`<span>숫자 <strong>${n.length}</strong>개</span><span>합계 <strong>${f(s)}</strong></span><span>평균 <strong>${f(s/n.length)}</strong></span><span>최대 <strong>${f(Math.max(...n))}</strong></span><span>최소 <strong>${f(Math.min(...n))}</strong></span>`}
+
+let saveT;
+function changed(){render();stats();clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('gm.text',ed.value)}catch(_){}},300)}
+let typing=null;
+ed.addEventListener('beforeinput',()=>{if(!typing)snap();clearTimeout(typing);typing=setTimeout(()=>typing=null,800)});
+ed.addEventListener('input',changed);
+document.addEventListener('selectionchange',()=>{if(document.activeElement===ed)stats()});
+ed.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if((e.ctrlKey||e.metaKey)&&k==='z'&&!e.shiftKey){e.preventDefault();restore(0,hist,fut)}
+ else if((e.ctrlKey||e.metaKey)&&(k==='y'||(k==='z'&&e.shiftKey))){e.preventDefault();restore(0,fut,hist)}});
+
+/* ---- copy ---- */
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1600)}
+async function copyText(s){try{await navigator.clipboard.writeText(s);toast('복사했습니다')}catch(_){toast('복사가 막혔습니다. 직접 선택해 복사하세요')}}
+$('#cpt').onclick=()=>copyText(ed.value);
+$('#cph').onclick=async()=>{
+ const st={t:'border:2px solid #222;background:#e9eef8;text-align:center;font-family:맑은 고딕,sans-serif;font-weight:bold;font-size:17pt;padding:6px',l1:'font-family:맑은 고딕,sans-serif;font-weight:bold;font-size:15pt;margin-top:10pt',l2:'font-family:휴먼명조,serif;font-size:15pt',l3:'font-family:휴먼명조,serif;font-size:15pt',nt:'font-family:맑은 고딕,sans-serif;font-size:12pt',p:'font-family:휴먼명조,serif;font-size:15pt',gap:'font-size:8pt',end:''};
+ let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=d.innerHTML;continue}const txt=d.innerHTML.replace(/^(\s*)/,'');const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[c]||'';html+=`<p style="margin:0;${st[c]||''}">${ind}${txt||'&nbsp;'}</p>`}
+ try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([ed.value],{type:'text/plain'})})]);toast('서식째 복사했습니다')}
+ catch(_){copyText(ed.value)}};
+
+/* ---- sample ---- */
+const SAMPLE=`2026년도 업무 자동화 교육 계획
+[글상자] 반복 문서 작업을 줄여 직원 1인당 주 3시간 이상 절감을 목표로 함
+
+## 교육 개요
+- **일시**: 20260115 14:00~16:00
+- **장소**: 본관 3층 대회의실
+- **대상**: 각 부서 서무 담당자 등 24명
+- 소요 예산 1250000원 (강사료 및 교재비)
+
+## 추진 배경
+- 반복적인 문서 편집 작업으로 업무 시간이 늘어나고 있습니다
+- 보고서 서식이 부서마다 달라 검토 시간이 많이 소요되었다
+> 2025년 부서별 설문 결과 서식 수정에 주당 평균 3.2시간 사용
+
+## 세부 일정
+- 1부 개조식 작성법
+  - 글머리 기호 □ ○ - 사용 원칙
+  - 날짜·금액 표기 규정
+- 2부 실습
+  - 부서별 예산 120 340 85 210 (백만원)`;
+$('#sample').onclick=()=>{snap();ed.value=SAMPLE;changed();toast('예시를 불러왔습니다. "AI 답변 → 개조식"을 눌러 보세요')};
+$('#clear').onclick=()=>{snap();ed.value='';changed();foc()};
+
+/* ---- 증감 ---- */
+function delta(){
+ const a=num($('#a').value),b=num($('#b').value),u=$('#u').value.trim(),pp=$('#pp').checked;
+ const o=$('#dout');if(isNaN(a)||isNaN(b)){o.textContent='숫자를 입력하세요';return ''}
+ const d=b-a,dir=d>0?'증가':d<0?'감소':'변동 없음',r=a?d/Math.abs(a)*100:NaN;
+ const f=x=>comma(+Math.abs(x).toFixed(2));let s;
+ if(pp)s=`${f(a)}% → ${f(b)}%(${f(d)}%p ${dir})`;
+ else s=`${f(a)}${u} → ${f(b)}${u}(${f(d)}${u}${isNaN(r)?'':', '+Math.abs(r).toFixed(1)+'%'} ${dir})`;
+ if(!d)s=`${f(a)}${pp?'%':u}(전년과 같음)`;
+ o.innerHTML='';const e=document.createElement('em');e.textContent=dir;o.append(s.replace(dir,''),' ');o.textContent=s;return s}
+['a','b','u','pp'].forEach(id=>$('#'+id).addEventListener('input',delta));
+$('#dins').onclick=()=>{const s=delta();if(!s)return;snap();foc();ed.setRangeText(s,ed.selectionStart,ed.selectionEnd,'end');changed();toast('넣었습니다')};
+
+/* ---- 추첨 ---- */
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+$('#draw').onclick=()=>{
+ const ns=$('#names').value.split(/[\n,，、]+/).map(s=>s.trim()).filter(Boolean);
+ const n=Math.max(1,parseInt($('#dn').value)||1),o=$('#rout');
+ if(!ns.length){o.textContent='명단을 입력하세요';return}
+ const s=shuffle(ns);
+ if($('#dm').value==='w'){o.textContent=`당첨 (${Math.min(n,s.length)}명 / ${s.length}명 중)\n`+s.slice(0,n).map((x,i)=>`${i+1}. ${x}`).join('\n')}
+ else{const k=Math.min(n,s.length),teams=Array.from({length:k},()=>[]);s.forEach((x,i)=>teams[i%k].push(x));o.textContent=teams.map((t,i)=>`${i+1}팀(${t.length}명): ${t.join(', ')}`).join('\n')}};
+
+/* ---- 특수문자 ---- */
+const CH='□ ■ ○ ● ◦ ※ ▶ ▷ ◆ ◇ △ ▲ ▽ ▼ ☞ → ← ↑ ↓ ⇒ ↔ ∼ · ‧ 「 」 『 』 【 】 〈 〉 《 》 ① ② ③ ④ ⑤ ㉮ ㉯ ㉰ ㈜ ℃ ㎡ ㎞ ㎏ ％ ‰ ± × ÷ ≥ ≤ ≠ ∴ ∵ ☆ ★ ✓ ✔'.split(' ');
+$('#chars').innerHTML=CH.map(c=>`<button title="${c} 넣기">${c}</button>`).join('');
+$('#chars').addEventListener('mousedown',e=>e.preventDefault());
+$('#chars').onclick=e=>{const b=e.target.closest('button');if(!b)return;snap();foc();ed.setRangeText(b.textContent,ed.selectionStart,ed.selectionEnd,'end');changed()};
+
+/* ---- 엑셀 표 ---- */
+const XS='구분\t2025년\t2026년\t증감\n기획조정실\t1250\t1480\t230\n행정지원과\t830\t790\t-40\n정보화담당관\t2100\t2450\t350';
+let X={raw:XS,html:null,head:1,firstCol:1,comma:1,right:1,sum:1,trim:1,title:'부서별 예산 현황',unit:'단위: 백만원',border:'g',shade:'#dbe5f1',font:'맑은 고딕',size:'12'};
+try{const v=JSON.parse(localStorage.getItem('gm.xl')||'null');if(v)Object.assign(X,v)}catch(_){}
+const TPL={
+ jin:{n:'행사 진행표',raw:"시간\t내용\t담당\t비고\n14:00~14:10(10')\t개회 및 국민의례\t사회자\t\n14:10~14:20(10')\t인사 말씀\t기관장\t\n14:20~15:00(40')\t주제 발표\t발표자\t자료 배포\n15:00~15:30(30')\t질의응답 및 폐회\t사회자\t",title:'행사 진행 순서',unit:'',head:1,sum:0,comma:0,firstCol:1,border:'g'},
+ il:{n:'추진 일정표',raw:"추진 과제\t1월\t2월\t3월\t4월\t5월\t6월\n계획 수립\t●\t●\t\t\t\t\n의견 수렴\t\t●\t●\t\t\t\n시범 운영\t\t\t●\t●\t●\t\n결과 보고\t\t\t\t\t●\t●",title:'추진 일정',unit:'',head:1,sum:0,comma:0,firstCol:1,border:'g'},
+ bo:{n:'보고자 칸',raw:"보고자\t과장\t팀장\t담당\n성명\t홍길동\t김철수\t이영희\n연락처\t1234\t1235\t1236",title:'',unit:'',head:1,sum:0,comma:0,right:0,firstCol:1,border:'a',size:'11'},
+ su:{n:'순서도',raw:"계획 수립\t▶\t의견 수렴\t▶\t시범 운영\t▶\t결과 보고\n1월\t\t2~3월\t\t4~5월\t\t6월",title:'추진 절차',unit:'',head:1,sum:0,comma:0,firstCol:0,border:'a'},
+ ye:{n:'예산 현황',raw:XS,title:'부서별 예산 현황',unit:'단위: 백만원',head:1,sum:1,comma:1,right:1,firstCol:1,border:'g'},
+};
+const xsave=()=>{try{localStorage.setItem('gm.xl',JSON.stringify(X))}catch(_){}};
+function parseTSV(s){
+ s=s.replace(/\r\n?/g,'\n').replace(/\n+$/,'');
+ const sep=s.includes('\t')?'\t':(s.includes(',')?',':'\t');
+ const rows=[];let row=[],cell='',q=false;
+ for(let i=0;i<s.length;i++){const ch=s[i];
+  if(q){if(ch==='"'){if(s[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
+  else if(ch==='"'&&cell===''){q=true}
+  else if(ch===sep){row.push(cell);cell=''}
+  else if(ch==='\n'){row.push(cell);rows.push(row);row=[];cell=''}
+  else cell+=ch}
+ if(s.length){row.push(cell);rows.push(row)}
+ return rows.map(r=>r.map(t=>({t:t.replace(/\s+/g,' ').trim(),cs:1,rs:1})))}
+function parseHTML(h){
+ const t=new DOMParser().parseFromString(h,'text/html').querySelector('table');if(!t)return null;
+ return [...t.rows].map(tr=>[...tr.cells].map(td=>({t:td.textContent.replace(/\s+/g,' ').trim(),cs:Math.max(1,td.colSpan|0),rs:Math.max(1,td.rowSpan|0)})))}
+const isN=t=>/^[-△▲]?\s*\d[\d,]*(\.\d+)?$/.test(t);
+const valN=t=>(/^[-△▲]/.test(t)?-1:1)*parseFloat(t.replace(/[^\d.]/g,''));
+const dec=t=>(t.split('.')[1]||'').length;
+function model(){
+ let rows=(X.html?parseHTML(X.html):null)||parseTSV(X.raw);
+ const merged=rows.some(r=>r.some(c=>c.cs>1||c.rs>1));
+ if(X.trim){
+  rows=rows.filter(r=>r.some(c=>c.t)||r.some(c=>c.rs>1));
+  if(!merged&&rows.length){const n=Math.max(...rows.map(r=>r.length));rows.forEach(r=>{while(r.length<n)r.push({t:'',cs:1,rs:1})});
+   const keep=[...Array(n).keys()].filter(j=>rows.some(r=>r[j].t));rows=rows.map(r=>keep.map(j=>r[j]))}}
+ const occ=[];let nc=0;
+ rows.forEach((r,ri)=>{occ[ri]=occ[ri]||[];let c=0;r.forEach(cell=>{while(occ[ri][c])c++;cell.c=c;
+  for(let i=0;i<cell.rs;i++)for(let j=0;j<cell.cs;j++)(occ[ri+i]=occ[ri+i]||[])[c+j]=1;c+=cell.cs;nc=Math.max(nc,c)})});
+ const hd=Math.min(+X.head,rows.length);
+ if(X.sum&&rows.length>hd){
+  const tot=[],dp=[];let any=false;
+  rows.slice(hd).forEach(r=>r.forEach(cell=>{if(cell.cs===1&&cell.c>0&&isN(cell.t)){tot[cell.c]=(tot[cell.c]||0)+valN(cell.t);dp[cell.c]=Math.max(dp[cell.c]||0,dec(cell.t));any=true}}));
+  if(any){const sr=[{t:'합계',cs:1,rs:1,c:0,sum:1}];for(let c=1;c<nc;c++)sr.push({t:tot[c]===undefined?'':tot[c].toFixed(dp[c]),cs:1,rs:1,c,sum:1});rows.push(sr)}}
+ return {rows,nc,hd,merged}}
+function fmtCell(t){if(!X.comma||!isN(t))return t;const neg=/^[-△▲]/.test(t),m=t.match(/^[-△▲]?/)[0];const v=t.replace(/^[-△▲]\s*/,'');return (neg?m:'')+comma(v.replace(/,/g,''))}
+function xlHTML(){
+ const {rows,nc,hd}=model();if(!rows.length)return '';
+ const ff=X.font==='휴먼명조'?"'휴먼명조','Noto Serif KR',serif":"'맑은 고딕','Noto Sans KR',sans-serif";
+ const fs=X.size+'pt',L=rows.length;
+ const arr=new Set(rows.flat().filter(c=>/^[▶→⇒➡►]$/.test(c.t)).map(c=>c.c));
+ let h='';
+ if(X.title.trim())h+=`<p style="margin:0 0 4pt;text-align:center;font-family:${ff};font-size:${+X.size+3}pt;font-weight:bold">&lt; ${esc(X.title.trim())} &gt;</p>`;
+ if(X.unit.trim())h+=`<p style="margin:0 0 2pt;text-align:right;font-family:${ff};font-size:${+X.size-1}pt">(${esc(X.unit.trim().replace(/^\(|\)$/g,''))})</p>`;
+ h+=`<table border="${X.border==='g'?0:1}" cellspacing="0" cellpadding="4" style="border-collapse:collapse;border:none;width:100%;font-family:${ff};font-size:${fs}">`;
+ rows.forEach((r,ri)=>{h+='<tr>';r.forEach(cell=>{
+  const head=ri<hd,fc=!head&&X.firstCol&&cell.c===0,sm=cell.sum,num=!head&&isN(cell.t);
+  const b='1px solid #000',bb='2px solid #000';
+  let st=`border:${b};padding:3pt 5pt;vertical-align:middle;`;
+  if(X.border==='g'){if(ri===0)st+=`border-top:${bb};`;if(ri+cell.rs>=L)st+=`border-bottom:${bb};`;if(cell.c===0)st+='border-left:none;';if(cell.c+cell.cs>=nc)st+='border-right:none;'}
+  if(ri===hd-1&&hd)st+='border-bottom:1.5px double #000;';
+  if(arr.has(cell.c)&&cell.cs===1){h+=`<td style="border:none;width:1%;text-align:center;padding:0 3pt;font-size:${fs};color:#1f3864">${esc(cell.t)}</td>`;return}
+  st+='text-align:'+(head||fc||sm&&cell.c===0?'center':num&&X.right?'right':'center')+';';
+  if(head||sm)st+='font-weight:bold;';
+  if((head||sm)&&X.shade)st+=`background:${X.shade};`;
+  else if(fc&&X.shade)st+='background:#f2f2f2;';
+  h+=`<td${cell.cs>1?` colspan="${cell.cs}"`:''}${cell.rs>1?` rowspan="${cell.rs}"`:''} style="${st}">${esc(fmtCell(cell.t))||'&nbsp;'}</td>`});h+='</tr>'});
+ return h+'</table>'}
+function xlDraw(){const m=model();const h=xlHTML();$('#xp').innerHTML=h||'<p style="color:#888">왼쪽에 표를 붙여넣으면 여기에 보입니다.</p>';
+ $('#xinfo').textContent=m.rows.length?`${m.rows.length}행 × ${m.nc}열${m.merged?' · 병합 칸 유지':''}${X.html?' · 엑셀 서식에서 가져옴':''}`:'';
+ $('#xtr').disabled=m.merged;xsave()}
+function xlTab(){
+ const ck=(id,k,l)=>`<label><input type="checkbox" id="${id}" ${X[k]?'checked':''}> ${l}</label>`;
+ $('#tg').innerHTML=`<div class="xl">
+ <div><h4>1. 엑셀에서 복사한 표 붙여넣기</h4>
+  <textarea id="xin" spellcheck="false" aria-label="엑셀 표 붙여넣기"></textarea>
+  <p class="note" id="xinfo"></p>
+  <div class="xo" style="margin:0 0 8px"><label>표 양식 불러오기 <select id="xtpl"><option value="">고르기</option>${Object.entries(TPL).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></label></div>
+  <div class="xb"><button class="sm" id="xtr">행·열 바꾸기</button><button class="sm" id="xsm">예시 표</button><button class="sm" id="xcl">비우기</button></div>
+  <p class="note">양식과 처음 보이는 표의 이름·숫자는 예시입니다. 왼쪽 칸에서 고쳐 쓰세요. 엑셀 칸을 드래그해 Ctrl+C 한 뒤 이 칸에 Ctrl+V 하세요.</p></div>
+ <div><h4>2. 공문 표 모양 고르기</h4>
+  <div class="xo">
+   <label>제목 <input type="text" id="xtitle" placeholder="없으면 비움"></label>
+   <label>단위 <input type="text" id="xunit" placeholder="단위: 천원"></label>
+   <label>머리행 <select id="xhead"><option value="0">없음</option><option value="1">1줄</option><option value="2">2줄</option><option value="3">3줄</option></select></label>
+   <label>색 <select id="xshade"><option value="#dbe5f1">하늘</option><option value="#e5e5e5">회색</option><option value="#e6f5c8">연두</option><option value="">없음</option></select></label>
+   <label>테두리 <select id="xborder"><option value="g">공문식(좌우 열림)</option><option value="a">전체 격자</option></select></label>
+   <label>글꼴 <select id="xfont"><option>맑은 고딕</option><option>휴먼명조</option></select></label>
+   <label>크기 <select id="xsize"><option>10</option><option>11</option><option>12</option><option>13</option><option>15</option></select>pt</label>
+   ${ck('xcomma','comma','숫자 콤마')}${ck('xright','right','숫자 오른쪽 정렬')}${ck('xfc','firstCol','첫 열 강조')}${ck('xsum','sum','합계 행 추가')}${ck('xtrim','trim','빈 행·열 지우기')}
+  </div>
+  <div class="xp" id="xp"></div>
+  <div class="xb"><button class="sm k" id="xcp">서식째 복사 → 한글에 Ctrl+V</button><button class="sm" id="xcpt">탭 구분 글자로 복사</button></div></div></div>`;
+ const xin=$('#xin');xin.value=X.raw;
+ for(const [id,k] of [['xtitle','title'],['xunit','unit'],['xhead','head'],['xshade','shade'],['xborder','border'],['xfont','font'],['xsize','size']]){const e=$('#'+id);e.value=X[k];e.oninput=e.onchange=()=>{X[k]=e.value;xlDraw()}}
+ for(const [id,k] of [['xcomma','comma'],['xright','right'],['xfc','firstCol'],['xsum','sum'],['xtrim','trim']]){const e=$('#'+id);e.onchange=()=>{X[k]=e.checked?1:0;xlDraw()}}
+ xin.addEventListener('paste',e=>{const h=e.clipboardData&&e.clipboardData.getData('text/html');const t=e.clipboardData&&e.clipboardData.getData('text/plain');
+  if(h&&/<table/i.test(h)&&parseHTML(h)){e.preventDefault();X.html=h;X.raw=t||parseHTML(h).map(r=>r.map(c=>c.t).join('\t')).join('\n');xin.value=X.raw;xlDraw();toast('표를 가져왔습니다')}});
+ xin.oninput=()=>{X.raw=xin.value;X.html=null;xlDraw()};
+ $('#xtpl').onchange=e=>{const v=TPL[e.target.value];if(!v)return;const {n,...rest}=v;Object.assign(X,{html:null,right:1,size:'12'},rest);xlTab();toast(n+' 양식을 불러왔습니다')};
+ $('#xsm').onclick=()=>{X.raw=XS;X.html=null;X.title='부서별 예산 현황';X.unit='단위: 백만원';xlTab()};
+ $('#xcl').onclick=()=>{X.raw='';X.html=null;X.title='';X.unit='';xlTab();$('#xin').focus()};
+ $('#xtr').onclick=()=>{const {rows}=model();const base=rows.filter(r=>!r.some(c=>c.sum));const n=Math.max(0,...base.map(r=>r.length));
+  X.raw=[...Array(n).keys()].map(j=>base.map(r=>(r[j]||{t:''}).t).join('\t')).join('\n');X.html=null;xin.value=X.raw;xlDraw()};
+ $('#xcp').onclick=async()=>{const h=xlHTML();if(!h)return toast('붙여넣은 표가 없습니다');
+  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h],{type:'text/html'}),'text/plain':new Blob([X.raw],{type:'text/plain'})})]);toast('표를 복사했습니다. 한글에서 Ctrl+V')}
+  catch(_){toast('복사가 막혔습니다. 오른쪽 표를 드래그해 복사하세요')}};
+ $('#xcpt').onclick=()=>copyText(model().rows.map(r=>r.map(c=>fmtCell(c.t)).join('\t')).join('\n'));
+ xlDraw()}
+
+/* ---- boot ---- */
+let saved=null;try{saved=localStorage.getItem('gm.text')}catch(_){}
+ed.value=saved!==null&&saved.trim()?saved:SAMPLE;
+if(cur>=T.length)cur=0;
+renderTabs();changed();delta();
+
+/* ---- 폰 아래 버튼 줄 ---- */
+$('#mb-undo').onclick=()=>restore(0,hist,fut);
+$('#mb-cpt').onclick=()=>$('#cpt').click();
+$('#mb-cph').onclick=()=>$('#cph').click();
+$('#mb-pv').onclick=()=>{const b=$('#mb-pv'),toPv=b.textContent==='미리보기';(toPv?pv:ed).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});b.textContent=toPv?'편집으로':'미리보기'};
+
+/* ---- 데스크톱 앱 ---- */
+function drawIcon(){
+ const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+ rr(8,8,240,240,54);g.fillStyle='#00463c';g.fill();
+ g.fillStyle='rgba(0,0,0,.25)';rr(64,52,136,168,12);g.fill();
+ g.fillStyle='#ffffff';rr(58,44,136,168,12);g.fill();
+ g.fillStyle='#ff6f59';g.beginPath();g.moveTo(160,44);g.lineTo(194,44);g.lineTo(194,78);g.closePath();g.fill();
+ g.strokeStyle='#00463c';g.lineWidth=6;g.strokeRect(76,74,18,18);
+ g.fillStyle='#00463c';g.fillRect(104,79,62,9);
+ g.lineWidth=5;g.beginPath();g.arc(92,118,8,0,7);g.stroke();g.fillStyle='#7d918b';g.fillRect(108,114,60,8);
+ g.fillRect(98,144,70,8);g.fillRect(98,166,52,8);
+ g.fillStyle='#e6f5c8';rr(76,186,92,12,6);g.fill();
+ return c.toDataURL('image/png')}
+(async()=>{
+ const desktop=await window.claude?.use?.('desktop');if(!desktop)return;
+ const box=$('#app');
+ if(desktop.app){
+  desktop.app.dock.setIcon(drawIcon()).catch(()=>{});
+  desktop.window.setOptions({width:1280,height:900,minWidth:420,minHeight:520}).catch(()=>{});
+  return}
+ const offer=st=>{
+  box.textContent='';
+  if(st==='opened'||st==='cancelled')st=lastSt;
+  lastSt=st;
+  const open=st==='installed'&&desktop.install.open;
+  if(!open&&st!=='available')return;
+  const b=document.createElement('button');b.textContent=open?'앱 열기':'컴퓨터에 앱으로 설치';
+  b.onclick=()=>desktop.install[open?'open':'request']().then(offer,()=>{});box.append(b)};
+ let lastSt='';offer(await desktop.install.state().catch(()=>'unavailable'));
+})();
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>

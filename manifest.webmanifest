@@ -1,0 +1,17 @@
+{
+  "name": "공문서 작성 도우미",
+  "short_name": "공문 도우미",
+  "description": "개조식 글머리, 금액 한글화, 공문 날짜, 엑셀 표 변환을 한 번에",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#00463c",
+  "theme_color": "#00463c",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
