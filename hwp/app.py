@@ -1,52 +1,79 @@
 # -*- coding: utf-8 -*-
-"""공문 도우미 (한글용) - 한글 위에 떠 있는 버튼 창.
+"""공문 도우미 (한글용) - 한글 위에 떠 있는 작업 팔레트.
 한글에서 글을 드래그(블록)한 뒤 버튼을 누르면 그 자리에서 바뀝니다.
 블록이 없으면 커서가 있는 문단 전체에 적용됩니다."""
+import json
 import os
 import sys
+import threading
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, simpledialog
 
 import transforms as T
-from hwp_bridge import Hwp, HwpError
+from hwp_bridge import Hwp, HwpError, BORDERS, PAPER
 
 GREEN = '#00463c'
 LIME = '#e6f5c8'
 CORAL = '#ff6f59'
-FONT = ('맑은 고딕', 10)
-FONT_B = ('맑은 고딕', 10, 'bold')
+INK = '#1d2b28'
+FONT = ('맑은 고딕', 9)
+FONT_B = ('맑은 고딕', 9, 'bold')
+FONT_BIG = ('맑은 고딕', 13, 'bold')
 
-TABS = [
-    ('글머리', ['제목', '글상자', '참고', '□', '○', '-', '※', '*', 'Ⅰ 소제목', '서식 맞추기', '글머리 지우기',
-               'AI → 개조식', '( ) 괄호', '「 」', '끝.']),
-    ('숫자·날짜', ['금액 한글화', '공문 날짜', '만나이', '콤마 넣기', '콤마 빼기',
-                 '오늘', '다음 주간', '다음 월간', '블록 합계']),
-    ('정리', ['엔터 정리', '여백 정리', '개조식 어미', '빈 줄 없애기', '중복 줄 제거']),
-    ('순번·정렬', ['1.', '가.', '1)', '가)', '(1)', '(가)', '①', '오름차순', '내림차순', '짧은 차순']),
-]
-STRONG = {'제목', '글상자', '참고', 'AI → 개조식', '금액 한글화', '공문 날짜', '엔터 정리', '서식 맞추기'}
+CONF = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'GongmunHwp', 'config.json')
+
+FILLS = [('하늘', (219, 229, 241)), ('파랑', (197, 217, 241)), ('회색', (229, 229, 229)), ('연회색', (242, 242, 242)),
+         ('연두', (230, 245, 200)), ('노랑', (255, 242, 204)), ('살구', (251, 229, 214)), ('분홍', (252, 228, 228)),
+         ('연보라', (232, 224, 245))]
+
+SPECIAL = list('□■○●◎◇◆△▲▽▼☆★※＊·ㆍ‥…「」『』《》〈〉【】→←↑↓↔⇒⇔①②③④⑤⑥⑦⑧⑨⑩㉮㉯㉰㉱㈜℃㎡㎞㎏㎎㎖±×÷≤≥≠∼￦%‰')
+
+# 단축키 (한글 창에서도 동작): Ctrl+Alt+키
+HOTKEYS = [('1', '□'), ('2', '○'), ('3', '-'), ('4', '※'), ('5', '*'), ('T', '제목'), ('B', '글상자'),
+           ('R', '참고'), ('E', '끝.'), ('D', '공문 날짜'), ('M', '금액 한글화'), ('A', 'AI → 개조식'), ('Q', '선택 정리')]
+
 HELP = {
-    '제목': '선택한 줄을 테두리·배경이 있는 보고서 제목 상자(표)로',
+    '제목': '선택한 줄을 테두리·배경이 있는 제목 상자(표)로',
     '글상자': '선택한 줄을 위아래 굵은 선 회색 상자(표)로. 여러 줄은 한 상자에',
     '참고': '선택한 줄 앞에 [참고] 칸을 붙여 참고자료 머리로',
-    '서식 맞추기': '선택한 줄의 □ ○ - ※ 에 맞춰 글꼴·크기·내어쓰기만 다시 적용',
-    '끝.': '선택한 글 끝에 두 칸 띄우고 "끝." 붙이기',
-    '블록 합계': '선택한 숫자의 합계·평균을 보여 주고 합계를 클립보드에 복사',
-    '오늘': '커서 위치에 오늘 날짜 넣기',
-    '다음 주간': '커서 위치에 다음 주 월~금 넣기',
-    '다음 월간': '커서 위치에 다음 달 1일~말일 넣기',
+    '보고자': '오른쪽 정렬로 "작성일 + 부서·이름" 한 줄 넣기 (처음에 한 번 입력)',
+    '서식 맞추기': '선택한 줄의 □ ○ - ※ 에 맞춰 글꼴·크기·내어쓰기 다시 적용',
+    '끝.': '선택한 글 끝에 두 칸 띄우고 "끝."',
+    '블록 합계': '선택한 숫자의 합계·평균, 합계는 클립보드로',
+    '오늘': '커서 위치에 오늘 날짜', '차주': '다음 주 월~금', '차차주': '다다음 주 월~금', '다음 월간': '다음 달 1일~말일',
+    '특수문자': '자주 쓰는 특수문자 표', '새 표': '커서 위치에 공문식 표 (머리행 색칠)',
 }
+
+
+def load_conf():
+    try:
+        with open(CONF, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_conf(c):
+    try:
+        os.makedirs(os.path.dirname(CONF), exist_ok=True)
+        with open(CONF, 'w', encoding='utf-8') as f:
+            json.dump(c, f, ensure_ascii=False)
+    except Exception:
+        pass
 
 
 class App:
     def __init__(self, root):
         self.root = root
         self.hwp = Hwp()
-        root.title('공문 도우미 (한글)')
+        self.conf = load_conf()
+        self._sticky = 0
+        root.title('공문 도우미')
         root.attributes('-topmost', True)
-        root.geometry('330x470')
-        root.minsize(280, 380)
+        root.geometry(self.conf.get('geo', '320x730'))
+        root.minsize(290, 460)
         root.configure(bg='white')
+        root.protocol('WM_DELETE_WINDOW', self.quit)
 
         st = ttk.Style()
         try:
@@ -54,49 +81,187 @@ class App:
         except tk.TclError:
             pass
         st.configure('TNotebook', background='white', borderwidth=0)
-        st.configure('TNotebook.Tab', font=FONT, padding=(10, 5))
+        st.configure('TNotebook.Tab', font=FONT_B, padding=(12, 4))
         st.map('TNotebook.Tab', background=[('selected', LIME)])
 
+        # ----- 머리 -----
         top = tk.Frame(root, bg=GREEN)
         top.pack(fill='x')
-        tk.Label(top, text='공문 도우미', bg=GREEN, fg='white', font=('맑은 고딕', 13, 'bold')).pack(side='left', padx=10, pady=8)
-        self.conn = tk.Label(top, text='연결 안 됨', bg=GREEN, fg=LIME, font=FONT)
-        self.conn.pack(side='right', padx=6)
-        tk.Button(top, text='연결', command=self.connect, font=FONT, bg=CORAL, fg='black',
-                  relief='flat', padx=8).pack(side='right', padx=4, pady=6)
-
-        self.fmt = tk.BooleanVar(value=True)
+        tk.Label(top, text='공문 도우미', bg=GREEN, fg='white', font=FONT_BIG).pack(side='left', padx=8, pady=6)
         self.pin = tk.BooleanVar(value=True)
-        opt = tk.Frame(root, bg='white')
-        opt.pack(fill='x', padx=8, pady=(6, 0))
-        tk.Checkbutton(opt, text='글머리 서식(글꼴·크기·내어쓰기) 적용', variable=self.fmt,
-                       bg='white', font=FONT).pack(anchor='w')
-        tk.Checkbutton(opt, text='항상 위에 표시', variable=self.pin, bg='white', font=FONT,
-                       command=lambda: root.attributes('-topmost', self.pin.get())).pack(anchor='w')
+        tk.Checkbutton(top, text='맨 위', variable=self.pin, bg=GREEN, fg='white', selectcolor=GREEN,
+                       activebackground=GREEN, font=FONT,
+                       command=lambda: root.attributes('-topmost', self.pin.get())).pack(side='right')
+        self.conn = tk.Label(top, text='● 연결', bg=GREEN, fg='#ff9a8a', font=FONT_B, cursor='hand2')
+        self.conn.pack(side='right', padx=4)
+        self.conn.bind('<Button-1>', lambda e: self.connect())
 
-        nb = ttk.Notebook(root)
-        nb.pack(fill='both', expand=True, padx=8, pady=6)
-        for name, items in TABS:
-            f = tk.Frame(nb, bg='white')
-            nb.add(f, text=name)
-            for i, it in enumerate(items):
-                strong = it in STRONG
-                b = tk.Button(f, text=it, font=FONT_B if strong else FONT,
-                              bg=GREEN if strong else 'white', fg='white' if strong else 'black',
-                              activebackground=LIME, relief='solid', bd=1, height=2,
-                              command=lambda n=it: self.run(n))
-                b.grid(row=i // 3, column=i % 3, sticky='nsew', padx=3, pady=3)
-                b.bind('<Enter>', lambda e, n=it: self.say(n + ': ' + self.desc(n), False))
-            for c in range(3):
-                f.columnconfigure(c, weight=1)
+        # ----- 빠른 줄 -----
+        q = tk.Frame(root, bg='white')
+        q.pack(fill='x', padx=6, pady=(6, 2))
+        for i, (t, cmd, strong) in enumerate([
+                ('↶ 되돌리기', lambda: self.do_act('Undo', '되돌렸습니다'), False),
+                ('↷ 다시', lambda: self.do_act('Redo', '다시 실행했습니다'), False),
+                ('선택 정리', lambda: self.run('선택 정리'), True),
+                ('표 밖으로', lambda: self.do_act('CloseEx', '밖으로 나왔습니다'), False)]):
+            self.btn(q, t, cmd, strong, help_key=t).grid(row=0, column=i, sticky='nsew', padx=1)
+            q.columnconfigure(i, weight=1)
 
-        self.msg = tk.Label(root, text='한글에서 글을 드래그한 뒤 버튼을 누르세요.\n블록이 없으면 커서가 있는 문단에 적용됩니다.',
-                            bg=LIME, fg='black', font=FONT, justify='left', anchor='w', wraplength=300, padx=8, pady=6)
+        # ----- 아래 알림 (먼저 자리 잡기) -----
+        bot = tk.Frame(root, bg='white')
+        bot.pack(fill='x', side='bottom')
+        self.hk_on = tk.BooleanVar(value=self.conf.get('hotkeys', True))
+        hk = tk.Frame(bot, bg='white')
+        hk.pack(fill='x', side='bottom')
+        tk.Checkbutton(hk, text='단축키 Ctrl+Alt+숫자·글자', variable=self.hk_on, bg='white', font=FONT,
+                       command=self.hotkey_toggle).pack(side='left', padx=4)
+        tk.Button(hk, text='목록 보기', font=FONT, relief='flat', bg='white', fg=GREEN, cursor='hand2',
+                  command=self.hotkey_help).pack(side='left')
+        self.msg = tk.Label(bot, text='한글에서 글을 드래그한 뒤 버튼을 누르세요.\n블록이 없으면 커서가 있는 줄에 적용됩니다.',
+                            bg=LIME, fg=INK, font=FONT, justify='left', anchor='w', wraplength=290, padx=8, pady=5)
         self.msg.pack(fill='x', side='bottom')
         root.bind('<Configure>', lambda e: self.msg.configure(wraplength=max(200, root.winfo_width() - 24)))
-        root.after(300, lambda: self.connect(quiet=True))
 
-    # ---------- 도움 ----------
+        nb = ttk.Notebook(root)
+        nb.pack(fill='both', expand=True, padx=6, pady=4)
+        self.tab_doc(nb)
+        self.tab_table(nb)
+
+        root.after(300, lambda: self.connect(quiet=True))
+        self.hk_thread = None
+        self.hk_tid = None
+        if self.hk_on.get():
+            self.hotkeys_start()
+
+    # ---------- 만들기 도우미 ----------
+    def btn(self, parent, text, cmd, strong=False, bg=None, fg=None, help_key=None):
+        b = tk.Button(parent, text=text, command=cmd, font=FONT_B if strong else FONT,
+                      bg=bg or (GREEN if strong else 'white'), fg=fg or ('white' if strong else INK),
+                      activebackground=LIME, relief='solid', bd=1, padx=2, pady=3, cursor='hand2')
+        key = help_key or text
+        d = self.desc(key)
+        if d:
+            b.bind('<Enter>', lambda e: self.say('%s: %s' % (text, d), hover=True))
+        return b
+
+    def section(self, parent, title):
+        f = tk.Frame(parent, bg='white')
+        f.pack(fill='x', pady=(6, 0))
+        tk.Label(f, text=title, bg='white', fg=GREEN, font=FONT_B, anchor='w').pack(fill='x')
+        g = tk.Frame(f, bg='white')
+        g.pack(fill='x')
+        return g
+
+    def grid(self, g, items, cols, strong=()):
+        for i, it in enumerate(items):
+            name, label = it if isinstance(it, tuple) else (it, it)
+            self.btn(g, label, lambda n=name: self.run(n), name in strong, help_key=name).grid(
+                row=i // cols, column=i % cols, sticky='nsew', padx=1, pady=1)
+        for c in range(cols):
+            g.columnconfigure(c, weight=1)
+
+    # ---------- 탭: 문서 ----------
+    def tab_doc(self, nb):
+        f = tk.Frame(nb, bg='white', padx=4)
+        nb.add(f, text='문서')
+
+        g = self.section(f, '머리·상자')
+        self.grid(g, ['제목', 'Ⅰ 소제목', '보고자', '글상자', '참고', '붙임', '끝.', '서식 맞추기'], 4,
+                  strong={'제목', '글상자'})
+
+        g = self.section(f, '글머리 (단계별 글꼴·내어쓰기 자동)')
+        for i, b in enumerate(['□', '○', '-', '*', '※']):
+            tk.Button(g, text=b, command=lambda n=b: self.run(n), font=('맑은 고딕', 13, 'bold'),
+                      bg=INK, fg='white', activebackground=GREEN, activeforeground='white',
+                      relief='flat', cursor='hand2').grid(row=0, column=i, sticky='nsew', padx=1, pady=1)
+            g.columnconfigure(i, weight=1)
+        g2 = tk.Frame(g, bg='white')
+        g2.grid(row=1, column=0, columnspan=5, sticky='nsew')
+        self.grid(g2, ['글머리 지우기', ('( ) 괄호', '( )'), ('「 」', '「 」'), '개조식 어미'], 4)
+
+        g = self.section(f, '날짜·숫자')
+        self.grid(g, ['오늘', '차주', '차차주', ('다음 월간', '다음 달'),
+                      '공문 날짜', '금액 한글화', '블록 합계', '만나이'], 4, strong={'공문 날짜', '금액 한글화'})
+
+        g = self.section(f, '바꾸기')
+        self.grid(g, ['AI → 개조식', '공문 → AI', '엔터 정리', '여백 정리'], 2, strong={'AI → 개조식'})
+
+        g = self.section(f, '순번·정렬·기타')
+        for col, (label, names) in enumerate([
+                ('순번 ▾', ['1.', '가.', '1)', '가)', '(1)', '(가)', '①']),
+                ('정렬 ▾', ['오름차순', '내림차순', '짧은 차순', '중복 줄 제거', '빈 줄 없애기', '콤마 넣기', '콤마 빼기'])]):
+            mb = tk.Menubutton(g, text=label, font=FONT, bg='white', relief='solid', bd=1, cursor='hand2')
+            m = tk.Menu(mb, tearoff=0, font=FONT)
+            for n in names:
+                m.add_command(label='%s   %s' % (n, T.TOOLS[n][1]), command=lambda n=n: self.run(n))
+            mb['menu'] = m
+            mb.grid(row=0, column=col, sticky='nsew', padx=1, pady=1)
+        self.btn(g, '특수문자', self.special, help_key='특수문자').grid(row=0, column=2, sticky='nsew', padx=1, pady=1)
+        for c in range(3):
+            g.columnconfigure(c, weight=1)
+
+    # ---------- 탭: 표·용지 ----------
+    def tab_table(self, nb):
+        f = tk.Frame(nb, bg='white', padx=4)
+        nb.add(f, text='표·용지')
+
+        g = self.section(f, '새 표')
+        self.rows = tk.IntVar(value=4)
+        self.cols = tk.IntVar(value=4)
+        tk.Spinbox(g, from_=1, to=50, width=3, textvariable=self.rows, font=FONT).grid(row=0, column=0)
+        tk.Label(g, text='줄 ×', bg='white', font=FONT).grid(row=0, column=1)
+        tk.Spinbox(g, from_=1, to=20, width=3, textvariable=self.cols, font=FONT).grid(row=0, column=2)
+        tk.Label(g, text='칸', bg='white', font=FONT).grid(row=0, column=3)
+        self.btn(g, '공문식 표 넣기', self.new_table, True, help_key='새 표').grid(row=0, column=4, sticky='nsew', padx=4)
+        g.columnconfigure(4, weight=1)
+
+        g = self.section(f, '테두리')
+        self.whole = tk.BooleanVar(value=True)
+        tk.Checkbutton(g, text='표 전체 (끄면 선택한 칸만)', variable=self.whole, bg='white',
+                       font=FONT).grid(row=0, column=0, columnspan=4, sticky='w')
+        for i, k in enumerate(BORDERS):
+            self.btn(g, k, lambda k=k: self.tbl('table_border', k, '테두리: ' + k, self.whole.get())).grid(
+                row=1 + i // 4, column=i % 4, sticky='nsew', padx=1, pady=1)
+        for c in range(4):
+            g.columnconfigure(c, weight=1)
+
+        g = self.section(f, '칸 배경색 (선택한 칸, 없으면 지금 칸)')
+        for i, (n, rgb) in enumerate(FILLS + [('없음', None)]):
+            hexc = '#%02x%02x%02x' % rgb if rgb else 'white'
+            tk.Button(g, text=n, bg=hexc, fg=INK, font=FONT, relief='solid', bd=1, cursor='hand2',
+                      command=lambda r=rgb, n=n: self.tbl('cell_fill', r, '배경색: ' + n, False)).grid(
+                row=i // 5, column=i % 5, sticky='nsew', padx=1, pady=1)
+        for c in range(5):
+            g.columnconfigure(c, weight=1)
+
+        g = self.section(f, '칸 글자 (선택한 칸, 없으면 지금 칸)')
+        for i, (t, fn, arg) in enumerate([('왼쪽', 'cell_align', 'left'), ('가운데', 'cell_align', 'center'),
+                                          ('오른쪽', 'cell_align', 'right'), ('굵게', 'cell_font', True),
+                                          ('보통', 'cell_font', False)]):
+            self.btn(g, t, lambda fn=fn, arg=arg, t=t: self.tbl(fn, arg, '칸 글자: ' + t, False)).grid(
+                row=0, column=i, sticky='nsew', padx=1, pady=1)
+            g.columnconfigure(i, weight=1)
+
+        g = self.section(f, '줄·칸')
+        acts = [('위에 줄', 'TableInsertUpperRow'), ('아래 줄', 'TableInsertLowerRow'),
+                ('왼쪽 칸', 'TableInsertLeftColumn'), ('오른쪽 칸', 'TableInsertRightColumn'),
+                ('줄 지우기', 'TableDeleteRow'), ('칸 지우기', 'TableDeleteColumn'),
+                ('칸 합치기', 'TableMergeCell'), ('칸 나누기', 'TableSplitCell'),
+                ('너비 같게', 'TableDistributeCellWidth'), ('높이 같게', 'TableDistributeCellHeight')]
+        for i, (t, a) in enumerate(acts):
+            self.btn(g, t, lambda a=a, t=t: self.do_act(a, t + ' 했습니다', table=True)).grid(
+                row=i // 4, column=i % 4, sticky='nsew', padx=1, pady=1)
+        for c in range(4):
+            g.columnconfigure(c, weight=1)
+
+        g = self.section(f, '용지 여백 (문서 전체)')
+        self.paper = tk.StringVar(value=list(PAPER)[0])
+        ttk.Combobox(g, textvariable=self.paper, values=list(PAPER), state='readonly', font=FONT).grid(
+            row=0, column=0, sticky='nsew', padx=1)
+        self.btn(g, '적용', self.paper_apply, True, help_key='용지').grid(row=0, column=1, sticky='nsew', padx=1)
+        g.columnconfigure(0, weight=1)
+
+    # ---------- 알림 ----------
     def desc(self, n):
         if n in HELP:
             return HELP[n]
@@ -104,33 +269,133 @@ class App:
             return T.TOOLS[n][1]
         return ''
 
-    def say(self, text, warn=False):
+    def say(self, text, warn=False, hover=False):
+        if hover and self._sticky > 0:  # 결과 메시지는 마우스가 지나가도 잠깐 유지
+            self._sticky -= 1
+            return
+        if not hover:
+            self._sticky = 3
         self.msg.configure(text=text, bg='#ffe1db' if warn else LIME)
 
     def connect(self, quiet=False):
         try:
             self.hwp.connect()
-            self.conn.configure(text='한글 연결됨')
+            self.conn.configure(fg='#9be37a')
             if not quiet:
                 self.say('한글과 연결했습니다.')
         except HwpError as e:
-            self.conn.configure(text='연결 안 됨')
+            self.conn.configure(fg='#ff9a8a')
             if not quiet:
                 self.say(str(e), True)
         except Exception as e:
-            self.conn.configure(text='연결 안 됨')
+            self.conn.configure(fg='#ff9a8a')
             self.say('연결 실패: %s' % e, True)
 
-    # ---------- 실행 ----------
-    def run(self, name):
+    def guard(self, f):
         try:
-            self._run(name)
-            self.conn.configure(text='한글 연결됨')
+            f()
+            self.conn.configure(fg='#9be37a')
         except HwpError as e:
-            self.conn.configure(text='연결 안 됨')
+            self.conn.configure(fg='#ff9a8a')
             self.say(str(e), True)
         except Exception as e:
-            self.say('처리하지 못했습니다: %s\n(한글이 바쁜 상태면 잠시 뒤 다시 눌러 주세요)' % e, True)
+            self.say('처리하지 못했습니다: %s' % e, True)
+
+    # ---------- 표·용지·기타 ----------
+    def do_act(self, name, done, table=False):
+        def f():
+            try:
+                self.hwp.act(name)
+            except RuntimeError:
+                raise RuntimeError('커서를 표 안에 두고 눌러 주세요.' if table else '지금은 할 수 없습니다.')
+            self.say(done)
+        self.guard(f)
+
+    def tbl(self, fn, arg, done, whole):
+        def f():
+            getattr(self.hwp, fn)(arg, whole=whole)
+            self.say(done + '\n되돌리려면 ↶')
+        self.guard(f)
+
+    def new_table(self):
+        def f():
+            self.hwp.new_table(max(1, int(self.rows.get())), max(1, int(self.cols.get())))
+            self.say('표를 넣었습니다. 칸을 채운 뒤 "표 밖으로"를 누르세요.')
+        self.guard(f)
+
+    def paper_apply(self):
+        k = self.paper.get()
+
+        def f():
+            self.hwp.page_setup(*PAPER[k])
+            self.say('용지 여백: ' + k)
+        self.guard(f)
+
+    def special(self):
+        w = tk.Toplevel(self.root)
+        w.title('특수문자')
+        w.attributes('-topmost', True)
+        w.configure(bg='white')
+        tk.Label(w, text='누르면 한글 커서 자리에 들어갑니다', bg='white', font=FONT).grid(row=0, column=0, columnspan=10)
+        for i, ch in enumerate(SPECIAL):
+            tk.Button(w, text=ch, width=3, font=('맑은 고딕', 11), bg='white', relief='solid', bd=1,
+                      command=lambda c=ch: self.guard(lambda: (self.hwp.insert_at_cursor(c), self.say('넣었습니다: ' + c)))
+                      ).grid(row=1 + i // 10, column=i % 10, padx=1, pady=1)
+
+    # ---------- 단축키 (윈도우 전역) ----------
+    def hotkey_help(self):
+        self.say('Ctrl+Alt + ' + ' · '.join('%s %s' % (k, n) for k, n in HOTKEYS))
+
+    def hotkey_toggle(self):
+        self.conf['hotkeys'] = self.hk_on.get()
+        save_conf(self.conf)
+        if self.hk_on.get():
+            self.hotkeys_start()
+        else:
+            self.hotkeys_stop()
+
+    def hotkeys_start(self):
+        if sys.platform != 'win32' or (self.hk_thread and self.hk_thread.is_alive()):
+            return
+        self.hk_thread = threading.Thread(target=self._hk_loop, daemon=True)
+        self.hk_thread.start()
+
+    def hotkeys_stop(self):
+        if self.hk_tid:
+            import ctypes
+            ctypes.windll.user32.PostThreadMessageW(self.hk_tid, 0x0012, 0, 0)  # WM_QUIT
+
+    def _hk_loop(self):
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        self.hk_tid = ctypes.windll.kernel32.GetCurrentThreadId()
+        MOD = 0x0002 | 0x0001 | 0x4000  # Ctrl + Alt + 누르고 있을 때 반복 안 함
+        failed = []
+        for i, (k, n) in enumerate(HOTKEYS):
+            if not u.RegisterHotKey(None, 100 + i, MOD, ord(k)):
+                failed.append(k)
+        if failed:
+            self.root.after(0, lambda: self.say('다른 프로그램이 쓰고 있어 빠진 단축키: Ctrl+Alt+' + ', '.join(failed), True))
+        msg = wintypes.MSG()
+        while u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            if msg.message == 0x0312:  # WM_HOTKEY
+                i = msg.wParam - 100
+                if 0 <= i < len(HOTKEYS):
+                    self.root.after(0, lambda n=HOTKEYS[i][1]: self.run(n))
+        for i in range(len(HOTKEYS)):
+            u.UnregisterHotKey(None, 100 + i)
+        self.hk_tid = None
+
+    def quit(self):
+        self.conf['geo'] = self.root.geometry()
+        save_conf(self.conf)
+        self.hotkeys_stop()
+        self.root.destroy()
+
+    # ---------- 글 바꾸기 ----------
+    def run(self, name):
+        self.guard(lambda: self._run(name))
 
     def _run(self, name):
         h = self.hwp
@@ -138,6 +403,16 @@ class App:
             s = T.INSERTS[name]()
             h.insert_at_cursor(s)
             return self.say('넣었습니다: ' + s)
+        if name == '보고자':
+            who = self.conf.get('who')
+            if not who:
+                who = simpledialog.askstring('보고자', '부서와 이름을 적어 주세요 (예: 총무과 홍길동)', parent=self.root)
+                if not who:
+                    return
+                self.conf['who'] = who
+                save_conf(self.conf)
+            h.insert_right('%s  %s' % (T.today_str(), who))
+            return self.say('보고자 줄을 넣었습니다: %s' % who)
 
         text = h.selected_text()
         had = bool(text.strip())
@@ -170,7 +445,7 @@ class App:
                 h.text_box(ls, True, bool(tail))
             else:
                 h.ref_box(' '.join(ls), '참고', True, bool(tail))
-            return self.say('%s 서식을 넣었습니다. 되돌리려면 한글에서 Ctrl+Z' % name)
+            return self.say('%s 서식을 넣었습니다. 되돌리려면 ↶' % name)
         if name == '서식 맞추기':
             res = body
         elif name == '끝.':
@@ -182,10 +457,10 @@ class App:
 
         levels = None
         lv = T.TOOLS.get(name, (None, None, 'auto' if name == '서식 맞추기' else None))[2]
-        if lv is not None and self.fmt.get():
+        if lv is not None:
             levels = [T.level_of(l) for l in res.split('\n')]
         h.replace(res + tail, levels=levels, had_block=True)
-        self.say('적용했습니다: %s\n되돌리려면 한글에서 Ctrl+Z' % name)
+        self.say('적용했습니다: %s\n되돌리려면 ↶' % name)
 
 
 def main():

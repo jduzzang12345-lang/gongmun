@@ -181,6 +181,54 @@ def next_month(today=None):
     return f'{fmt_d(a)} ~ {fmt_s(b)}'
 
 
+def week_after_next(today=None):
+    """차차주: 다다음 주 월~금"""
+    t = today or dt.date.today()
+    return next_week(t + dt.timedelta(days=7))
+
+
+def to_md(s):
+    """공문(□ ○ - ※) → 마크다운. AI에게 다시 줄 때"""
+    out = []
+    for l in s.split('\n'):
+        t = l.strip()
+        if not t:
+            out.append(''); continue
+        m = re.match(r'^([Ⅰ-Ⅻ])\.\s*(.*)', t)
+        if m:
+            out.append('## ' + m.group(2)); continue
+        if t[:1] in '□■':
+            out.append('### ' + t[1:].strip()); continue
+        if t[:1] in '○●◦ㅇ':
+            out.append('- ' + t[1:].strip()); continue
+        if re.match(r'^(-|–|·)\s', t):
+            out.append('  - ' + t[1:].strip()); continue
+        if t[:1] in '※*':
+            out.append('> ' + t[1:].strip()); continue
+        out.append(t)
+    return '\n'.join(out)
+
+
+def attach(s):
+    """붙임 목록: 줄마다 번호 + '1부.' , 마지막에 '끝.'"""
+    ls = [re.sub(r'^\s*(붙임\s*)?(\d+[.)]\s*)?', '', l).strip() for l in s.split('\n') if l.strip()]
+    ls = [re.sub(r'\s*\d+부\.?\s*$', '', l) for l in ls]
+    if not ls:
+        return s
+    if len(ls) == 1:
+        return '붙임  %s 1부.  끝.' % ls[0]
+    out = []
+    for i, l in enumerate(ls, 1):
+        out.append(('붙임  ' if i == 1 else '      ') + '%d. %s 1부.' % (i, l))
+    out[-1] += '  끝.'
+    return '\n'.join(out)
+
+
+def tidy(s):
+    """선택 범위 정리: 끊긴 줄 잇기 + 겹친 띄어쓰기 + 빈 줄 정리"""
+    return space_clean(enter_clean(s)).strip('\n')
+
+
 # ---------- 정리 ----------
 def enter_clean(s):
     o = []
@@ -275,6 +323,9 @@ TOOLS = {
     '( ) 괄호': (paren, '양쪽에 괄호', None),
     '「 」': (lambda s: '「' + s.strip() + '」', '낫표로 감싸기', None),
     'AI → 개조식': (md, '마크다운 답변을 □ ○ - 로', 'auto'),
+    '공문 → AI': (to_md, '□ ○ - ※ 를 마크다운으로 (AI에 다시 줄 때)', None),
+    '붙임': (attach, '줄마다 "붙임 1. ○○ 1부." 형식, 끝에 "끝."', None),
+    '선택 정리': (tidy, '끊긴 줄 잇기 + 겹친 띄어쓰기·빈 줄 정리', None),
     '금액 한글화': (amount, '12340 → 금12,340원(금일만이천삼백사십원)', None),
     '만나이': (man_age, '930705 → 930705(33)', None),
     '공문 날짜': (gong_date, '20260101 → 2026. 1. 1.(목)', None),
@@ -302,6 +353,8 @@ INSERTS = {
     '오늘': today_str,
     '다음 주간': next_week,
     '다음 월간': next_month,
+    '차주': next_week,
+    '차차주': week_after_next,
 }
 
 

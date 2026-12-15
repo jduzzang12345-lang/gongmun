@@ -245,3 +245,176 @@ class _Boxes:
 for _k, _v in list(vars(_Boxes).items()):
     if callable(_v):
         setattr(Hwp, _k, _v)
+
+
+# ---------------- 표 편집 · 용지 · 기타 ----------------
+# 테두리 모양: (바깥 위, 아래, 왼쪽, 오른쪽, 안쪽 가로, 안쪽 세로) mm, 0 = 없음, 음수 = 점선
+BORDERS = {
+    '격자':      (0.12, 0.12, 0.12, 0.12, 0.12, 0.12),
+    '바깥 굵게':  (0.4, 0.4, 0.4, 0.4, 0.12, 0.12),
+    '공문식':    (0.4, 0.4, 0, 0, 0.12, 0.12),
+    '위아래만':   (0.4, 0.4, 0, 0, 0, 0),
+    '가로선만':   (0.12, 0.12, 0, 0, 0.12, 0),
+    '점선 안쪽':  (0.4, 0.4, 0, 0, -0.12, -0.12),
+    '없음':      (0, 0, 0, 0, 0, 0),
+}
+
+PAPER = {
+    '공문 (위20 아래10 좌우20)': (20, 10, 20, 20, 10, 10),
+    '보고서 (위15 아래15 좌우20)': (15, 15, 20, 20, 10, 10),
+    '좁게 (위아래 10 좌우15)': (10, 10, 15, 15, 5, 5),
+    '한글 기본 (20 15 30 30)': (20, 15, 30, 30, 15, 15),
+}
+
+
+class _Extra:
+    def act(self, name):
+        """한글 동작 이름으로 바로 실행 (Undo, Redo, CloseEx, TableInsertLowerRow 등)"""
+        h = self.ok()
+        if not h.HAction.Run(name):
+            raise RuntimeError('지금 위치에서는 할 수 없습니다 (%s)' % name)
+
+    def insert_right(self, text):
+        """오른쪽 정렬된 한 줄을 커서 위치에 넣기 (보고자·작성일 등)"""
+        h = self.ok()
+        h.HAction.Run('BreakPara')
+        ps = h.HParameterSet.HParaShape
+        h.HAction.GetDefault('ParagraphShape', ps.HSet)
+        ps.AlignType = 2  # 2 오른쪽
+        ps.Indentation = 0
+        h.HAction.Execute('ParagraphShape', ps.HSet)
+        _try(self._char, '휴먼명조', 13, False)
+        self._insert(text)
+
+    def page_setup(self, top, bottom, left, right, header, footer):
+        h = self.ok()
+        sd = h.HParameterSet.HSecDef
+        h.HAction.GetDefault('PageSetup', sd.HSet)
+        pd = sd.PageDef
+        pd.TopMargin = h.MiliToHwpUnit(top)
+        pd.BottomMargin = h.MiliToHwpUnit(bottom)
+        pd.LeftMargin = h.MiliToHwpUnit(left)
+        pd.RightMargin = h.MiliToHwpUnit(right)
+        pd.HeaderLen = h.MiliToHwpUnit(header)
+        pd.FooterLen = h.MiliToHwpUnit(footer)
+        _try(sd.HSet.SetItem, 'ApplyClass', 24)
+        _try(sd.HSet.SetItem, 'ApplyTo', 3)  # 문서 전체
+        if not h.HAction.Execute('PageSetup', sd.HSet):
+            raise RuntimeError('용지 설정을 바꾸지 못했습니다')
+
+    # ----- 표 -----
+    def _in_table_block(self, whole):
+        """whole이면 커서가 있는 표 전체 칸을 블록으로, 아니면 지금 선택(없으면 지금 칸)"""
+        h = self.ok()
+        if whole:
+            if not h.HAction.Run('TableCellBlock'):
+                raise RuntimeError('커서를 표 안에 두고 눌러 주세요.')
+            h.HAction.Run('TableCellBlockExtend')
+            h.HAction.Run('TableCellBlockExtend')
+        else:
+            sel = h.GetTextFile('TEXT', 'saveblock') or ''
+            if not sel:
+                if not h.HAction.Run('TableCellBlock'):
+                    raise RuntimeError('커서를 표 안에 두고 눌러 주세요.')
+
+    def _line(self, p, key, w):
+        h = self.hwp
+        kind = 'None' if not w else ('Dot' if w < 0 else 'Solid')
+        w = abs(w)
+        names = {'Top': ['Top'], 'Bottom': ['Bottom'], 'Left': ['Left'], 'Right': ['Right'],
+                 'Horz': ['Horz'], 'Vert': ['Vert']}[key]
+        for n in names:
+            for t, wd, c in (('BorderType' + n, 'BorderWidth' + n, 'BorderColor' + n),
+                             ('Type' + n, 'Width' + n, 'Color' + n)):
+                self._set(p, t, h.HwpLineType(kind))
+                if w:
+                    self._set(p, wd, h.HwpLineWidth('%smm' % w))
+                    self._set(p, c, h.RGBColor(0, 0, 0))
+
+    def table_border(self, style, whole=True):
+        h = self.ok()
+        top, bottom, left, right, horz, vert = BORDERS[style]
+        self._in_table_block(whole)
+        p = h.HParameterSet.HCellBorderFill
+        h.HAction.GetDefault('CellBorderFill', p.HSet)
+        for k, w in (('Top', top), ('Bottom', bottom), ('Left', left), ('Right', right), ('Horz', horz), ('Vert', vert)):
+            self._line(p, k, w)
+        ok = h.HAction.Execute('CellBorderFill', p.HSet)
+        h.HAction.Run('Cancel')
+        if not ok:
+            raise RuntimeError('테두리를 바꾸지 못했습니다')
+
+    def cell_fill(self, rgb, whole=False):
+        h = self.ok()
+        self._in_table_block(whole)
+        p = h.HParameterSet.HCellBorderFill
+        h.HAction.GetDefault('CellBorderFill', p.HSet)
+        f = p.FillAttr
+        if rgb:
+            self._set(f, 'type', h.BrushType('NullBrush|WinBrush'))
+            self._set(f, 'WinBrushFaceColor', h.RGBColor(*rgb))
+            self._set(f, 'WinBrushHatchColor', h.RGBColor(153, 153, 153))
+            self._set(f, 'WinBrushFaceStyle', h.HatchStyle('None'))
+            self._set(f, 'WindowsBrush', 1)
+        else:
+            self._set(f, 'type', h.BrushType('NullBrush'))
+            self._set(f, 'WindowsBrush', 0)
+        ok = h.HAction.Execute('CellBorderFill', p.HSet)
+        h.HAction.Run('Cancel')
+        if not ok:
+            raise RuntimeError('배경색을 바꾸지 못했습니다')
+
+    def cell_align(self, where, whole=False):
+        """where: 'left' | 'center' | 'right'"""
+        h = self.ok()
+        self._in_table_block(whole)
+        ps = h.HParameterSet.HParaShape
+        h.HAction.GetDefault('ParagraphShape', ps.HSet)
+        ps.AlignType = {'left': 1, 'center': 3, 'right': 2}[where]
+        ps.Indentation = 0
+        h.HAction.Execute('ParagraphShape', ps.HSet)
+        h.HAction.Run('Cancel')
+
+    def cell_font(self, bold=None, size_delta=0, whole=False):
+        h = self.ok()
+        self._in_table_block(whole)
+        cs = h.HParameterSet.HCharShape
+        h.HAction.GetDefault('CharShape', cs.HSet)
+        if bold is not None:
+            cs.Bold = 1 if bold else 0
+        if size_delta:
+            cs.Height = max(600, int(cs.Height or 1000) + size_delta * 100)
+        h.HAction.Execute('CharShape', cs.HSet)
+        h.HAction.Run('Cancel')
+
+    def new_table(self, rows, cols):
+        """커서 위치에 공문식 표 만들기 (머리행 하늘색)"""
+        h = self.ok()
+        p = h.HParameterSet.HTableCreation
+        h.HAction.GetDefault('TableCreate', p.HSet)
+        p.Rows = rows
+        p.Cols = cols
+        p.WidthType = 2
+        p.HeightType = 0
+        _try(setattr, p.TableProperties, 'TreatAsChar', 1)
+        if not h.HAction.Execute('TableCreate', p.HSet):
+            raise RuntimeError('표를 만들 수 없는 위치입니다')
+        _try(self.table_border, '공문식', True)
+        # 첫 줄 색칠: 첫 칸에서 셀 블록 → 줄 끝까지
+        if _try(h.HAction.Run, 'TableCellBlock'):
+            for _ in range(cols - 1):
+                h.HAction.Run('TableRightCellAppend') or h.HAction.Run('TableRightCell')
+            p2 = h.HParameterSet.HCellBorderFill
+            h.HAction.GetDefault('CellBorderFill', p2.HSet)
+            f = p2.FillAttr
+            self._set(f, 'type', h.BrushType('NullBrush|WinBrush'))
+            self._set(f, 'WinBrushFaceColor', h.RGBColor(219, 229, 241))
+            self._set(f, 'WinBrushFaceStyle', h.HatchStyle('None'))
+            self._set(f, 'WindowsBrush', 1)
+            h.HAction.Execute('CellBorderFill', p2.HSet)
+            h.HAction.Run('Cancel')
+
+
+for _k, _v in list(vars(_Extra).items()):
+    if callable(_v):
+        setattr(Hwp, _k, _v)
