@@ -400,19 +400,68 @@ class _Extra:
         if not h.HAction.Execute('TableCreate', p.HSet):
             raise RuntimeError('표를 만들 수 없는 위치입니다')
         _try(self.table_border, '공문식', True)
-        # 첫 줄 색칠: 첫 칸에서 셀 블록 → 줄 끝까지
-        if _try(h.HAction.Run, 'TableCellBlock'):
-            for _ in range(cols - 1):
-                h.HAction.Run('TableRightCellAppend') or h.HAction.Run('TableRightCell')
-            p2 = h.HParameterSet.HCellBorderFill
-            h.HAction.GetDefault('CellBorderFill', p2.HSet)
-            f = p2.FillAttr
-            self._set(f, 'type', h.BrushType('NullBrush|WinBrush'))
-            self._set(f, 'WinBrushFaceColor', h.RGBColor(219, 229, 241))
-            self._set(f, 'WinBrushFaceStyle', h.HatchStyle('None'))
-            self._set(f, 'WindowsBrush', 1)
-            h.HAction.Execute('CellBorderFill', p2.HSet)
-            h.HAction.Run('Cancel')
+        _try(self._head_row, cols)
+
+    def _head_row(self, cols, bold=False):
+        """지금 커서가 있는 표의 첫 줄을 하늘색으로 (커서는 첫 칸에 있어야 함)"""
+        h = self.hwp
+        if not h.HAction.Run('TableCellBlock'):
+            return
+        h.HAction.Run('TableCellBlockExtend')
+        for _ in range(cols - 1):
+            h.HAction.Run('TableRightCell')
+        p2 = h.HParameterSet.HCellBorderFill
+        h.HAction.GetDefault('CellBorderFill', p2.HSet)
+        f = p2.FillAttr
+        self._set(f, 'type', h.BrushType('NullBrush|WinBrush'))
+        self._set(f, 'WinBrushFaceColor', h.RGBColor(219, 229, 241))
+        self._set(f, 'WinBrushFaceStyle', h.HatchStyle('None'))
+        self._set(f, 'WindowsBrush', 1)
+        h.HAction.Execute('CellBorderFill', p2.HSet)
+        if bold:
+            _try(self._char_bold)
+            ps = h.HParameterSet.HParaShape
+            h.HAction.GetDefault('ParagraphShape', ps.HSet)
+            ps.AlignType = 3
+            h.HAction.Execute('ParagraphShape', ps.HSet)
+        h.HAction.Run('Cancel')
+
+    def _char_bold(self):
+        h = self.hwp
+        cs = h.HParameterSet.HCharShape
+        h.HAction.GetDefault('CharShape', cs.HSet)
+        cs.Bold = 1
+        h.HAction.Execute('CharShape', cs.HSet)
+
+    def text_to_table(self, rows, had_block=True):
+        """글(줄·칸 목록)을 지운 자리에 공문식 표로 넣기"""
+        h = self.ok()
+        if not rows:
+            raise RuntimeError('표로 만들 글이 없습니다')
+        if had_block:
+            h.HAction.Run('Delete')
+        nr, nc = len(rows), max(len(r) for r in rows)
+        p = h.HParameterSet.HTableCreation
+        h.HAction.GetDefault('TableCreate', p.HSet)
+        p.Rows = nr
+        p.Cols = nc
+        p.WidthType = 2
+        p.HeightType = 0
+        _try(setattr, p.TableProperties, 'TreatAsChar', 1)
+        if not h.HAction.Execute('TableCreate', p.HSet):
+            raise RuntimeError('표를 만들 수 없는 위치입니다')
+        cells = [c for r in rows for c in (r + [''] * (nc - len(r)))]
+        for i, c in enumerate(cells):
+            if c:
+                self._insert(c)
+            if i < len(cells) - 1:
+                h.HAction.Run('TableRightCell')
+        _try(self.table_border, '공문식', True)
+        # 첫 칸으로 돌아가서 머리행 색칠
+        for _ in range(nr - 1):
+            h.HAction.Run('TableUpperCell')
+        h.HAction.Run('TableColBegin')
+        _try(self._head_row, nc, True)
 
 
 for _k, _v in list(vars(_Extra).items()):

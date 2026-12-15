@@ -372,3 +372,121 @@ def level_of(line):
     if t[:1] in '※*':
         return 4
     return None
+
+
+# ---------------- 업무 도구 ----------------
+RANK_ORDER = ('장관 차관 실장 도지사 시장 군수 구청장 부지사 부시장 부군수 부구청장 국장 본부장 단장 관장 소장 '
+              '과장 담당관 팀장 계장 사무관 주무관 주사 주사보 서기 서기보 연구관 연구사 지도관 지도사 공무직 기간제').split()
+
+
+def rank_sort(s):
+    """직제순 정렬: 줄에 들어 있는 직위(또는 n급) 순서대로, 같은 직위는 원래 순서"""
+    def key(item):
+        i, l = item
+        best = min([k for k, w in enumerate(RANK_ORDER) if w in l] or [999])
+        g = re.search(r'(\d)\s*급', l)
+        if best == 999 and g:
+            best = 500 + int(g.group(1))
+        return (best, i)
+    ls = [l for l in s.split('\n') if l.strip()]
+    return '\n'.join(l for _, l in sorted(enumerate(ls), key=key))
+
+
+def _num(t):
+    t = re.sub(r'[,\s원%]', '', str(t)).replace('△', '-').replace('▲', '-')
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
+def _f(v, d=1):
+    s = ('%.' + str(d) + 'f') % v
+    s = s.rstrip('0').rstrip('.') if '.' in s else s
+    return comma(s)
+
+
+def _rows(s):
+    out = []
+    for l in s.split('\n'):
+        if not l.strip():
+            continue
+        p = l.split('\t') if '\t' in l else l.split()
+        p = [c.strip() for c in p]
+        if '\t' not in l:
+            k = len(p)
+            while k > 0 and _num(p[k - 1]) is not None:
+                k -= 1
+            if 1 < k < len(p):
+                p = [' '.join(p[:k])] + p[k:]
+        out.append(p)
+    return out
+
+
+def pct_text(s):
+    """퍼센트 분석: '항목 값' → 비율, '항목 이전 이후' → 증감·증감률 문장"""
+    rows = [r for r in _rows(s) if len(r) >= 2 and _num(r[1]) is not None]
+    if not rows:
+        return s
+    if all(len(r) >= 3 and _num(r[2]) is not None for r in rows):
+        out = []
+        for r in rows:
+            a, b = _num(r[1]), _num(r[2])
+            d = b - a
+            rate = (' %s%% %s' % (_f(abs(d / a * 100)), '증가' if d >= 0 else '감소')) if a else ''
+            out.append(' ○ %s: %s → %s(%s%s,%s)' % (r[0], _f(a, 2), _f(b, 2), '' if d >= 0 else '△', _f(abs(d), 2), rate))
+        return '\n'.join(out)
+    tot = sum(_num(r[1]) for r in rows)
+    return '\n'.join(' ○ %s: %s(%s%%)' % (r[0], _f(_num(r[1]), 2), _f(_num(r[1]) / tot * 100) if tot else '-') for r in rows)
+
+
+DOCS = {
+    '보고서': ['개요|일시: |장소: |대상: |내용: ', '추진 배경', '주요 내용', '향후 계획'],
+    '계획서': ['추진 배경', '추진 개요|기간: |장소: |대상: |내용: ', '세부 추진 계획', '소요 예산|금액: |재원: ', '기대 효과', '행정 사항'],
+    '결과보고': ['추진 개요|일시: |장소: |참석: ', '추진 결과', '성과 및 미흡한 점', '향후 조치 계획'],
+    '회의자료': ['회의 개요|일시: |장소: |참석: ', '안건', '논의 사항', '결정 사항 및 조치 계획'],
+}
+
+
+def skeleton(kind, memo=''):
+    """초안 뼈대 (□ ○). memo 줄은 '주요 내용' 아래 ○ 로"""
+    if kind == '협조 공문':
+        return ('1. 관련: \n\n2. 위 호와 관련하여 ○○을(를) 아래와 같이 요청하오니 협조하여 주시기 바랍니다.\n'
+                '  가. 일시: \n  나. 장소: \n  다. 내용: \n\n붙임  ○○ 1부.  끝.')
+    pts = [re.sub(r'^[-*·•○□]\s*', '', l.strip()) for l in memo.split('\n') if l.strip()]
+    out, used = [], False
+    for sec in DOCS[kind]:
+        h, *sub = sec.split('|')
+        out.append('□ ' + h)
+        if sub:
+            out += [' ○ ' + x for x in sub]
+        elif not used and pts and re.search('내용|결과|세부|논의|안건', h):
+            out += [' ○ ' + p for p in pts]
+            used = True
+        else:
+            out.append(' ○ ')
+        out.append('')
+    return '\n'.join(out).rstrip()
+
+
+def table_rows(s):
+    """탭·쉼표·두 칸 이상 띄어쓰기·| 로 나뉜 글 → 표 칸"""
+    rows = []
+    for l in s.split('\n'):
+        if not l.strip() or re.match(r'^\s*\|?\s*:?-{3,}', l):
+            continue
+        if '\t' in l:
+            p = l.split('\t')
+        elif '|' in l:
+            p = l.strip().strip('|').split('|')
+        elif re.search(r',(?!\d{3})', l):
+            p = re.split(r'\s*,(?!\d{3})\s*', l)
+        else:
+            p = re.split(r'\s{2,}', l.strip())
+        rows.append([c.strip() for c in p])
+    n = max((len(r) for r in rows), default=0)
+    return [r + [''] * (n - len(r)) for r in rows]
+
+
+TOOLS['직제순 정렬'] = (rank_sort, '줄을 직위 순서(부시장→과장→팀장→주무관, n급)로', None)
+TOOLS['퍼센트 분석'] = (pct_text, '"항목 값" → 비율(%), "항목 이전 이후" → 증감·증감률 문장', 'auto')

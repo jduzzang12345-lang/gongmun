@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import threading
+import webbrowser
 import tkinter as tk
 from tkinter import ttk, simpledialog
 
@@ -20,6 +21,7 @@ FONT = ('맑은 고딕', 9)
 FONT_B = ('맑은 고딕', 9, 'bold')
 FONT_BIG = ('맑은 고딕', 13, 'bold')
 
+WEB = 'https://jduzzang12345-lang.github.io/gongmun/'
 CONF = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'GongmunHwp', 'config.json')
 
 FILLS = [('하늘', (219, 229, 241)), ('파랑', (197, 217, 241)), ('회색', (229, 229, 229)), ('연회색', (242, 242, 242)),
@@ -42,6 +44,8 @@ HELP = {
     '블록 합계': '선택한 숫자의 합계·평균, 합계는 클립보드로',
     '오늘': '커서 위치에 오늘 날짜', '차주': '다음 주 월~금', '차차주': '다다음 주 월~금', '다음 월간': '다음 달 1일~말일',
     '특수문자': '자주 쓰는 특수문자 표', '새 표': '커서 위치에 공문식 표 (머리행 색칠)',
+    '글 → 표': '탭·쉼표·두 칸 띄어쓰기·| 로 나뉜 글을 공문식 표로 (첫 줄은 머리행)',
+    '초안 뼈대': '문서 종류별 목차(□ ○)를 넣기. 글을 선택하고 누르면 그 글이 "주요 내용" 아래로',
 }
 
 
@@ -120,18 +124,25 @@ class App:
         self.msg = tk.Label(bot, text='한글에서 글을 드래그한 뒤 버튼을 누르세요.\n블록이 없으면 커서가 있는 줄에 적용됩니다.',
                             bg=LIME, fg=INK, font=FONT, justify='left', anchor='w', wraplength=290, padx=8, pady=5)
         self.msg.pack(fill='x', side='bottom')
-        root.bind('<Configure>', lambda e: self.msg.configure(wraplength=max(200, root.winfo_width() - 24)))
+        root.bind('<Configure>', self._wrap)
 
         nb = ttk.Notebook(root)
         nb.pack(fill='both', expand=True, padx=6, pady=4)
         self.tab_doc(nb)
         self.tab_table(nb)
+        self.tab_work(nb)
 
         root.after(300, lambda: self.connect(quiet=True))
         self.hk_thread = None
         self.hk_tid = None
         if self.hk_on.get():
             self.hotkeys_start()
+
+    def _wrap(self, e=None):
+        try:
+            self.msg.configure(wraplength=max(200, self.root.winfo_width() - 24))
+        except tk.TclError:
+            pass
 
     # ---------- 만들기 도우미 ----------
     def btn(self, parent, text, cmd, strong=False, bg=None, fg=None, help_key=None):
@@ -260,6 +271,39 @@ class App:
             row=0, column=0, sticky='nsew', padx=1)
         self.btn(g, '적용', self.paper_apply, True, help_key='용지').grid(row=0, column=1, sticky='nsew', padx=1)
         g.columnconfigure(0, weight=1)
+
+    # ---------- 탭: 업무 ----------
+    def tab_work(self, nb):
+        f = tk.Frame(nb, bg='white', padx=4)
+        nb.add(f, text='업무')
+
+        g = self.section(f, '초안 뼈대 (커서 자리에 □ ○ 목차)')
+        for i, k in enumerate(list(T.DOCS) + ['협조 공문']):
+            self.btn(g, k, lambda k=k: self.draft(k), i == 0, help_key='초안 뼈대').grid(
+                row=i // 3, column=i % 3, sticky='nsew', padx=1, pady=1)
+        for c in range(3):
+            g.columnconfigure(c, weight=1)
+
+        g = self.section(f, '선택한 글로')
+        self.grid(g, ['글 → 표', '직제순 정렬', '퍼센트 분석', '블록 합계'], 2, strong={'글 → 표'})
+
+        g = self.section(f, '웹 도우미에서 (브라우저로 열림)')
+        tk.Label(g, text='조직도 · 명찰 · 회의 명패 인쇄 · 엑셀 취합 · ? 칸 역산 · 깨진 표 복구 · AI 초안 요청문',
+                 bg='white', fg=INK, font=FONT, justify='left', wraplength=270).grid(row=0, column=0, sticky='w')
+        self.btn(g, '웹 공문 도우미 열기', lambda: webbrowser.open(WEB), True, help_key='웹').grid(
+            row=1, column=0, sticky='nsew', pady=2)
+        g.columnconfigure(0, weight=1)
+
+    def draft(self, kind):
+        def f():
+            h = self.hwp
+            memo = h.selected_text()
+            had = bool(memo.strip())
+            res = T.skeleton(kind, memo if had else '')
+            levels = [T.level_of(l) for l in res.split('\n')]
+            h.replace(res + '\n', levels=levels, had_block=had)
+            self.say('%s 뼈대를 넣었습니다. ○ 뒤를 채우세요.' % kind)
+        self.guard(f)
 
     # ---------- 알림 ----------
     def desc(self, n):
@@ -422,6 +466,12 @@ class App:
             if not text.strip():
                 return self.say('바꿀 글이 없습니다. 한글에서 글을 드래그해 주세요.', True)
 
+        if name == '글 → 표':
+            rows = T.table_rows(text)
+            if not rows:
+                return self.say('표로 만들 글이 없습니다.', True)
+            h.text_to_table(rows, True)
+            return self.say('%d줄 × %d칸 표로 만들었습니다. 되돌리려면 ↶' % (len(rows), len(rows[0])))
         if name == '블록 합계':
             v = T.nums(text)
             if not v:
