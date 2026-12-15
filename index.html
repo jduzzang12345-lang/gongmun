@@ -431,13 +431,19 @@ ed.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
 
 /* ---- copy ---- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1600)}
+function wrapH(h){return '<html><head><meta charset="utf-8"></head><body>'+h+'</body></html>'}
+async function richCopy(html,plain){let ok=false;const doc=wrapH(html);
+ const h=e=>{try{e.clipboardData.setData('text/html',doc);e.clipboardData.setData('text/plain',plain);e.preventDefault();ok=true}catch(_){}};
+ document.addEventListener('copy',h,true);try{document.execCommand('copy')}catch(_){}document.removeEventListener('copy',h,true);
+ if(ok)return true;
+ try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([doc],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);return true}catch(_){return false}}
 async function copyText(s){try{await navigator.clipboard.writeText(s);toast('복사했습니다')}catch(_){toast('복사가 막혔습니다. 직접 선택해 복사하세요')}}
 $('#cpt').onclick=()=>copyText(ed.value);
 $('#cph').onclick=async()=>{
- const st={t:'border:2px solid #222;background:#e9eef8;text-align:center;font-family:맑은 고딕,sans-serif;font-weight:bold;font-size:17pt;padding:6px',l1:'font-family:맑은 고딕,sans-serif;font-weight:bold;font-size:15pt;margin-top:10pt',l2:'font-family:휴먼명조,serif;font-size:15pt',l3:'font-family:휴먼명조,serif;font-size:15pt',nt:'font-family:맑은 고딕,sans-serif;font-size:12pt',p:'font-family:휴먼명조,serif;font-size:15pt',gap:'font-size:8pt',end:''};
+ const st={t:"border:2px solid #222;background:#e9eef8;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:17pt;padding:6px",l1:"font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:15pt;margin-top:10pt",l2:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",l3:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",nt:"font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:12pt",p:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",gap:"font-size:8pt",end:""};
  let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=d.innerHTML;continue}const txt=d.innerHTML.replace(/^(\s*)/,'');const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[c]||'';html+=`<p style="margin:0;${st[c]||''}">${ind}${txt||'&nbsp;'}</p>`}
- try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([ed.value],{type:'text/plain'})})]);toast('서식째 복사했습니다')}
- catch(_){copyText(ed.value)}};
+ if(await richCopy(html,ed.value))toast('서식째 복사했습니다. 한글에서 Ctrl+V');
+ else toast('복사가 막혔습니다. 오른쪽 미리보기를 드래그해 Ctrl+C 하세요')};
 
 /* ---- sample ---- */
 const SAMPLE=`2026년도 업무 자동화 교육 계획
@@ -599,8 +605,8 @@ function xlTab(){
  $('#xtr').onclick=()=>{const {rows}=model();const base=rows.filter(r=>!r.some(c=>c.sum));const n=Math.max(0,...base.map(r=>r.length));
   X.raw=[...Array(n).keys()].map(j=>base.map(r=>(r[j]||{t:''}).t).join('\t')).join('\n');X.html=null;xin.value=X.raw;xlDraw()};
  $('#xcp').onclick=async()=>{const h=xlHTML();if(!h)return toast('붙여넣은 표가 없습니다');
-  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h],{type:'text/html'}),'text/plain':new Blob([X.raw],{type:'text/plain'})})]);toast('표를 복사했습니다. 한글에서 Ctrl+V')}
-  catch(_){toast('복사가 막혔습니다. 오른쪽 표를 드래그해 복사하세요')}};
+  if(await richCopy(h,X.raw))toast('표를 복사했습니다. 한글에서 Ctrl+V');
+  else toast('복사가 막혔습니다. 오른쪽 표를 드래그해 복사하세요')};
  $('#xcpt').onclick=()=>copyText(model().rows.map(r=>r.map(c=>fmtCell(c.t)).join('\t')).join('\n'));
  xlDraw()}
 
