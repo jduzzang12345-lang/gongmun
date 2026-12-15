@@ -439,10 +439,20 @@ async function richCopy(html,plain){let ok=false;const doc=wrapH(html);
  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([doc],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);return true}catch(_){return false}}
 async function copyText(s){try{await navigator.clipboard.writeText(s);toast('복사했습니다')}catch(_){toast('복사가 막혔습니다. 직접 선택해 복사하세요')}}
 $('#cpt').onclick=()=>copyText(ed.value);
+/* 한글은 표 칸(td)에 준 글꼴·%너비를 무시하므로, 글꼴은 칸 안 문단으로 옮기고 너비는 pt로 고정 */
+function hwpify(html){const box=document.createElement('div');box.innerHTML=html;
+ box.querySelectorAll('table').forEach(t=>{if(/100%/.test(t.style.width)){t.style.width='425pt';t.setAttribute('width','567')}});
+ box.querySelectorAll('td').forEach(td=>{const c=td.style,p=document.createElement('p');
+  p.style.cssText=`margin:0;text-align:${c.textAlign||'left'};font-family:${c.fontFamily};font-size:${c.fontSize};font-weight:${c.fontWeight||'normal'};color:${c.color||'#000'};line-height:${c.lineHeight||'normal'}`;
+  if(td.querySelector('p')){td.querySelectorAll('p').forEach(q=>{if(!q.style.textAlign)q.style.textAlign=c.textAlign||'left'});return}
+  p.innerHTML=td.innerHTML;td.innerHTML='';td.appendChild(p)});
+ return box.innerHTML}
+const MDX=/^\s*#{1,6}\s|\*\*[^*\n]+\*\*|^\s*>\s/m;
 $('#cph').onclick=async()=>{
+ let conv=false;if(MDX.test(ed.value)){snap();ed.value=md(ed.value);changed();conv=true}
  const st={t:"border:2px solid #222;background:#e9eef8;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:17pt;padding:6px",l1:"font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:15pt;margin-top:10pt",l2:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",l3:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",nt:"font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:12pt",p:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",gap:"font-size:8pt",end:""};
- let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=d.innerHTML;continue}if(c==='t'){html+=`<table border="1" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;margin:0 0 10pt"><tr><td style="${st.t}">${d.innerHTML}</td></tr></table>`;continue}const txt=d.innerHTML.replace(/^(\s*)/,'');const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[c]||'';html+=`<p style="margin:0;${st[c]||''}">${ind}${txt||'&nbsp;'}</p>`}
- if(await richCopy(html,ed.value))toast('서식째 복사했습니다. 한글에서 Ctrl+V');
+ let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=hwpify(d.innerHTML);continue}if(c==='t'){html+=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border-collapse:collapse;width:425pt;margin:0 0 10pt"><tr><td style="border:2px solid #222;background:#e9eef8;padding:6pt"><p style="margin:0;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:17pt">${d.innerHTML}</p></td></tr></table>`;continue}const txt=d.innerHTML.replace(/^(\s*)/,'');const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[c]||'';html+=`<p style="margin:0;${st[c]||''}">${ind}${txt||'&nbsp;'}</p>`}
+ if(await richCopy(html,ed.value))toast(conv?'AI 답변 기호(#, **, -)를 □ ○ 로 바꾼 뒤 복사했습니다. 한글에서 Ctrl+V':'서식째 복사했습니다. 한글에서 Ctrl+V');
  else toast('복사가 막혔습니다. 오른쪽 미리보기를 드래그해 Ctrl+C 하세요')};
 
 /* ---- sample ---- */
