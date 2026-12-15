@@ -517,7 +517,7 @@ $('#chars').onclick=e=>{const b=e.target.closest('button');if(!b)return;snap();f
 
 /* ---- 엑셀 표 ---- */
 const XS='구분\t2025년\t2026년\t증감\n기획조정실\t1250\t1480\t230\n행정지원과\t830\t790\t-40\n정보화담당관\t2100\t2450\t350';
-let X={raw:XS,html:null,head:1,firstCol:1,comma:1,right:1,sum:1,trim:1,title:'부서별 예산 현황',unit:'단위: 백만원',border:'g',shade:'#dbe5f1',font:'맑은 고딕',size:'12'};
+let X={raw:XS,html:null,head:1,firstCol:1,comma:1,right:1,sum:1,trim:1,title:'부서별 예산 현황',unit:'단위: 백만원',border:'g',shade:'#dbe5f1',fcShade:'#f2f2f2',sumShade:'=',font:'맑은 고딕',size:'12'};
 try{const v=JSON.parse(localStorage.getItem('gm.xl')||'null');if(v)Object.assign(X,v)}catch(_){}
 const TPL={
  jin:{n:'행사 진행표',raw:"시간\t내용\t담당\t비고\n14:00~14:10(10')\t개회 및 국민의례\t사회자\t\n14:10~14:20(10')\t인사 말씀\t기관장\t\n14:20~15:00(40')\t주제 발표\t발표자\t자료 배포\n15:00~15:30(30')\t질의응답 및 폐회\t사회자\t",title:'행사 진행 순서',unit:'',head:1,sum:0,comma:0,firstCol:1,border:'g'},
@@ -580,13 +580,15 @@ function xlHTML(){
   if(arr.has(cell.c)&&cell.cs===1){h+=`<td style="border:none;width:1%;text-align:center;padding:0 3pt;font-size:${fs};color:#1f3864">${esc(cell.t)}</td>`;return}
   st+='text-align:'+(head||fc||sm&&cell.c===0?'center':num&&X.right?'right':'center')+';';
   if(head||sm)st+='font-weight:bold;';
-  if((head||sm)&&X.shade)st+=`background:${X.shade};`;
-  else if(fc&&X.shade)st+='background:#f2f2f2;';
-  h+=`<td${cell.cs>1?` colspan="${cell.cs}"`:''}${cell.rs>1?` rowspan="${cell.rs}"`:''} style="${st}">${esc(fmtCell(cell.t))||'&nbsp;'}</td>`});h+='</tr>'});
+  const bg=head?X.shade:sm?(X.sumShade==='='?X.shade:X.sumShade):fc?X.fcShade:'';
+  if(bg)st+=`background:${bg};`;
+  h+=`<td${cell.cs>1?` colspan="${cell.cs}"`:''}${cell.rs>1?` rowspan="${cell.rs}"`:''}${bg?` bgcolor="${bg}"`:''} style="${st}">${esc(fmtCell(cell.t))||'&nbsp;'}</td>`});h+='</tr>'});
  return h+'</table>'}
 function xlDraw(){const m=model();const h=xlHTML();$('#xp').innerHTML=h||'<p style="color:#888">왼쪽에 표를 붙여넣으면 여기에 보입니다.</p>';
  $('#xinfo').textContent=m.rows.length?`${m.rows.length}행 × ${m.nc}열${m.merged?' · 병합 칸 유지':''}${X.html?' · 엑셀 서식에서 가져옴':''}`:'';
  $('#xtr').disabled=m.merged;xsave()}
+const PAL=[['#dbe5f1','하늘'],['#c5d9f1','파랑'],['#e5e5e5','회색'],['#f2f2f2','연회색'],['#e6f5c8','연두'],['#d8ecd8','초록'],['#fff2cc','노랑'],['#fbe5d6','살구'],['#fce4e4','분홍'],['#e8e0f5','연보라'],['','없음']];
+const colorPick=(id,l,same)=>`<label>${l} <select id="${id}">${same?'<option value="=">머리행과 같게</option>':''}${PAL.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}<option value="custom">직접 고르기…</option></select><input type="color" id="${id}c" title="${l} 직접 고르기" style="width:34px;height:30px;padding:0;border:1px solid #bbb;border-radius:4px"></label>`;
 function xlTab(){
  const ck=(id,k,l)=>`<label><input type="checkbox" id="${id}" ${X[k]?'checked':''}> ${l}</label>`;
  $('#tg').innerHTML=`<div class="xl">
@@ -601,7 +603,9 @@ function xlTab(){
    <label>제목 <input type="text" id="xtitle" placeholder="없으면 비움"></label>
    <label>단위 <input type="text" id="xunit" placeholder="단위: 천원"></label>
    <label>머리행 <select id="xhead"><option value="0">없음</option><option value="1">1줄</option><option value="2">2줄</option><option value="3">3줄</option></select></label>
-   <label>색 <select id="xshade"><option value="#dbe5f1">하늘</option><option value="#e5e5e5">회색</option><option value="#e6f5c8">연두</option><option value="">없음</option></select></label>
+   ${colorPick('xshade','머리행 색')}
+   ${colorPick('xfcshade','첫 열 색')}
+   ${colorPick('xsumshade','합계 행 색',1)}
    <label>테두리 <select id="xborder"><option value="g">공문식(좌우 열림)</option><option value="a">전체 격자</option></select></label>
    <label>글꼴 <select id="xfont"><option>맑은 고딕</option><option>휴먼명조</option></select></label>
    <label>크기 <select id="xsize"><option>10</option><option>11</option><option>12</option><option>13</option><option>15</option></select>pt</label>
@@ -610,7 +614,11 @@ function xlTab(){
   <div class="xp" id="xp"></div>
   <div class="xb"><button class="sm k" id="xcp">서식째 복사 → 한글에 Ctrl+V</button><button class="sm" id="xcpt">탭 구분 글자로 복사</button></div></div></div>`;
  const xin=$('#xin');xin.value=X.raw;
- for(const [id,k] of [['xtitle','title'],['xunit','unit'],['xhead','head'],['xshade','shade'],['xborder','border'],['xfont','font'],['xsize','size']]){const e=$('#'+id);e.value=X[k];e.oninput=e.onchange=()=>{X[k]=e.value;xlDraw()}}
+ const SY=[];for(const [id,k] of [['xshade','shade'],['xfcshade','fcShade'],['xsumshade','sumShade']]){const sel=$('#'+id),pk=$('#'+id+'c');
+  const sync=()=>{const v=X[k];if(v&&v!=='='&&![...sel.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent='직접 고른 색';sel.insertBefore(o,sel.lastElementChild)}sel.value=v;const real=v==='='?X.shade:v;pk.value=real||'#ffffff';pk.style.opacity=real?1:.35};SY.push(sync);sync();
+  sel.onchange=()=>{if(sel.value==='custom'){pk.click();sync();return}X[k]=sel.value;SY.forEach(f=>f());xlDraw()};
+  pk.oninput=()=>{X[k]=pk.value;SY.forEach(f=>f());xlDraw()}}
+ for(const [id,k] of [['xtitle','title'],['xunit','unit'],['xhead','head'],['xborder','border'],['xfont','font'],['xsize','size']]){const e=$('#'+id);e.value=X[k];e.oninput=e.onchange=()=>{X[k]=e.value;xlDraw()}}
  for(const [id,k] of [['xcomma','comma'],['xright','right'],['xfc','firstCol'],['xsum','sum'],['xtrim','trim']]){const e=$('#'+id);e.onchange=()=>{X[k]=e.checked?1:0;xlDraw()}}
  xin.addEventListener('paste',e=>{const h=e.clipboardData&&e.clipboardData.getData('text/html');const t=e.clipboardData&&e.clipboardData.getData('text/plain');
   if(h&&/<table/i.test(h)&&parseHTML(h)){e.preventDefault();X.html=h;X.raw=t||parseHTML(h).map(r=>r.map(c=>c.t).join('\t')).join('\n');xin.value=X.raw;xlDraw();toast('표를 가져왔습니다')}});
