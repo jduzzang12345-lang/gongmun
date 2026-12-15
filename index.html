@@ -88,7 +88,7 @@ main{padding-block:8px 28px}
 .status strong{color:var(--ink);font-variant-numeric:tabular-nums}
 .paper{flex:1;min-height:520px;background:#fff;color:#111;border:1px solid var(--line);border-radius:12px;padding:clamp(18px,3vw,40px);box-shadow:0 1px 0 var(--line),0 12px 30px -18px rgba(0,40,30,.35);overflow:auto}
 .paper div{font-family:"휴먼명조","Noto Serif KR",serif;font-size:15px;line-height:calc(var(--lh,1.6) + .1);word-break:keep-all;overflow-wrap:break-word}
-.paper .t{border:2px solid #222;background:#e9eef8;text-align:center;font:700 19px "Noto Sans KR",sans-serif;padding:10px;margin-bottom:18px}
+.paper .t{border:2px solid #222;background:var(--tc,#e9eef8);text-align:center;font:700 19px "Noto Sans KR",sans-serif;padding:10px;margin-bottom:18px}
 .paper .l1{font:700 16.5px "Noto Sans KR",sans-serif;margin-top:16px;padding-left:1.25em;text-indent:-1.25em}
 .paper .l2{padding-left:2em;text-indent:-1em;margin-top:4px}
 .paper .l3{padding-left:3em;text-indent:-.9em}
@@ -169,6 +169,7 @@ footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--mute
    <div class="pane">
     <div class="ph"><h2>미리보기 · 한글/워드에 붙이면 서식 유지</h2>
      <div class="acts">
+      <label class="lhw" title="제목 상자 배경색">제목 색 <select id="tcs"></select><input type="color" id="tcp" title="직접 고르기" style="width:28px;height:26px;padding:0;border:1px solid #bbb;border-radius:4px"></label>
       <label class="lhw" title="한글·워드에 붙일 때 줄 간격">줄간격 <select id="lh"><option value="130">130%</option><option value="160">160% (한글 기본)</option><option value="180">180%</option><option value="200">200%</option><option value="250">250%</option></select></label>
       <button class="sm" id="cpt">글자만 복사</button>
       <button class="sm k" id="cph">서식째 복사</button>
@@ -450,6 +451,15 @@ function hwpify(html){const box=document.createElement('div');box.innerHTML=html
   if(td.querySelector('p')){td.querySelectorAll('p').forEach(q=>{if(!q.style.textAlign)q.style.textAlign=c.textAlign||'left';q.style.lineHeight=LH+'%'});return}
   p.innerHTML=td.innerHTML;td.innerHTML='';td.appendChild(p)});
  return box.innerHTML}
+const TPAL=[['#e9eef8','연하늘'],['#dbe5f1','하늘'],['#c5d9f1','파랑'],['#f2f2f2','연회색'],['#e6f5c8','연두'],['#fff2cc','노랑'],['#fbe5d6','살구'],['#fce4e4','분홍'],['#e8e0f5','연보라'],['','없음(흰색)']];
+let TC='#e9eef8';try{const v=localStorage.getItem('gm.tc');if(v!==null)TC=v}catch(_){}
+const tcs=$('#tcs'),tcp=$('#tcp');
+function tcSync(){tcs.innerHTML=TPAL.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')+(TC&&!TPAL.some(p=>p[0]===TC)?`<option value="${TC}">직접 고른 색</option>`:'')+'<option value="custom">직접 고르기…</option>';
+ tcs.value=TC;tcp.value=TC||'#ffffff';pv.style.setProperty('--tc',TC||'#ffffff')}
+tcSync();
+const tcSet=v=>{TC=v;try{localStorage.setItem('gm.tc',v)}catch(_){}tcSync()};
+tcs.onchange=()=>{if(tcs.value==='custom'){tcs.value=TC;tcp.click();return}tcSet(tcs.value)};
+tcp.oninput=()=>tcSet(tcp.value);
 let LH=160;try{LH=+localStorage.getItem('gm.lh')||160}catch(_){}
 const lhSel=$('#lh');lhSel.value=String(LH);const lhApply=()=>pv.style.setProperty('--lh',(LH/100).toFixed(2));lhApply();
 lhSel.onchange=()=>{LH=+lhSel.value;try{localStorage.setItem('gm.lh',LH)}catch(_){}lhApply();toast('줄간격 '+LH+'% — 서식째 복사에 적용됩니다')};
@@ -457,7 +467,7 @@ const MDX=/^\s*#{1,6}\s|\*\*[^*\n]+\*\*|^\s*>\s/m;
 $('#cph').onclick=async()=>{
  let conv=false;if(MDX.test(ed.value)){snap();ed.value=md(ed.value);changed();conv=true}
  const st={t:"border:2px solid #222;background:#e9eef8;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:17pt;padding:6px",l1:"font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:15pt;margin-top:10pt",l2:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",l3:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",nt:"font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:12pt",p:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",gap:"font-size:8pt",end:""};
- let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=hwpify(d.innerHTML);continue}if(c==='t'){html+=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border-collapse:collapse;width:425pt;margin:0 0 10pt"><tr><td style="border:2px solid #222;background:#e9eef8;padding:6pt"><p style="margin:0;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:17pt;line-height:${LH}%">${d.innerHTML}</p></td></tr></table>`;continue}const txt=d.innerHTML.replace(/^(\s*)/,'');const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[c]||'';html+=`<p style="margin:0;${st[c]||''};line-height:${LH}%">${ind}${txt||'&nbsp;'}</p>`}
+ let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=hwpify(d.innerHTML);continue}if(c==='t'){html+=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border-collapse:collapse;width:425pt;margin:0 0 10pt"><tr><td bgcolor="${TC||'#ffffff'}" style="border:2px solid #222;background:${TC||'#ffffff'};padding:6pt"><p style="margin:0;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:17pt;line-height:${LH}%">${d.innerHTML}</p></td></tr></table>`;continue}const txt=d.innerHTML.replace(/^(\s*)/,'');const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[c]||'';html+=`<p style="margin:0;${st[c]||''};line-height:${LH}%">${ind}${txt||'&nbsp;'}</p>`}
  if(await richCopy(html,ed.value))toast(conv?'AI 답변 기호(#, **, -)를 □ ○ 로 바꾼 뒤 복사했습니다. 한글에서 Ctrl+V':'서식째 복사했습니다. 한글에서 Ctrl+V');
  else toast('복사가 막혔습니다. 오른쪽 미리보기를 드래그해 Ctrl+C 하세요')};
 
