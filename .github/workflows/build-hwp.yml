@@ -1,0 +1,33 @@
+name: 한글용 프로그램 만들기
+on:
+  push:
+    branches: [main]
+    paths: ['hwp/**', '.github/workflows/build-hwp.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 부품 설치
+        run: python -m pip install pywin32 pyinstaller
+      - name: 문법 검사
+        working-directory: hwp
+        run: python -c "import ast,sys;[ast.parse(open(f,encoding='utf-8').read()) for f in ['app.py','hwp_bridge.py','transforms.py']];import transforms;print(transforms.amount('1500000원'))"
+      - name: exe 만들기
+        working-directory: hwp
+        run: python -m PyInstaller --noconfirm --onefile --noconsole --name GongmunHwp --icon icon.ico --add-data "icon.ico;." app.py
+      - name: 실행 확인 (창 없이 불러오기만)
+        working-directory: hwp
+        run: python -c "import hwp_bridge, transforms; print('import ok')"
+      - name: 다운로드 페이지에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete hwp-latest --yes --cleanup-tag 2>$null; $global:LASTEXITCODE = 0
+          gh release create hwp-latest hwp/dist/GongmunHwp.exe --title "공문 도우미 한글용 (최신)" --notes "GongmunHwp.exe 를 받아서 한글을 먼저 연 뒤 실행하세요. 파이썬 설치는 필요 없습니다." --latest
