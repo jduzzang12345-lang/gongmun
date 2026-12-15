@@ -287,8 +287,18 @@ class App:
         g = self.section(f, '선택한 글로')
         self.grid(g, ['글 → 표', '직제순 정렬', '퍼센트 분석', '블록 합계'], 2, strong={'글 → 표'})
 
+        g = self.section(f, '계산·분석 (선택한 글에)')
+        self.grid(g, ['증감 분석', '산출근거', '음수 → △', '증감 ▲▼', 'PDF 정리', '개수 세기'], 2,
+                  strong={'증감 분석', '산출근거'})
+        mb = tk.Menubutton(g, text='날짜 형식 바꾸기 ▾', font=FONT, bg='white', relief='solid', bd=1, cursor='hand2')
+        m = tk.Menu(mb, tearoff=0, font=FONT)
+        for n in ['공문 날짜', '날짜 2026-01-01', '날짜 2026년 1월 1일', '날짜 요일 빼기', "날짜 '26. 1. 1."]:
+            m.add_command(label='%s   %s' % (n, T.TOOLS[n][1]), command=lambda n=n: self.run(n))
+        mb['menu'] = m
+        mb.grid(row=3, column=0, columnspan=2, sticky='nsew', padx=1, pady=1)
+
         g = self.section(f, '웹 도우미에서 (브라우저로 열림)')
-        tk.Label(g, text='조직도 · 명찰 · 회의 명패 인쇄 · 엑셀 취합 · ? 칸 역산 · 깨진 표 복구 · AI 초안 요청문',
+        tk.Label(g, text='그래프 · 사진 표 · 조직도 · 명찰 · 회의 명패 인쇄 · 엑셀 취합 · ? 칸 역산 · 깨진 표 복구 · AI 초안 요청문',
                  bg='white', fg=INK, font=FONT, justify='left', wraplength=270).grid(row=0, column=0, sticky='w')
         self.btn(g, '웹 공문 도우미 열기', lambda: webbrowser.open(WEB), True, help_key='웹').grid(
             row=1, column=0, sticky='nsew', pady=2)

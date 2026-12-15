@@ -232,6 +232,7 @@ footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--mute
  </div>
 </main>
 <footer class="band"><div class="in">작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
 
@@ -246,7 +247,7 @@ const DAY='일월화수목금토';
 const GANA='가나다라마바사아자차카타파하';
 const CIRC='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 const BUL=/^(\s*)(□|■|○|●|◦|-|–|·|※|\*|ㅇ)\s+/;
-const MK=/^\s*(\[(제목|참고\s*\d*|글상자)\]\s*|[Ⅰ-Ⅻ]\.\s*)/;
+const MK=/^\s*(\[(제목|참고\s*\d*|글상자|보고자)\]\s*|[Ⅰ-Ⅻ]\.\s*)/;
 const ROM='ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ';
 const renum=v=>{let k=0;return v.replace(/^(\s*)[Ⅰ-Ⅻ]\.\s*/gm,(m,w)=>w+ROM[Math.min(k++,11)]+'. ')};
 const NUM=/^(\s*)(\d{1,3}[.)]|[가-하][.)]|\([0-9]{1,3}\)|\([가-하]\)|[①-⑳])\s+/;
@@ -296,7 +297,45 @@ function md(s){
  return out.join('\n').replace(/\n{3,}/g,'\n\n')}
 
 /* ---- tools ---- */
-const opt={pre:'',suf:'',find:'',rep:'',pairs:'붙임=첨부\n하였음=함'};
+const opt={pre:'',suf:'',find:'',rep:'',pairs:'붙임=첨부\n하였음=함',op:'/',val:'1000',dp:'0'};
+/* ---- 증감·산출근거·날짜 형식·일괄 계산 (정교화) ---- */
+const UNITS='백만원|천만원|천원|만원|억원|원|%p|%|개소|가구|세대|시간|개월|명|개|건|회|곳|일|ha|㎡|㎞|km|kg|㎏|톤|t|세|대|점|배|권|부|척|그루|마리';
+const DRX=new RegExp(`(-?\\d[\\d,]*(?:\\.\\d+)?)\\s*(${UNITS})?\\s*(?:>|→|->|=>|⇒|에서)\\s*(-?\\d[\\d,]*(?:\\.\\d+)?)\\s*(${UNITS})?(?:으?로)?(?!\\s*\\()`,'g');
+const decOf=s=>{const m=String(s).match(/\.(\d+)/);return m?m[1].length:0};
+function deltaStr(m,a,u1,b,u2){const u=u1||u2||'',A=num(a),B=num(b),d=Math.max(decOf(a),decOf(b)),D=B-A;
+ const f=x=>comma(Math.abs(x).toFixed(d)),g=x=>(x<0?'-':'')+f(x);
+ const head=`${g(A)}${u} → ${g(B)}${u}`;
+ if(!D)return head+'(변동 없음)';
+ const dir=D>0?'증가':'감소';
+ if(u==='%'||u==='%p')return `${head}(${f(D)}%p ${dir})`;
+ return `${head}(${f(D)}${u}${A?', '+Math.abs(D/A*100).toFixed(1)+'%':''} ${dir})`}
+const CN='\\d[\\d,]*(?:\\.\\d+)?',CU='(?:[가-힣%㎡㎏㎞]|[a-wyzA-WYZ]){0,4}',COP='(?:\\s*[×xX*✕÷/+＋]\\s*)';
+const CRX=new RegExp(`(?<![\\d.\\-/])\\(?${CN}\\)?\\s*${CU}(?:${COP}\\(?${CN}\\)?\\s*${CU})+(?!\\s*[=＝\\d])`,'g');
+function calcExpr(e){const t=[];const re=new RegExp(`(${CN})|([×xX*✕÷/+＋\\-−])`,'g');let m;
+ while(m=re.exec(e)){if(m[1])t.push(num(m[1]));else t.push(/[×xX*✕]/.test(m[2])?'*':m[2]==='÷'||m[2]==='/'?'/':/[+＋]/.test(m[2])?'+':'-')}
+ const a=[t[0]];for(let i=1;i<t.length;i+=2){const o=t[i],v=t[i+1];if(typeof v!=='number')return NaN;if(o==='*')a[a.length-1]*=v;else if(o==='/')a[a.length-1]/=v;else a.push(o,v)}
+ let r=a[0];for(let i=1;i<a.length;i+=2)r=a[i]==='+'?r+a[i+1]:r-a[i+1];return r}
+function calcLine(l){if(/[=＝]\s*-?\d/.test(l))return l;return l.replace(CRX,e=>{if(!/[×xX*✕÷/+＋]/.test(e))return e;
+ const r=calcExpr(e);if(!Number.isFinite(r))return e;
+ const us=[...e.matchAll(new RegExp(`${CN}\\)?\\s*(${CU})`,'g'))].map(x=>x[1]);const money=us.find(u=>/원$/.test(u));
+ const u=money||(us.every(x=>x===us[0])?us[0]:'');
+ const d=Math.min(2,decOf(String(+r.toFixed(2))));
+ return e.replace(/\s+$/,'')+' = '+comma(r.toFixed(d))+u})}
+const DTX=/(?<![\d'])((?:19|20)\d{2})(?:(\d{2})(\d{2})|\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*(?:일|\.)?)(?:\s*\([월화수목금토일]\))?(?!\d)/g;
+function dateConv(k){return s=>s.replace(DTX,(m,y,a,b,c,d)=>{const x=mkDate(y,a||c,b||d);if(!x)return m;
+ const Y=x.getFullYear(),M=x.getMonth()+1,D=x.getDate(),p=n=>String(n).padStart(2,'0');
+ return k==='iso'?`${Y}-${p(M)}-${p(D)}`:k==='kor'?`${Y}년 ${M}월 ${D}일`:k==='dot'?`${Y}. ${M}. ${D}.`:`'${String(Y).slice(2)}. ${M}. ${D}.(${DAY[x.getDay()]})`})}
+function bulk(m){const v=num(m),k=num(opt.val);if(isNaN(v)||isNaN(k))return m;
+ const r=opt.op==='/'?(k?v/k:v):opt.op==='*'?v*k:opt.op==='+'?v+k:v-k;const d=+opt.dp||0;
+ const t=r.toFixed(d);return Math.abs(r)>=1000||/,/.test(m)?comma(t):t}
+function pdfClean(s){s=s.replace(/[­​‌‍﻿]/g,'').replace(/[  - 　]/g,' ').replace(/\r/g,'');
+ s=s.replace(/([a-zA-Z])-\n([a-z])/g,'$1$2');
+ s=tool('엔터 정리').f(s);s=tool('여백 정리').f(s);
+ return s.split('\n').map(l=>{const m=l.match(/^\s*/)[0];return m+l.slice(m.length).replace(/\s+([,.)\]」』:;!?%])/g,'$1').replace(/([(\[「『])\s+/g,'$1').replace(/(\d)\s*,\s+(\d{3})(?!\d)/g,'$1,$2')}).join('\n')}
+function countEach(s){const m=new Map();for(const w of s.split(/[\s,，、\t]+/).map(x=>x.trim()).filter(Boolean)){m.set(w,(m.get(w)||0)+1)}
+ if(!m.size)return s;const all=[...m].sort((a,b)=>b[1]-a[1]);const tot=all.reduce((a,b)=>a+b[1],0);
+ return s.replace(/\s*$/,'')+'\n※ 개수: '+all.slice(0,30).map(([w,n])=>`${w} ${n}개`).join(', ')+(all.length>30?` 외 ${all.length-30}종`:'')+` (총 ${tot}개)`}
+
 const T=[
  {tab:'글머리·서식',items:[
   {l:'제목',k:1,h:'선택한 줄을 테두리 있는 보고서 제목 상자로 (첫 줄은 표시 없이도 제목이 됩니다)',f:mapLines(l=>'[제목] '+strip(l.replace(MK,'')))},
@@ -311,6 +350,7 @@ const T=[
   {l:'글머리 지우기',h:'□ ○ - ※ * , 순번, 제목·소제목·참고·글상자 표시를 모두 떼어냅니다',f:mapLines(l=>strip(l.replace(MK,''))),post:renum},
   {l:'( ) 괄호',h:'세부 설명 → (세부 설명)',f:s=>s.split('\n').map(l=>l.trim()?l.replace(/^(\s*)(.*?)(\s*)$/,'$1($2)$3'):l).join('\n'),inline:1},
   {l:'「 」 낫표',h:'사업명 → 「사업명」',f:s=>'「'+s.trim()+'」',inline:1},
+  {l:'보고자',h:'기획팀 홍길동 → 문서 오른쪽 위 "보고자 | 기획팀 홍길동" 작은 칸',f:mapLines(l=>'[보고자] '+strip(l.replace(MK,'')))},
   {l:'끝.',h:'문서 마지막 줄 뒤에 두 칸 띄우고 "끝." 을 붙입니다',whole:1,f:s=>s.replace(/\s*(끝\.)?\s*$/,'')+'  끝.'},
   {l:'AI 답변 → 개조식',k:1,h:'ChatGPT·Claude 답변(마크다운)의 #, ##, -, ** 를 □ ○ - ※ 보고서 형식으로 바꿉니다',f:md},
  ]},
@@ -322,6 +362,15 @@ const T=[
   {l:'공문 날짜',k:1,h:'20260101, 2026-01-01, 2026.1.1, 2026년 1월 1일 → 2026. 1. 1.(목) · 여러 개 한꺼번에',inline:1,f:s=>s.replace(/(?<!\d)((?:19|20)\d{2})(?:(\d{2})(\d{2})|\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*(?:일|\.)?)(?:\s*\([월화수목금토일]\))?(?!\d)/g,(m,y,a,b,c,d)=>{const x=mkDate(y,a||c,b||d);return x?fmtD(x):m})},
   {l:'콤마 넣기',h:'1234567 → 1,234,567',inline:1,f:s=>s.replace(/(?<![\d.,])\d{4,}(\.\d+)?(?![\d,])/g,m=>comma(m))},
   {l:'콤마 빼기',h:'1,234,567 → 1234567',inline:1,f:s=>s.replace(/(\d),(?=\d{3})/g,'$1')},
+  {l:'증감 분석',k:1,h:'2.5명 > 3.5명 → 2.5명 → 3.5명(1명, 40.0% 증가) · 68.7kg→73.1kg 은 소수로 · 12.5%>15% 는 %p 로 계산',inline:1,f:s=>s.replace(DRX,deltaStr)},
+  {l:'산출근거 계산',k:1,h:'5,000원 × 10명 × 2회 → 뒤에 "= 100,000원" 을 붙입니다 (× x * ÷ / + 사용, 곱하기·나누기 먼저)',inline:1,f:s=>s.split('\n').map(calcLine).join('\n')},
+  {l:'음수 → △',h:'-40 → △40 (공문 감소 표기) · 이미 △면 그대로',inline:1,f:s=>s.replace(/(^|[^\d\w)])[-−](\d[\d,]*(\.\d+)?)/g,'$1△$2')},
+  {l:'증감 ▲▼',h:'+230 → ▲230, -40·△40 → ▼40 (부호 있는 숫자만)',inline:1,f:s=>s.replace(/(^|[^\d\w)])([+＋]|[-−△])(\d[\d,]*(\.\d+)?)/g,(m,a,g,n)=>a+(/[+＋]/.test(g)?'▲':'▼')+n)},
+  {l:'숫자 일괄 계산',h:'선택한 모든 숫자에 아래 칸의 계산을 합니다 (예: ÷ 1000, 소수 1자리) · 표도 그대로',inline:1,o:'cl',f:s=>s.replace(/(?<![\d.,])-?\d[\d,]*(\.\d+)?(?![\d,])/g,m=>bulk(m))},
+  {l:'날짜 2026-01-01',h:'여러 날짜 형식 → 2026-01-01',inline:1,f:dateConv('iso')},
+  {l:'날짜 2026년 1월 1일',h:'여러 날짜 형식 → 2026년 1월 1일',inline:1,f:dateConv('kor')},
+  {l:'날짜 요일 빼기',h:'여러 날짜 형식 → 2026. 1. 1.',inline:1,f:dateConv('dot')},
+  {l:"날짜 '26. 1. 1.",h:"여러 날짜 형식 → '26. 1. 1.(목) (짧은 표기)",inline:1,f:dateConv('short')},
   {l:'오늘',h:'커서 위치에 오늘 날짜: '+fmtD(new Date()),ins:()=>fmtD(new Date())},
   {l:'다음 주간',h:'다음 주 월~금 기간을 넣습니다',ins:()=>{const t=new Date();const m=new Date(t.getFullYear(),t.getMonth(),t.getDate()+((8-t.getDay())%7||7));const f=new Date(m);f.setDate(m.getDate()+4);return `${fmtD(m)} ~ ${m.getFullYear()===f.getFullYear()?fmtS(f):fmtD(f)}`}},
   {l:'다음 월간',h:'다음 달 1일부터 말일까지',ins:()=>{const t=new Date();const a=new Date(t.getFullYear(),t.getMonth()+1,1),b=new Date(t.getFullYear(),t.getMonth()+2,0);return `${fmtD(a)} ~ ${fmtS(b)}`}},
@@ -331,6 +380,8 @@ const T=[
   {l:'엔터 정리',k:1,h:'PDF·메일에서 복사해 중간에 끊긴 줄을 이어 붙입니다 (글머리로 시작하는 줄은 유지)',f:s=>{const o=[];for(const l of s.split('\n')){const p=o.length?o[o.length-1]:'';
     if(l.trim()&&p.trim()&&!BUL.test(l)&&!NUM.test(l)&&!MK.test(l)&&!MK.test(p))o[o.length-1]=p.replace(/\s+$/,'')+(/[가-힣]$/.test(p.trim())&&/^[가-힣]/.test(l.trim())&&!/[.!?다요]$/.test(p.trim())?' ':' ')+l.trim();else o.push(l)}return o.join('\n')}},
   {l:'여백 정리',h:'겹친 띄어쓰기, 줄 끝 공백, 연속된 빈 줄을 정리 (들여쓰기는 유지)',f:s=>s.split('\n').map(l=>{const m=l.match(/^\s*/)[0];return m+l.slice(m.length).replace(/[ \t ]+/g,' ').trimEnd()}).join('\n').replace(/\n{3,}/g,'\n\n')},
+  {l:'PDF 정리 한방',k:1,h:'PDF에서 복사한 글: 끊긴 줄 잇기 + 겹친 공백·이상한 공백 정리 + 괄호·문장부호 앞뒤 공백 정리를 한 번에',f:pdfClean},
+  {l:'개수 세기',h:'선택한 칸·낱말이 각각 몇 개인지 세어 아래 줄에 붙입니다 (예: O 12개, X 3개)',f:countEach},
   {l:'빈 줄 없애기',h:'빈 줄을 모두 지웁니다',f:s=>s.split('\n').filter(l=>l.trim()).join('\n')},
   {l:'중복 줄 제거',h:'같은 내용의 줄은 처음 것만 남깁니다',f:s=>{const seen=new Set();return s.split('\n').filter(l=>{const k=l.trim();if(!k)return true;if(seen.has(k))return false;seen.add(k);return true}).join('\n')}},
   {l:'맨 앞 1글자 제거',h:'각 줄의 첫 글자를 지웁니다 (들여쓰기 뒤부터)',f:mapLines(l=>l.replace(/^(\s*)\S/,'$1'))},
@@ -392,7 +443,7 @@ const done=new Set();
 let cur=0;try{const v=localStorage.getItem('gm.tab2');if(v!==null)cur=+v||0}catch(_){}
 function renderTabs(){
  $('#tabs').innerHTML=T.map((g,i)=>`<button role="tab" id="tab${i}" aria-selected="${i===cur}">${g.tab}</button>`).join('');
- if(T[cur].biz){$('#opt').innerHTML='';bizTab();$('#hint').textContent='초안 만들기, 직제순 정렬, 퍼센트 분석, 엑셀 취합, 명찰·명패, 조직도를 고르세요. 입력한 내용은 이 기기에 저장됩니다.';return}
+ if(T[cur].biz){$('#opt').innerHTML='';bizTab();$('#hint').textContent='초안 만들기, 직제순 정렬, 퍼센트 분석, 엑셀 취합, 그래프, 사진 표, 명찰·명패, 조직도를 고르세요. 입력한 내용은 이 기기에 저장됩니다.';return}
  if(T[cur].xl){$('#opt').innerHTML='';xlTab();$('#hint').textContent='엑셀이나 한글 표를 복사(Ctrl+C)해서 왼쪽 칸에 붙여넣으세요(Ctrl+V). 병합된 칸도 그대로 옮겨집니다.';return}
  if(cur===0){$('#opt').innerHTML='';
   $('#tg').innerHTML=`<div class="guide"><p class="lead">기본 순서는 <b>붙여넣기 → 고칠 부분 드래그 → 위 탭의 버튼 → 서식째 복사</b> 입니다. 선택이 없으면 문서 전체에 적용되고, 잘못 눌렀으면 Ctrl+Z 로 되돌립니다. 아래 버튼을 1번부터 차례로 눌러 따라 해 보세요.</p><ol class="steps">`+
@@ -402,8 +453,9 @@ function renderTabs(){
  const os=new Set(T[cur].items.map(t=>t.o).filter(Boolean));
  $('#opt').innerHTML=(os.has('ps')?`<label for="o-pre">앞</label><input id="o-pre" value="${opt.pre}" placeholder="예: 『" style="width:7em"><label for="o-suf">뒤</label><input id="o-suf" value="${opt.suf}" placeholder="예: 』" style="width:7em">`:'')+
   (os.has('fr')?`<label for="o-find">찾을 말</label><input id="o-find" value="${opt.find}" style="width:9em"><label for="o-rep">바꿀 말</label><input id="o-rep" value="${opt.rep}" style="width:9em">`:'')+
+  (os.has('cl')?`<label for="o-op">일괄 계산</label><select id="o-op">${[['/','÷ 나누기'],['*','× 곱하기'],['+','+ 더하기'],['-','− 빼기']].map(([v,n])=>`<option value="${v}"${opt.op===v?' selected':''}>${n}</option>`).join('')}</select><input id="o-val" value="${opt.val}" style="width:6em" inputmode="decimal"><label for="o-dp">소수</label><select id="o-dp">${['0','1','2'].map(v=>`<option${opt.dp===v?' selected':''}>${v}</option>`).join('')}</select><span class="note">자리</span>`:'')+
   (os.has('mp')?`<label for="o-pairs">다중 교체 목록</label><textarea id="o-pairs" rows="3" style="width:14em;min-height:44px">${opt.pairs}</textarea>`:'');
- for(const [id,k] of [['o-pre','pre'],['o-suf','suf'],['o-find','find'],['o-rep','rep'],['o-pairs','pairs']]){const e=document.getElementById(id);if(e)e.oninput=()=>{opt[k]=e.value}}
+ for(const [id,k] of [['o-pre','pre'],['o-suf','suf'],['o-find','find'],['o-rep','rep'],['o-pairs','pairs'],['o-op','op'],['o-val','val'],['o-dp','dp']]){const e=document.getElementById(id);if(e)e.oninput=e.onchange=()=>{opt[k]=e.value}}
  $('#hint').textContent=HINT}
 $('#tabs').onclick=e=>{const b=e.target.closest('[role=tab]');if(!b)return;cur=+b.id.slice(3);try{localStorage.setItem('gm.tab2',cur)}catch(_){}renderTabs()};
 $('#tg').addEventListener('mousedown',e=>{if(e.target.closest('.tool'))e.preventDefault()});
@@ -418,6 +470,9 @@ const M="font-family:'휴먼명조','Noto Serif KR',serif;";
 const subH=(n,t)=>`<table border="0" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;margin:14pt 0 6pt"><tr><td style="width:1%;white-space:nowrap;background:#1f3864;color:#fff;${G}font-weight:bold;font-size:15pt;text-align:center;padding:2pt 9pt;border:none;text-indent:0">${n}</td><td style="border:none;border-bottom:2px solid #1f3864;${G}font-weight:bold;font-size:16pt;padding:2pt 10pt;text-indent:0">${t}</td></tr></table>`;
 const refH=(n,t)=>`<table border="1" cellspacing="0" cellpadding="0" style="border:none;border-collapse:collapse;margin:4pt 0 10pt"><tr><td style="border:1.5px solid #000;${G}font-weight:bold;font-size:14pt;padding:2pt 9pt;white-space:nowrap;text-indent:0">참고${n}</td><td style="border-top:none;border-right:none;border-bottom:none;border-left:1.5px solid #000;${G}font-weight:bold;font-size:15pt;padding:2pt 10pt;text-indent:0">${t}</td></tr></table>`;
 const boxH=ls=>`<table border="1" cellspacing="0" cellpadding="0" style="border:none;border-collapse:collapse;width:100%;margin:8pt 0"><tr><td style="border-left:none;border-right:none;border-top:2px solid #000;border-bottom:2px solid #000;background:#f2f2f2;padding:6pt 12pt;text-indent:0">${ls.map(l=>`<p style="margin:0;${M}font-size:14pt;line-height:160%">${l}</p>`).join('')}</td></tr></table>`;
+const rptH=t=>{const [a,...b]=t.split(/\s*[|,]\s*/);const cells=b.length?[a,...b]:[t];const cw=c=>Math.max(60,c.replace(/&[a-z]+;/g,'x').length*11+16),lw=48,rest=Math.max(40,425-lw-cells.reduce((x,c)=>x+cw(c),0));
+ const cs=`${G}font-size:11pt;text-align:center;padding:2pt 6pt;white-space:nowrap;text-indent:0`;
+ return `<table border="1" cellspacing="0" cellpadding="0" style="border:none;border-collapse:collapse;width:100%;margin:0 0 6pt"><tr><td width="${Math.round(rest*4/3)}" style="width:${rest}pt;border:none;${G}font-size:11pt;text-indent:0">&nbsp;</td><td width="${Math.round(lw*4/3)}" bgcolor="#f2f2f2" style="width:${lw}pt;border:1px solid #000;background:#f2f2f2;font-weight:bold;${cs}">보고자</td>${cells.map(c=>`<td width="${Math.round(cw(c)*4/3)}" style="width:${cw(c)}pt;border:1px solid #000;${cs}">${c}</td>`).join('')}</tr></table>`};
 function render(){
  const ls=ed.value.split('\n');let h='',auto=!/^\s*\[제목\]/m.test(ed.value),box=[];
  const nref=(ed.value.match(/^\s*\[참고\s*\d*\]/gm)||[]).length;let ri=0,seen=false;
@@ -426,6 +481,7 @@ function render(){
   if(m=t.match(/^\[글상자\]\s*(.*)/)){box.push(esc(m[1]));seen=true;return}
   flush();
   if(!t){if(seen)h+='<div class="gap"></div>';return}
+  if(m=t.match(/^\[보고자\]\s*(.*)/)){h+=`<div class="raw">${rptH(esc(m[1]))}</div>`;seen=true;return}
   if(m=t.match(/^\[제목\]\s*(.*)/)){h+=`<div class="t">${esc(m[1])}</div>`;seen=true;return}
   if(m=t.match(/^([Ⅰ-Ⅻ])\.\s*(.*)/)){h+=`<div class="raw">${subH(m[1],esc(m[2]))}</div>`;seen=true;return}
   if(m=t.match(/^\[참고\s*(\d*)\]\s*(.*)/)){ri++;h+=`<div class="raw">${refH(m[1]?' '+m[1]:nref>1?' '+ri:'',esc(m[2]))}</div>`;seen=true;return}
@@ -745,11 +801,12 @@ function pctTable(raw){
  return {tsv:[`${head?head[0]:'구분'}\t${head?head[head.length-1]:'값'}\t비율\t순위`,...rows.map((r,i)=>[r[0],fx(v[i],2),t?fx(v[i]/t*100)+'%':'-',rank[i]].join('\t')),`합계\t${fx(t,2)}\t100%\t`].join('\n'),
   text:rows.map((r,i)=>` ○ ${r[0]}: ${fx(v[i],2)}(${t?fx(v[i]/t*100):'-'}%)`).join('\n')}}
 
-function mergeTables(list,mode){
- const tabs=list.map(s=>s.split('\n').filter(l=>l.trim()).map(l=>l.split('\t').map(c=>c.trim()))).filter(t=>t.length);
+function mergeTables(list,mode,hr,ec){hr=Math.max(1,parseInt(hr)||1);ec=parseInt(ec)||0;
+ const tabs=list.map(s=>s.split('\n').filter(l=>l.trim()).map(l=>l.split('\t').map(c=>c.trim())).slice(hr-1)).filter(t=>t.length);
  if(!tabs.length)return '';
  const head=tabs[0][0];const same=t=>t[0].join('\t')===head.join('\t');
  let body=[];tabs.forEach((t,i)=>body.push(...(i===0||same(t)?t.slice(1):t)));
+ if(ec>0)body=body.filter(r=>(r[ec-1]||'').trim()!=='');
  if(mode==='sum'){const m=new Map();body.forEach(r=>{const k=r[0];const o=m.get(k)||r.map((c,j)=>j?(isNaN(numV(c))?c:0):c);
    r.forEach((c,j)=>{if(j&&!isNaN(numV(c))&&typeof o[j]==='number')o[j]+=numV(c)});m.set(k,o)});
   body=[...m.values()].map(r=>r.map((c,j)=>typeof c==='number'?String(+c.toFixed(4)):c))}
@@ -780,7 +837,55 @@ function orgHTML(raw){const tops=orgParse(raw);if(!tops.length)return '';const t
   h+=`<tr>${kids.map(k=>`<td valign="top" style="border:none;padding:0 3pt;vertical-align:top">${box(k.t,'#dbe5f1','#000000')}${k.k.map(g=>line+box(g.t,'#ffffff','#000000','1px solid #7f7f7f')+g.k.map(x=>`<p style="margin:0;text-align:center;font-family:'맑은 고딕',sans-serif;font-size:9pt">${esc(x.t)}</p>`).join('')).join('')}</td>`).join('')}</tr>`}
  return h+'</table>'}
 
-const BZTOOLS=[['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['badge','명찰·명패'],['org','조직도']];
+const BZTOOLS=[['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['badge','명찰·명패'],['org','조직도']];
+/* ---- 그래프 ---- */
+const CCOL=['#1f3864','#4f81bd','#9bbb59','#f79646','#8064a2','#4bacc6','#c0504d','#7f7f7f'];
+function chartData(raw,sortDesc){const rows=raw.split('\n').map(l=>l.trim()).filter(Boolean).map(rowCells);if(!rows.length)return null;
+ let head=null;if(rows[0].slice(1).some(c=>c&&isNaN(numV(c)))||rows[0].every(c=>isNaN(numV(c))))head=rows.shift();
+ const data=rows.filter(r=>r.length>=2&&!/^(합계|총계|계|소계)$/.test(r[0].replace(/\s/g,''))).map(r=>({n:r[0],v:r.slice(1).map(numV)})).filter(r=>r.v.some(Number.isFinite));
+ if(!data.length)return null;const k=Math.max(...data.map(r=>r.v.length));
+ if(sortDesc)data.sort((a,b)=>(b.v[0]||0)-(a.v[0]||0));
+ return {data,k,series:Array.from({length:k},(_,i)=>head&&head[i+1]?head[i+1]:k>1?`계열${i+1}`:'')}}
+function drawChart(cv,cd,type,title){const W=cv.width=960,H=cv.height=560,c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);
+ const F=(w,z)=>`${w} ${z}px 'Malgun Gothic','맑은 고딕','Noto Sans KR',sans-serif`;c.fillStyle='#000';c.textAlign='center';c.textBaseline='middle';
+ let top=24;if(title){c.font=F('bold',26);c.fillText(title,W/2,30);top=64}
+ if(!cd){c.font=F('',18);c.fillStyle='#777';c.fillText('왼쪽에 구분과 숫자를 붙여넣으면 그래프가 그려집니다',W/2,H/2);return}
+ const {data,k,series}=cd,lab=v=>comma(+v.toFixed(2));
+ if(k>1||series[0]){c.font=F('',15);let x=W-20;c.textAlign='right';for(let i=k-1;i>=0;i--){const w=c.measureText(series[i]).width;c.fillStyle='#000';c.fillText(series[i],x,top+8);x-=w+8;c.fillStyle=CCOL[i%8];c.fillRect(x-14,top+1,14,14);x-=26}top+=30}
+ if(type==='pie'){const vs=data.map(r=>Math.max(0,r.v[0]||0)),t=vs.reduce((a,b)=>a+b,0)||1,cx=W*0.38,cy=(top+H)/2,R=Math.min(W*0.3,(H-top)/2-20);let a=-Math.PI/2;
+  vs.forEach((v,i)=>{const b=a+v/t*Math.PI*2;c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,R,a,b);c.closePath();c.fillStyle=CCOL[i%8];c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();
+   const m=(a+b)/2;if(v/t>0.04){c.fillStyle='#fff';c.font=F('bold',16);c.textAlign='center';c.fillText((v/t*100).toFixed(1)+'%',cx+Math.cos(m)*R*0.62,cy+Math.sin(m)*R*0.62)}a=b});
+  c.textAlign='left';c.font=F('',17);data.forEach((r,i)=>{const y=top+20+i*30;if(y>H-10)return;c.fillStyle=CCOL[i%8];c.fillRect(W*0.72,y-8,16,16);c.fillStyle='#000';c.fillText(`${r.n}  ${lab(vs[i])}`,W*0.72+24,y)});return}
+ const all=data.flatMap(r=>r.v.filter(Number.isFinite)),st0=(Math.max(0,...all)-Math.min(0,...all))/4||1,e10=10**Math.floor(Math.log10(st0)),stp=[1,2,2.5,5,10].map(x=>x*e10).find(x=>x>=st0),mx=Math.ceil(Math.max(0,...all)/stp)*stp,mn=Math.floor(Math.min(0,...all)/stp)*stp,span=(mx-mn)||1,ng=Math.round(span/stp);
+ if(type==='hbar'){const L=170,R=W-90,T=top+6,B=H-20,bh=(B-T)/data.length,zx=L+(-mn)/span*(R-L);c.strokeStyle='#888';c.beginPath();c.moveTo(zx,T);c.lineTo(zx,B);c.stroke();
+  data.forEach((r,i)=>{const y=T+i*bh,gh=bh*0.7/k;c.fillStyle='#000';c.font=F('',16);c.textAlign='right';c.fillText(r.n,L-10,y+bh/2);
+   r.v.forEach((v,j)=>{if(!Number.isFinite(v))return;const x2=L+(v-mn)/span*(R-L),yy=y+bh*0.15+j*gh;c.fillStyle=CCOL[(k>1?j:0)%8];c.fillRect(Math.min(zx,x2),yy,Math.abs(x2-zx),gh-2);
+    c.fillStyle='#000';c.font=F('',14);c.textAlign=v<0?'right':'left';c.fillText(lab(v),v<0?x2-4:x2+4,yy+gh/2)})});return}
+ const L=70,R=W-20,T=top+20,B=H-60,zy=B-(-mn)/span*(B-T),bw=(R-L)/data.length;c.strokeStyle='#ccc';c.lineWidth=1;
+ for(let g=0;g<=ng;g++){const y=T+(B-T)*g/ng;c.beginPath();c.moveTo(L,y);c.lineTo(R,y);c.stroke();c.fillStyle='#666';c.font=F('',13);c.textAlign='right';c.fillText(lab(mx-stp*g),L-6,y)}
+ c.strokeStyle='#555';c.beginPath();c.moveTo(L,zy);c.lineTo(R,zy);c.stroke();
+ data.forEach((r,i)=>{c.fillStyle='#000';c.font=F('',15);c.textAlign='center';c.fillText(r.n.length>8?r.n.slice(0,8)+'…':r.n,L+bw*(i+.5),B+22)});
+ if(type==='line'){for(let j=0;j<k;j++){c.strokeStyle=CCOL[j%8];c.lineWidth=3;c.beginPath();let st=0;data.forEach((r,i)=>{const v=r.v[j];if(!Number.isFinite(v))return;const x=L+bw*(i+.5),y=B-(v-mn)/span*(B-T);st++?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();
+   data.forEach((r,i)=>{const v=r.v[j];if(!Number.isFinite(v))return;const x=L+bw*(i+.5),y=B-(v-mn)/span*(B-T);c.fillStyle=CCOL[j%8];c.beginPath();c.arc(x,y,5,0,7);c.fill();c.fillStyle='#000';c.font=F('',13);c.fillText(lab(v),x,y-14)})}return}
+ data.forEach((r,i)=>{const gw=bw*0.7/k;r.v.forEach((v,j)=>{if(!Number.isFinite(v))return;const x=L+bw*i+bw*0.15+j*gw,y=B-(v-mn)/span*(B-T);c.fillStyle=CCOL[(k>1?j:0)%8];c.fillRect(x+1,Math.min(y,zy),gw-2,Math.abs(zy-y));
+  c.fillStyle='#000';c.font=F('',13);c.textAlign='center';c.fillText(lab(v),x+gw/2,v<0?y+12:y-10)})})}
+async function copyImage(cv,wpt){const url=cv.toDataURL('image/png');
+ try{const b=await new Promise(r=>cv.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);return toast('그림을 복사했습니다. 한글에서 Ctrl+V')}catch(_){}
+ if(await richCopy(`<p><img src="${url}" width="${Math.round((wpt||425)*4/3)}" style="width:${wpt||425}pt"></p>`,''))toast('그림을 복사했습니다. 한글에서 Ctrl+V (안 붙으면 "그림 저장" 후 넣기)');else toast('복사가 막혔습니다. "그림 저장"을 누르세요')}
+function saveImage(cv,name){const a=document.createElement('a');a.href=cv.toDataURL('image/png');a.download=name+'.png';document.body.appendChild(a);a.click();a.remove()}
+/* ---- 사진 표 ---- */
+let PH=[];
+function shrink(file,max=900){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);
+ const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.drawImage(im,0,0,cv.width,cv.height);res({url:cv.toDataURL('image/jpeg',0.85),w:cv.width,h:cv.height})};im.onerror=()=>res(null);im.src=r.result};r.readAsDataURL(file)})}
+const capOf=n=>{const b=n.replace(/\.[^.]+$/,'');const m=b.match(/\(([^)]+)\)/);return (m?m[1]:b).replace(/[_]+/g,' ').trim()};
+function photoHTML(list,cols,style){if(!list.length)return '';const W=425,cw=W/cols,line=style==='dot'?'1px dashed #000':style==='none'?'none':'1px solid #000',edge=style==='none'?'none':'2px solid #000';
+ const rows=[];for(let i=0;i<list.length;i+=cols)rows.push(list.slice(i,i+cols));
+ const td=(inner,last,first,extra)=>`<td width="${Math.round(cw*4/3)}" style="width:${cw.toFixed(1)}pt;border-left:${first?'none':line};border-right:none;border-top:${extra.t};border-bottom:${extra.b};padding:4pt;text-align:center;vertical-align:middle;text-indent:0">${inner}</td>`;
+ let h=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border:none;border-collapse:collapse;width:${W}pt;margin:6pt 0">`;
+ rows.forEach((r,ri)=>{const first=ri===0,last=ri===rows.length-1;
+  h+='<tr>'+Array.from({length:cols},(_,j)=>{const p=r[j];const ih=p?`<img src="${p.url}" width="${Math.round((cw-10)*4/3)}" style="width:${(cw-10).toFixed(1)}pt;height:auto">`:'';return td(ih,0,j===0,{t:first?edge:line,b:line})}).join('')+'</tr>';
+  h+='<tr>'+Array.from({length:cols},(_,j)=>{const p=r[j];return td(p?`<p style="margin:0;text-align:center;${G}font-size:11pt">${esc(p.cap)}</p>`:'',0,j===0,{t:line,b:last?edge:line})}).join('')+'</tr>'});
+ return h+'</table>'}
 function bizTab(){
  const s=BZ.sub;const v=k=>esc(BZ[k]||'');
  let body='';
@@ -799,7 +904,19 @@ function bizTab(){
   <p class="note">숫자 칸이 1개면 <b>비율·순위</b>, 2개면 <b>증감·증감률·비중</b>을 계산합니다.</p></div>
   <div><h4>결과</h4><div class="xp" id="pout"></div><div class="xb"><button class="sm k" id="pxl">표로 만들기</button><button class="sm" id="ped">문장으로 편집 칸에</button></div></div></div>`;
  if(s==='merge')body=`<div><p class="note">부서별로 받은 엑셀 표를 칸마다 붙여넣으세요. 첫 줄(제목줄)이 같으면 하나로 합칩니다.</p><div class="mg" id="mgs"></div>
-  <div class="xb"><button class="sm" id="madd">+ 칸 추가</button><label>방법 <select id="mmode"><option value="cat">이어 붙이기</option><option value="sum"${BZ.mmode==='sum'?' selected':''}>같은 항목끼리 합산</option></select></label><button class="sm k" id="mgo">취합해서 표로 만들기</button></div></div>`;
+  <div class="xb"><button class="sm" id="madd">+ 칸 추가</button><label>방법 <select id="mmode"><option value="cat">이어 붙이기</option><option value="sum"${BZ.mmode==='sum'?' selected':''}>같은 항목끼리 합산</option></select></label><label>제목줄은 <input id="mhr" type="number" min="1" max="30" value="${esc(String(BZ.mhr||1))}" style="width:4em"> 번째 줄</label><label><input id="mec" type="number" min="0" max="30" value="${esc(String(BZ.mec||0))}" style="width:4em"> 번째 칸이 비면 줄 제거 (0=안 함)</label><button class="sm k" id="mgo">취합해서 표로 만들기</button></div>
+  <p class="note">위쪽에 기관명·작성일 같은 줄이 있으면 "제목줄은 몇 번째 줄"을 맞추세요. 그 위 줄은 버리고, 아래부터 모읍니다.</p></div>`;
+ if(s==='chart')body=`<div class="bz2"><div><h4>구분과 숫자 (엑셀에서 복사해 붙여넣기)</h4><textarea id="cin" rows="9" placeholder="구분	2025년	2026년&#10;기획조정실	1250	1480&#10;행정지원과	830	790">${v('cin')}</textarea>
+  <label class="wide">그래프 제목 <input id="ctt" value="${v('ctt')}" placeholder="예: 부서별 예산 현황"></label>
+  <div class="xb"><label>모양 <select id="cty">${[['bar','세로 막대'],['hbar','가로 막대'],['line','꺾은선'],['pie','원']].map(([k,n])=>`<option value="${k}"${BZ.cty===k?' selected':''}>${n}</option>`).join('')}</select></label><label><input type="checkbox" id="csd" ${BZ.csd?'checked':''}> 첫 숫자 칸 큰 순서로</label></div>
+  <p class="note">숫자 칸이 여러 개면 묶음 막대(계열)로 그립니다. 합계·계 줄은 빼고 그립니다.</p></div>
+  <div><h4>미리보기</h4><canvas id="ccv" style="width:100%;border:1px solid var(--line);border-radius:8px;background:#fff"></canvas>
+  <div class="xb"><button class="sm k" id="ccp">그림 복사 → 한글</button><button class="sm" id="csv">그림 저장(PNG)</button><button class="sm" id="cxl">데이터를 표로</button></div></div></div>`;
+ if(s==='photo')body=`<div class="bz2"><div><h4>사진 고르기</h4><input type="file" id="pfi" accept="image/*" multiple>
+  <div class="xb"><label>배치 <select id="pco">${[2,3,1].map(n=>`<option value="${n}"${(+BZ.pco||2)===n?' selected':''}>${n}단</option>`).join('')}</select></label><label>선 <select id="pst">${[['line','위아래 굵은 선'],['dot','점선'],['none','선 없음(투명)']].map(([k,n])=>`<option value="${k}"${BZ.pst===k?' selected':''}>${n}</option>`).join('')}</select></label></div>
+  <p class="note">설명은 파일 이름에서 가져옵니다. 이름에 괄호가 있으면 괄호 안 내용만 씁니다 (예: 현장점검(3.15. 본관).jpg → 3.15. 본관). 아래에서 고쳐 쓸 수 있습니다.<br>사진은 가로세로 900픽셀 이하로 줄여서 넣으므로 문서 용량이 작아집니다. 사진은 이 기기 밖으로 나가지 않습니다.</p>
+  <div id="pcaps"></div></div>
+  <div><h4>미리보기</h4><div class="xp" id="ppv"></div><div class="xb"><button class="sm k" id="pcp">서식째 복사 → 한글</button><button class="sm" id="pclr">사진 비우기</button></div></div></div>`;
  if(s==='badge')body=`<div class="bz2"><div><h4>명단 (소속, 직위, 이름 · 탭이나 쉼표로 구분)</h4><textarea id="gin" rows="9" placeholder="총무과, 주무관, 홍길동&#10;기획팀, 팀장, 김철수">${v('gin')}</textarea>
   <div class="xb"><label><input type="radio" name="gk" value="plate" ${BZ.gk!=='tag'?'checked':''}> 회의 명패 (A4 가로, 접어서 세움)</label><label><input type="radio" name="gk" value="tag" ${BZ.gk==='tag'?'checked':''}> 명찰 (A4 한 장에 10개)</label></div>
   <div class="xb"><button class="sm k" id="gpr">인쇄</button></div></div><div><h4>미리보기</h4><div class="gpv" id="gpv"></div></div></div>`;
@@ -826,8 +943,19 @@ function bizTab(){
  if(s==='merge'){BZ.mg=BZ.mg&&BZ.mg.length?BZ.mg:['',''];
   const draw=()=>{$('#mgs').innerHTML=BZ.mg.map((t,i)=>`<label>${i+1}번 표<textarea data-m="${i}" rows="6" placeholder="엑셀 표 붙여넣기">${esc(t)}</textarea></label>`).join('');
    $('#mgs').querySelectorAll('textarea').forEach(e=>e.oninput=()=>{BZ.mg[+e.dataset.m]=e.value;bzSave()})};draw();
-  $('#madd').onclick=()=>{BZ.mg.push('');draw()};$('#mmode').onchange=e=>{BZ.mmode=e.target.value;bzSave()};
-  $('#mgo').onclick=()=>{const t=mergeTables(BZ.mg,$('#mmode').value);if(!t)return toast('붙여넣은 표가 없습니다');toXL(t,'취합 결과','',{sum:1,right:1})}}
+  $('#madd').onclick=()=>{BZ.mg.push('');draw()};$('#mmode').onchange=e=>{BZ.mmode=e.target.value;bzSave()};$('#mhr').oninput=e=>{BZ.mhr=e.target.value;bzSave()};$('#mec').oninput=e=>{BZ.mec=e.target.value;bzSave()};
+  $('#mgo').onclick=()=>{const t=mergeTables(BZ.mg,$('#mmode').value,$('#mhr').value,$('#mec').value);if(!t)return toast('붙여넣은 표가 없습니다');toXL(t,'취합 결과','',{sum:1,right:1})}}
+ if(s==='chart'){const cv=$('#ccv');const draw=()=>{BZ.cty=$('#cty').value;BZ.csd=$('#csd').checked;bzSave();drawChart(cv,chartData($('#cin').value,$('#csd').checked),$('#cty').value,$('#ctt').value.trim())};
+  keep('cin','cin',draw);keep('ctt','ctt',draw);$('#cty').onchange=draw;$('#csd').onchange=draw;draw();
+  $('#ccp').onclick=()=>copyImage(cv,400);$('#csv').onclick=()=>saveImage(cv,$('#ctt').value.trim()||'그래프');
+  $('#cxl').onclick=()=>{const cd=chartData($('#cin').value,$('#csd').checked);if(!cd)return toast('숫자가 있는 표를 붙여넣으세요');toXL([['구분',...cd.series.map((x,i)=>x||'값')].join('\t'),...cd.data.map(r=>[r.n,...r.v.map(x=>Number.isFinite(x)?x:'')].join('\t'))].join('\n'),$('#ctt').value.trim(),'',{right:1})}}
+ if(s==='photo'){const draw=()=>{BZ.pco=$('#pco').value;BZ.pst=$('#pst').value;bzSave();
+   $('#pcaps').innerHTML=PH.map((p,i)=>`<label class="wide">${i+1}번 설명 <input data-c="${i}" value="${esc(p.cap)}"></label>`).join('');
+   $('#pcaps').querySelectorAll('input').forEach(e=>e.oninput=()=>{PH[+e.dataset.c].cap=e.value;$('#ppv').innerHTML=photoHTML(PH,+$('#pco').value,$('#pst').value)});
+   $('#ppv').innerHTML=PH.length?photoHTML(PH,+$('#pco').value,$('#pst').value):'<p class="note">왼쪽에서 사진을 고르면 보입니다.</p>'};
+  $('#pfi').onchange=async e=>{const fs=[...e.target.files];for(const f of fs){const r=await shrink(f);if(r)PH.push({...r,cap:capOf(f.name)})}e.target.value='';draw()};
+  $('#pco').onchange=draw;$('#pst').onchange=draw;$('#pclr').onclick=()=>{PH=[];draw()};draw();
+  $('#pcp').onclick=async()=>{if(!PH.length)return toast('사진을 먼저 고르세요');if(await richCopy(photoHTML(PH,+$('#pco').value,$('#pst').value),PH.map(p=>p.cap).join('\t')))toast('사진 표를 복사했습니다. 한글에서 Ctrl+V');else toast('복사가 막혔습니다')}}
  if(s==='badge'){const draw=()=>{const k=document.querySelector('input[name=gk]:checked').value;BZ.gk=k;bzSave();const l=people($('#gin').value);
    $('#gpv').innerHTML=l.length?badgeHTML(l.slice(0,k==='tag'?10:2),k):'<p class="note">왼쪽에 명단을 넣으면 보입니다.</p>'};
   keep('gin','gin',draw);document.querySelectorAll('input[name=gk]').forEach(r=>r.onchange=draw);draw();

@@ -490,3 +490,157 @@ def table_rows(s):
 
 TOOLS['직제순 정렬'] = (rank_sort, '줄을 직위 순서(부시장→과장→팀장→주무관, n급)로', None)
 TOOLS['퍼센트 분석'] = (pct_text, '"항목 값" → 비율(%), "항목 이전 이후" → 증감·증감률 문장', 'auto')
+
+
+# ---------- 정교화: 증감 분석 · 산출근거 · 날짜 형식 · PDF 정리 · 개수 ----------
+UNITS = ('백만원|천만원|천원|만원|억원|원|%p|%|개소|가구|세대|시간|개월|명|개|건|회|곳|일|ha|㎡|㎞|km|kg|㎏|톤|t|세|대|점|배|권|부|척|그루|마리')
+DELTA_RE = re.compile(r'(-?\d[\d,]*(?:\.\d+)?)\s*(' + UNITS + r')?\s*(?:>|→|->|=>|⇒|에서)\s*'
+                      r'(-?\d[\d,]*(?:\.\d+)?)\s*(' + UNITS + r')?(?:으?로)?(?!\s*\()')
+
+
+def _dec(s):
+    m = re.search(r'\.(\d+)', s)
+    return len(m.group(1)) if m else 0
+
+
+def delta(s):
+    """2.5명 > 3.5명 → 2.5명 → 3.5명(1.0명, 40.0% 증가) · % 는 %p"""
+    def rep(m):
+        a, u1, b, u2 = m.groups()
+        u = u1 or u2 or ''
+        A, B = float(a.replace(',', '')), float(b.replace(',', ''))
+        d = max(_dec(a), _dec(b))
+        D = B - A
+        f = lambda x: comma('%.*f' % (d, abs(x)))
+        g = lambda x: ('-' if x < 0 else '') + f(x)
+        head = '%s%s → %s%s' % (g(A), u, g(B), u)
+        if not D:
+            return head + '(변동 없음)'
+        dr = '증가' if D > 0 else '감소'
+        if u in ('%', '%p'):
+            return '%s(%s%%p %s)' % (head, f(D), dr)
+        r = ', %.1f%%' % abs(D / A * 100) if A else ''
+        return '%s(%s%s%s %s)' % (head, f(D), u, r, dr)
+    return DELTA_RE.sub(rep, s)
+
+
+_CN = r'\d[\d,]*(?:\.\d+)?'
+_CU = r'(?:[가-힣%㎡㎏㎞]|[a-wyzA-WYZ]){0,4}'
+_COP = r'(?:\s*[×xX*✕÷/+＋]\s*)'
+CALC_RE = re.compile(r'(?<![\d.\-/])\(?' + _CN + r'\)?\s*' + _CU + r'(?:' + _COP + r'\(?' + _CN + r'\)?\s*' + _CU + r')+(?!\s*[=＝\d])')
+
+
+def _calc(e):
+    t = []
+    for m in re.finditer('(' + _CN + r')|([×xX*✕÷/+＋])', e):
+        if m.group(1):
+            t.append(float(m.group(1).replace(',', '')))
+        else:
+            o = m.group(2)
+            t.append('*' if o in '×xX*✕' else '/' if o in '÷/' else '+')
+    a = [t[0]]
+    for i in range(1, len(t) - 1, 2):
+        o, v = t[i], t[i + 1]
+        if not isinstance(v, float):
+            return None
+        if o == '*':
+            a[-1] *= v
+        elif o == '/':
+            if not v:
+                return None
+            a[-1] /= v
+        else:
+            a.append(v)
+    return sum(a)
+
+
+def calc_basis(s):
+    """5,000원 × 10명 × 2회 → … = 100,000원"""
+    out = []
+    for l in s.split('\n'):
+        if re.search(r'[=＝]\s*-?\d', l):
+            out.append(l)
+            continue
+
+        def rep(m):
+            e = m.group(0)
+            r = _calc(e)
+            if r is None:
+                return e
+            us = re.findall(_CN + r'\)?\s*(' + _CU + ')', e)
+            money = next((u for u in us if u.endswith('원')), '')
+            u = money or (us[0] if us and all(x == us[0] for x in us) else '')
+            txt = ('%.2f' % r).rstrip('0').rstrip('.')
+            return e.rstrip() + ' = ' + comma(txt) + u
+        out.append(CALC_RE.sub(rep, l))
+    return '\n'.join(out)
+
+
+def neg_tri(s):
+    return re.sub(r'(^|[^\d\w)])[-−](\d[\d,]*(?:\.\d+)?)', r'\1△\2', s)
+
+
+def up_down(s):
+    return re.sub(r'(^|[^\d\w)])([+＋]|[-−△])(\d[\d,]*(?:\.\d+)?)',
+                  lambda m: m.group(1) + ('▲' if m.group(2) in '+＋' else '▼') + m.group(3), s)
+
+
+def date_as(kind):
+    def f(s):
+        def rep(m):
+            y, a, b, c, d = m.groups()
+            x = mk_date(y, a or c, b or d)
+            if not x:
+                return m.group(0)
+            if kind == 'iso':
+                return x.strftime('%Y-%m-%d')
+            if kind == 'kor':
+                return '%d년 %d월 %d일' % (x.year, x.month, x.day)
+            if kind == 'dot':
+                return '%d. %d. %d.' % (x.year, x.month, x.day)
+            return "'%02d. %d. %d.(%s)" % (x.year % 100, x.month, x.day, DAY[x.weekday()])
+        return DATE_RE.sub(rep, s)
+    return f
+
+
+def pdf_clean(s):
+    s = re.sub('[­​‌‍﻿]', '', s)
+    s = re.sub('[  - 　]', ' ', s).replace('\r', '')
+    s = re.sub(r'([a-zA-Z])-\n([a-z])', r'\1\2', s)
+    s = space_clean(enter_clean(s))
+    out = []
+    for l in s.split('\n'):
+        m = re.match(r'^\s*', l).group(0)
+        b = l[len(m):]
+        b = re.sub(r'\s+([,.)\]」』:;!?%])', r'\1', b)
+        b = re.sub(r'([(\[「『])\s+', r'\1', b)
+        b = re.sub(r'(\d)\s*,\s+(\d{3})(?!\d)', r'\1,\2', b)
+        out.append(m + b)
+    return '\n'.join(out).strip('\n')
+
+
+def count_each(s):
+    c = {}
+    for w in re.split(r'[\s,，、]+', s):
+        if w.strip():
+            c[w] = c.get(w, 0) + 1
+    if not c:
+        return s
+    items = sorted(c.items(), key=lambda x: -x[1])
+    tot = sum(c.values())
+    txt = ', '.join('%s %d개' % (w, n) for w, n in items[:30])
+    if len(items) > 30:
+        txt += ' 외 %d종' % (len(items) - 30)
+    return s.rstrip() + '\n※ 개수: %s (총 %d개)' % (txt, tot)
+
+
+TOOLS['증감 분석'] = (delta, '2.5명 > 3.5명 → 2.5명 → 3.5명(1.0명, 40.0% 증가) · %는 %p', None)
+TOOLS['산출근거'] = (calc_basis, '5,000원 × 10명 × 2회 → 뒤에 = 100,000원', None)
+TOOLS['음수 → △'] = (neg_tri, '-40 → △40', None)
+TOOLS['증감 ▲▼'] = (up_down, '+230 → ▲230, -40 → ▼40', None)
+TOOLS['날짜 2026-01-01'] = (date_as('iso'), '여러 날짜 → 2026-01-01', None)
+TOOLS['날짜 2026년 1월 1일'] = (date_as('kor'), '여러 날짜 → 2026년 1월 1일', None)
+TOOLS['날짜 요일 빼기'] = (date_as('dot'), '여러 날짜 → 2026. 1. 1.', None)
+TOOLS["날짜 '26. 1. 1."] = (date_as('short'), "여러 날짜 → '26. 1. 1.(목)", None)
+TOOLS['PDF 정리'] = (pdf_clean, 'PDF 글: 끊긴 줄·이상한 공백·괄호 앞뒤 공백 한 번에', None)
+TOOLS['개수 세기'] = (count_each, '선택한 낱말이 각각 몇 개인지 아래 줄에', None)
