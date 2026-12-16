@@ -371,7 +371,7 @@ class App:
         self._ai_stop = None
         self._ai_last = None
 
-        g = self.section(f, '선택한 글을 AI로 (Claude)')
+        g = self.section(f, '선택한 글을 AI로 (ChatGPT·Claude)')
         for i, k in enumerate(['개조식으로', '문장 다듬기', '맞춤법', '요약']):
             self.btn(g, k, lambda k=k: self.ai_job(k), i == 0, help_key='AI ' + k).grid(
                 row=i // 2, column=i % 2, sticky='nsew', padx=1, pady=1)
@@ -400,8 +400,12 @@ class App:
         self.btn(g, 'API 키 설정', self.ai_key_set, help_key='AI 키').grid(row=1, column=0, sticky='nsew', padx=1, pady=1)
         self.ai_stopb = self.btn(g, '■ 멈춤', self.ai_stop)
         self.ai_stopb.grid(row=1, column=1, sticky='nsew', padx=1, pady=1)
-        self.btn(g, '키 없이: 요청문 복사+claude.ai', self.ai_copy_last, help_key='AI 복사').grid(
-            row=2, column=0, columnspan=2, sticky='nsew', padx=1, pady=1)
+        self.ai_site = tk.StringVar(value=self.conf.get('ai_site', list(AI.SITES)[0]))
+        cb = ttk.Combobox(g, textvariable=self.ai_site, values=list(AI.SITES), state='readonly', font=FONT)
+        cb.grid(row=2, column=0, sticky='nsew', padx=1, pady=1)
+        cb.bind('<<ComboboxSelected>>', lambda e: (self.conf.update(ai_site=self.ai_site.get()), save_conf(self.conf), self._ai_show()))
+        self.btn(g, '요청문 복사+열기', self.ai_copy_last, help_key='AI 복사').grid(
+            row=2, column=1, sticky='nsew', padx=1, pady=1)
         self.btn(g, '복사한 AI 답 넣기', self.ai_paste, True, help_key='AI 붙이기').grid(
             row=3, column=0, columnspan=2, sticky='nsew', padx=1, pady=1)
         for c in range(2):
@@ -424,7 +428,7 @@ class App:
         if self._ai_key():
             self.ai_state.configure(text='● API 키로 바로 연결 (비용은 키 계정에서)', fg=GREEN)
         else:
-            self.ai_state.configure(text='○ 키 없음 — 버튼을 누르면 요청문을 복사하고 claude.ai 를 엽니다', fg='#a05a00')
+            self.ai_state.configure(text='○ 무료 모드 — 버튼을 누르면 요청문을 복사하고 %s 를 엽니다.\n답을 복사해 와서 [복사한 AI 답 넣기]' % self.ai_site.get().split(' ')[0], fg='#a05a00')
 
     def ai_key_set(self):
         k = simpledialog.askstring('Claude API 키', 'Claude Console(platform.claude.com)에서 만든 API 키를 붙여넣으세요.\n'
@@ -564,8 +568,14 @@ class App:
                 return
         self.root.clipboard_clear()
         self.root.clipboard_append(p)
-        webbrowser.open('https://claude.ai/new')
-        self.say('요청문을 복사하고 claude.ai 를 열었습니다.\n① Ctrl+V 로 보내기 ② 답을 복사 ③ 한글에서 넣을 곳 선택 ④ [복사한 AI 답 넣기]')
+        site = self.ai_site.get()
+        url, filled = AI.site_url(site, p)
+        webbrowser.open(url)
+        name = site.split(' ')[0]
+        if filled:
+            self.say('%s 에 요청을 넣어 열었습니다.\n① 답이 나오면 복사 ② 한글에서 넣을 곳 선택 ③ [복사한 AI 답 넣기]' % name)
+        else:
+            self.say('요청문을 복사하고 %s 를 열었습니다.\n① Ctrl+V 로 보내기 ② 답을 복사 ③ 한글에서 넣을 곳 선택 ④ [복사한 AI 답 넣기]' % name)
 
     def ai_paste(self):
         def f():

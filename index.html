@@ -194,15 +194,16 @@ footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--mute
      </div>
     </div>
     <textarea id="ed" spellcheck="false" aria-label="문서 편집"></textarea>
-    <div class="aib" id="aib" hidden><b>AI</b>
+    <div class="aib" id="aib"><b>AI</b> <select id="aisite" title="어느 AI로"></select>
      <button class="sm" data-ai="gj" title="문장을 □ ○ - 개조식으로">개조식으로</button>
      <button class="sm" data-ai="dd" title="~함·~임 어미, 군더더기 정리">문장 다듬기</button>
      <button class="sm" data-ai="sp" title="맞춤법·띄어쓰기·공문서 표기">맞춤법</button>
      <button class="sm" data-ai="yy" title="핵심만 3~5줄로">요약</button>
      <input id="aiq" placeholder="직접 요청 (예: 더 공손하게, 표로 정리)"><button class="sm k" data-ai="fr">실행</button>
      <button class="sm" id="aistop" hidden>멈춤</button>
+     <button class="sm k" id="aipaste" hidden>복사한 AI 답 넣기</button>
      <div class="aio" id="aio" hidden></div>
-     <p class="ain">드래그로 고른 부분만, 안 고르면 전체를 고칩니다. 결과가 마음에 안 들면 되돌리기(Ctrl+Z).</p>
+     <p class="ain" id="ain">드래그로 고른 부분만, 안 고르면 전체를 고칩니다. 결과가 마음에 안 들면 되돌리기(Ctrl+Z).</p>
     </div>
     <div class="status" id="st"></div>
    </div>
@@ -806,7 +807,7 @@ const AIP={
  yy:t=>AIBASE+'아래 글의 핵심을 보고서 개조식 3~5줄로 요약해 줘. 마크다운 "- " 목록으로만.\n\n[글]\n'+t,
  fr:(t,q)=>AIBASE+'요청: '+q+'\n결과가 보고서 형식이면 마크다운(## 큰 항목, - 세부, > 참고)으로, 아니면 줄 구성과 기호를 살려 답해.\n\n[글]\n'+t};
 const aiErr=e=>({not_granted:'AI 사용을 허용하지 않아 이 기능을 숨깁니다',sampling_disabled:'이 계정에서는 AI를 쓸 수 없습니다',rate_limited:'AI 사용량이 많습니다. 잠시 뒤 다시 해 보세요',session_expired:'Claude에 다시 로그인해 주세요',refused:'AI가 이 요청에는 답하지 않았습니다. 내용을 바꿔 보세요',prompt_too_large:'글이 너무 깁니다. 일부만 골라서 해 보세요'}[e&&e.code]||'AI 연결이 잠시 끊겼습니다. 다시 눌러 보세요');
-const aiHide=e=>{if(e&&['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)){$('#aib').hidden=true;const w=$('#baiw');if(w)w.hidden=true;AI=null}};
+const aiHide=e=>{if(e&&['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)){const w=$('#baiw');if(w)w.hidden=true;AI=null;aiSite='gpt';aiSites()}};
 async function aiRun(prompt,onText,stopBtn){
  if(!AI)return null;if(aiCtl)aiCtl.abort();const ctl=aiCtl=new AbortController();
  if(stopBtn){stopBtn.hidden=false;stopBtn.onclick=()=>ctl.abort()}
@@ -817,10 +818,31 @@ function aiDraftWire(K){const w=$('#baiw');if(!w)return;w.hidden=!AI;
  $('#bai').onclick=async()=>{const b=$('#bai'),ba=$('#ba');b.disabled=true;ba.value='생각하는 중…';
   const t=await aiRun(draftPrompt(K(),$('#bt').value.trim(),$('#bm').value.trim(),$('#bl').value),x=>{ba.value=x;ba.scrollTop=ba.scrollHeight},$('#bais'));
   b.disabled=false;if(t){ba.value=t;$('#bap').click();toast('AI 초안을 편집 칸에 넣었습니다 · 숫자·날짜는 꼭 확인하세요')}else if(ba.value==='생각하는 중…')ba.value=''}}
+/* 무료 AI 사이트: 요청문 복사 + 새 창 (ChatGPT는 주소로 질문까지 넣어 줌) */
+const SITES={gpt:['ChatGPT (무료)',p=>'https://chatgpt.com/?q='+encodeURIComponent(p),'https://chatgpt.com/'],gem:['Gemini (무료)',null,'https://gemini.google.com/app'],cl:['Claude 사이트',null,'https://claude.ai/new']};
+let aiSite=localStorage.getItem('gm.aisite')||'gpt',aiSpot=null;
+function aiSites(){const s=$('#aisite');s.innerHTML=(AI?'<option value="in">이 앱 안에서 (Claude)</option>':'')+Object.entries(SITES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+ if(!AI&&aiSite==='in')aiSite='gpt';s.value=aiSite;if(s.value!==aiSite){s.value=s.options[0].value;aiSite=s.value}
+ $('#aipaste').hidden=aiSite==='in';$('#ain').textContent=aiSite==='in'?'드래그로 고른 부분만, 안 고르면 전체를 고칩니다. 결과가 마음에 안 들면 되돌리기(Ctrl+Z).':'버튼 → 요청문이 복사되고 AI 창이 열립니다(무료). 답을 복사해 온 뒤 [복사한 AI 답 넣기]. 고른 부분만, 안 고르면 전체.'}
+$('#aisite').onchange=e=>{aiSite=e.target.value;try{localStorage.setItem('gm.aisite',aiSite)}catch(_){}aiSites()};
+async function aiOpen(prompt,site){site=site||aiSite;const S=SITES[site]||SITES.gpt;
+ try{await navigator.clipboard.writeText(prompt)}catch(_){}
+ const url=S[1]&&encodeURIComponent(prompt).length<7000?S[1](prompt):S[2];
+ const w=window.open(url,'_blank','noopener');
+ toast(S[1]&&url!==S[2]?'ChatGPT에 요청을 넣어 열었습니다. 답을 복사해 오세요':'요청문을 복사했습니다. 열린 창에 Ctrl+V 로 보내고, 답을 복사해 오세요');
+ if(!w&&!document.hidden)setTimeout(()=>toast('새 창이 막혔습니다. '+S[2]+' 에 직접 가서 Ctrl+V'),1700)}
+$('#aipaste').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(_){}
+ if(!t.trim())return toast('복사한 답을 못 읽었습니다. 편집 칸 그 자리에 Ctrl+V 하고 "AI 답변 → 개조식"을 누르세요');
+ t=t.replace(/^```[a-z]*\n?|\n?```\s*$/g,'').replace(/\s+$/,'');
+ const k=aiSpot?aiSpot.k:'gj';if(k!=='dd'&&k!=='sp'&&(MDX.test(t)||/^\s*[-*]\s/m.test(t)))t=md(t);
+ let a=ed.selectionStart,z=ed.selectionEnd;
+ if(aiSpot&&ed.value.slice(aiSpot.a,aiSpot.z)===aiSpot.src){a=aiSpot.a;z=aiSpot.z}
+ snap();ed.setRangeText(t,a,z,'select');changed();aiSpot=null;toast('AI 답을 넣었습니다 · 되돌리기 Ctrl+Z')};
 document.querySelectorAll('#aib [data-ai]').forEach(b=>b.onclick=async()=>{
  const k=b.dataset.ai,q=$('#aiq').value.trim();if(k==='fr'&&!q)return toast('요청할 내용을 적어 주세요');
  let a=ed.selectionStart,z=ed.selectionEnd;if(a===z){a=0;z=ed.value.length}
  const src=ed.value.slice(a,z);if(!src.trim())return toast('고칠 글이 없습니다');
+ if(aiSite!=='in'||!AI){aiSpot={a,z,src,k};return aiOpen(AIP[k](src,q))}
  const o=$('#aio'),btns=document.querySelectorAll('#aib [data-ai]');btns.forEach(x=>x.disabled=true);o.hidden=false;o.textContent='생각하는 중…';
  let t=await aiRun(AIP[k](src,q),x=>{o.textContent=x;o.scrollTop=o.scrollHeight},$('#aistop'));
  btns.forEach(x=>x.disabled=false);o.hidden=true;if(!t)return;
@@ -828,7 +850,8 @@ document.querySelectorAll('#aib [data-ai]').forEach(b=>b.onclick=async()=>{
  if(k==='gj'||k==='yy'||(k==='fr'&&(MDX.test(t)||/^\s*[-*]\s/m.test(t))))t=md(t);
  if(a===0&&z===ed.value.length&&/^\[제목\]/.test(src)&&!/^\[제목\]/.test(t)&&k==='gj')t=src.split('\n')[0]+'\n'+t;
  snap();ed.setRangeText(t,a,z,'select');changed();toast('AI가 고친 글을 넣었습니다 · 되돌리기 Ctrl+Z')});
-if(window.claude&&window.claude.use)window.claude.use('sample').then(f=>{if(!f)return;AI=f;$('#aib').hidden=false;const w=$('#baiw');if(w)w.hidden=false}).catch(()=>{});
+aiSites();
+if(window.claude&&window.claude.use)window.claude.use('sample').then(f=>{if(!f)return;AI=f;if(!localStorage.getItem('gm.aisite'))aiSite='in';aiSites();const w=$('#baiw');if(w)w.hidden=false}).catch(()=>{});
 
 function toEditor(txt){snap();ed.value=txt;changed();toast('편집 칸에 넣었습니다');document.getElementById('ed').scrollIntoView({behavior:'smooth',block:'center'})}
 
@@ -1096,7 +1119,7 @@ function bizTab(){
   <div><h4>방법 1. AI 없이 바로 뼈대 만들기</h4><p class="note">문서 종류에 맞는 목차(□ ○)에 메모를 넣은 초안을 편집 칸에 넣습니다.</p><button class="sm k" id="bsk">뼈대 초안 → 편집 칸</button>
   <h4 style="margin-top:14px">방법 2. AI에게 맡기기</h4><p class="note">① 요청문 복사 → ② ChatGPT·Claude 등에 붙여넣기 → ③ 받은 답변을 아래에 붙여넣고 변환</p>
   <div id="baiw" hidden><button class="sm k" id="bai">AI로 바로 초안 쓰기</button> <button class="sm" id="bais" hidden>멈춤</button><p class="note">Claude가 메모를 보고 초안을 써서 편집 칸에 넣습니다. (처음 한 번 허용 창이 뜹니다)</p></div>
-  <button class="sm" id="bpc">① AI 요청문 복사</button>
+  <button class="sm" id="bpc">① AI 요청문 복사</button> <button class="sm" id="bgo">① 복사 + ChatGPT 열기 (무료)</button>
   <textarea id="ba" rows="5" placeholder="③ AI 답변을 여기에 붙여넣기"></textarea><button class="sm k" id="bap">③ 공문 형식으로 → 편집 칸</button></div></div>`;
  if(s==='rank')body=`<div class="bz2"><div><h4>명단 (한 줄에 한 명)</h4><textarea id="rin" rows="10" placeholder="총무과 주무관 홍길동&#10;기획팀 팀장 김철수&#10;부시장 이영희">${v('rin')}</textarea>
   <div class="xb"><button class="sm k" id="rgo">직제순 정렬</button><button class="sm" id="red">편집 칸으로</button><button class="sm" id="rxl">표로 만들기</button></div></div>
@@ -1146,6 +1169,7 @@ function bizTab(){
   const K=()=>$('#bk').value;
   $('#bsk').onclick=()=>toEditor(draftSkeleton(K(),$('#bt').value.trim(),$('#bm').value));
   $('#bpc').onclick=()=>copyText(draftPrompt(K(),$('#bt').value.trim(),$('#bm').value.trim(),$('#bl').value));
+  $('#bgo').onclick=()=>aiOpen(draftPrompt(K(),$('#bt').value.trim(),$('#bm').value.trim(),$('#bl').value),'gpt');
   $('#bap').onclick=()=>{const a=$('#ba').value.trim();if(!a)return toast('AI 답변을 먼저 붙여넣으세요');let t=md(a);if(/^[^\n□○※\-\[\s][^\n]*\n/.test(t))t='[제목] '+t;else if($('#bt').value.trim())t='[제목] '+$('#bt').value.trim()+'\n'+t;toEditor(t)};
   aiDraftWire(K)}
  if(s==='rank'){keep('rin','rin');$('#rord').oninput=e=>{try{localStorage.setItem(ORDER_KEY,e.target.value)}catch(_){}};

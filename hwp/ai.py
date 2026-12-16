@@ -7,6 +7,7 @@
      사용자가 받은 답을 복사해 오면 '붙여넣은 답 적용'으로 넣는다.
 """
 import re
+from urllib.parse import quote
 
 MODEL = 'claude-opus-5-5'
 
@@ -52,6 +53,23 @@ def wants_md(job, text):
     if flag is None:
         return bool(re.search(r'^\s*(#{1,6}\s|[-*]\s|>\s)', text, re.M))
     return flag
+
+
+# 무료로 쓰는 AI 사이트: 이름 → (질문을 주소에 넣는 함수 또는 None, 기본 주소)
+SITES = {
+    'ChatGPT (무료)': (lambda p: 'https://chatgpt.com/?q=' + quote(p), 'https://chatgpt.com/'),
+    'Gemini (무료)': (None, 'https://gemini.google.com/app'),
+    'Claude 사이트': (None, 'https://claude.ai/new'),
+}
+
+
+def site_url(site, prompt, limit=8000):
+    make, base = SITES.get(site, SITES['ChatGPT (무료)'])
+    if make:
+        u = make(prompt)
+        if len(u) <= limit:   # 주소가 너무 길면 브라우저가 자르므로 기본 주소 + 붙여넣기
+            return u, True
+    return base, False
 
 
 class AIError(Exception):
