@@ -14,6 +14,9 @@ STYLE = {
 }
 
 
+_CELL = re.compile(r'\(([A-Z]+)(\d+)\)')  # KeyIndicator 의 칸 주소 (B2)
+
+
 class HwpError(Exception):
     pass
 
@@ -344,6 +347,183 @@ class _Extra:
             if not sel:
                 if not h.HAction.Run('TableCellBlock'):
                     raise RuntimeError('커서를 표 안에 두고 눌러 주세요.')
+
+    # ----- 표 칸 블록 읽고 쓰기 (↘ 드래그한 칸들) -----
+    def _addr(self):
+        """지금 칸 주소 (줄, 칸) — 1부터. 표 밖이면 None"""
+        try:
+            k = self.hwp.KeyIndicator()
+            m = _CELL.search(str(k[-1]))
+        except Exception:
+            return None
+        if not m:
+            return None
+        col = 0
+        for ch in m.group(1):
+            col = col * 26 + ord(ch) - 64
+        return int(m.group(2)), col
+
+    def _sel_lists(self):
+        h = self.hwp
+        s = h.CreateSet('ListParaPos')
+        e = h.CreateSet('ListParaPos')
+        if not h.GetSelectedPosBySet(s, e):
+            return None
+        return int(s.Item('List')), int(e.Item('List'))
+
+    def block_cells(self):
+        """선택한 칸들을 줄×칸 행렬로. [[(list_id, 글), ...], ...]"""
+        h = self.ok()
+        lists = self._sel_lists()
+        if lists is None:
+            if not h.HAction.Run('TableCellBlock'):
+                raise RuntimeError('표 안에서 칸들을 ↘ 방향으로 드래그한 뒤 눌러 주세요.')
+            lists = self._sel_lists()
+            if lists is None:
+                raise RuntimeError('선택한 칸을 읽지 못했습니다.')
+        a, b = min(lists), max(lists)
+        h.HAction.Run('Cancel')
+        h.SetPos(a, 0, 0)
+        p1 = self._addr()
+        h.SetPos(b, 0, 0)
+        p2 = self._addr()
+        if not p1 or not p2:
+            raise RuntimeError('표 안에서 칸들을 드래그해 주세요.')
+        r1, r2 = sorted((p1[0], p2[0]))
+        c1, c2 = sorted((p1[1], p2[1]))
+        grid = {}
+        for lid in range(a, b + 1):
+            if not h.SetPos(lid, 0, 0):
+                continue
+            ad = self._addr()
+            if ad and r1 <= ad[0] <= r2 and c1 <= ad[1] <= c2 and ad not in grid:
+                grid[ad] = (lid, self._cell_text())
+        rows = []
+        for r in range(r1, r2 + 1):
+            row = [grid[(r, c)] for c in range(c1, c2 + 1) if (r, c) in grid]
+            if row:
+                rows.append(row)
+        if not rows:
+            raise RuntimeError('선택한 칸을 읽지 못했습니다.')
+        h.SetPos(a, 0, 0)
+        return rows
+
+    def _cell_text(self):
+        h = self.hwp
+        h.HAction.Run('MoveListBegin')
+        h.HAction.Run('MoveSelListEnd')
+        t = h.GetTextFile('TEXT', 'saveblock') or ''
+        h.HAction.Run('Cancel')
+        return t.replace('\r\n', '\n').replace('\r', '\n').strip('\n')
+
+    def write_cells(self, cells, new):
+        """cells: block_cells() 결과, new: 같은 모양의 글 행렬. 바뀐 칸만 고쳐 씀. 바꾼 칸 수"""
+        h = self.ok()
+        n = 0
+        for row, nrow in zip(cells, new):
+            for (lid, old), t in zip(row, nrow):
+                if t == old:
+                    continue
+                h.SetPos(lid, 0, 0)
+                h.HAction.Run('MoveListBegin')
+                h.HAction.Run('MoveSelListEnd')
+                if old:
+                    h.HAction.Run('Delete')
+                else:
+                    h.HAction.Run('Cancel')
+                if t:
+                    self._insert(t)
+                n += 1
+        return n
+
+    def caption(self):
+        """커서가 있는 표에 캡션 달기"""
+        h = self.ok()
+        ctrl = h.ParentCtrl
+        if ctrl is None or getattr(ctrl, 'CtrlID', '') != 'tbl':
+            raise RuntimeError('커서를 표 안에 두고 눌러 주세요.')
+        h.SetPosBySet(ctrl.GetAnchorPos(0))
+        h.FindCtrl()
+        if not h.HAction.Run('ShapeObjAttachCaption'):
+            h.HAction.Run('Cancel')
+            raise RuntimeError('캡션을 넣지 못했습니다.')
+
+    # ----- 글자 강조 (선택한 글) -----
+    def _cs(self, **kw):
+        """선택한 글의 글자 모양 바꾸기. size_delta=pt, 그 밖은 CharShape 항목 그대로"""
+        h = self.hwp
+        cs = h.HParameterSet.HCharShape
+        h.HAction.GetDefault('CharShape', cs.HSet)
+        d = kw.pop('size_delta', 0)
+        if d:
+            try:
+                cs.Height = max(100, int(cs.Height) + int(d * 100))
+            except Exception:
+                pass
+        for k, v in kw.items():
+            try:
+                setattr(cs, k, v)
+            except Exception:
+                pass
+        h.HAction.Execute('CharShape', cs.HSet)
+
+    def _reselect(self, n):
+        h = self.hwp
+        for _ in range(n):
+            h.HAction.Run('MoveSelLeft')
+
+    def wrap_style(self, kind):
+        """kind: 'small' (괄호+글자 -2pt), 'bold' (괄호+진하게), 'mark' (연노랑 배경+진하게)"""
+        h = self.ok()
+        t = self.selected_text().strip('\n')
+        if not t:
+            raise RuntimeError('강조할 글을 드래그해 주세요.')
+        if '\n' in t:
+            raise RuntimeError('한 줄 안의 글만 드래그해 주세요.')
+        if kind == 'mark':
+            self._cs(Bold=1, ShadeColor=h.RGBColor(255, 242, 153))
+            return
+        new = t if (t.startswith('(') and t.endswith(')')) else '(' + t + ')'
+        h.HAction.Run('Delete')
+        self._insert(new)
+        self._reselect(len(new))
+        if kind == 'small':
+            self._cs(size_delta=-2)
+        else:
+            self._cs(Bold=1)
+        h.HAction.Run('Cancel')
+
+    def plain_chars(self):
+        """진하게·기울임·밑줄·취소선·색·배경·위아래첨자 모두 없애기"""
+        h = self.ok()
+        if not (self.selected_text() or '').strip():
+            raise RuntimeError('글을 드래그해 주세요.')
+        self._cs(Bold=0, Italic=0, UnderlineType=0, StrikeOutType=0, SuperScript=0, SubScript=0,
+                 TextColor=h.RGBColor(0, 0, 0), ShadeColor=0xFFFFFFFF, OutlineType=0, ShadowType=0)
+
+    def keep_words(self):
+        """줄 끝에서 낱말이 잘리지 않게(어절 단위) + 자간 -10%"""
+        h = self.ok()
+        if not (self.selected_text() or '').strip():
+            self.select_paragraph()
+        ps = h.HParameterSet.HParaShape
+        h.HAction.GetDefault('ParagraphShape', ps.HSet)
+        for k, v in (('BreakNonLatinWord', 0), ('BreakLatinWord', 0)):
+            try:
+                setattr(ps, k, v)
+            except Exception:
+                pass
+        h.HAction.Execute('ParagraphShape', ps.HSet)
+        self._cs(**{'Spacing' + k: -10 for k in ('Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User')})
+
+    def star_super(self):
+        """커서 자리에 윗첨자 * 넣기"""
+        h = self.ok()
+        self._insert('*')
+        h.HAction.Run('MoveSelLeft')
+        self._cs(SuperScript=1)
+        h.HAction.Run('Cancel')
+        h.HAction.Run('MoveRight')
 
     def _line(self, p, key, w):
         h = self.hwp

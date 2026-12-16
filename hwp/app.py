@@ -18,6 +18,7 @@ import shrink as S
 import form as FM
 from excel_bridge import Xl, XlError
 import ai as AI
+import cells as C
 
 GREEN = '#00463c'
 LIME = '#e6f5c8'
@@ -67,6 +68,23 @@ HELP = {
     '빈 줄 지우기': '선택 범위에서 n번째 칸이 빈 줄을 통째로 지웁니다 (되돌리기 안 됨)',
     '파일 취합': '여러 엑셀 파일의 첫 시트를 n번째 줄부터 새 통합문서 하나로',
     '엑셀 되돌리기': '바로 앞 날짜 정리·정렬·산출근거를 되돌립니다 (한 번만)',
+    '작은 괄호': '글자들 → (글자들), 글자 크기 2pt 작게',
+    '굵은 괄호': '강조내용 → (강조내용), 진하게',
+    '노랑 강조': '연노랑 배경 + 진하게',
+    '서식 지우기': '진하게·기울임·밑줄·취소선·색·배경을 모두 없애 기본 글자로',
+    '어절 정리': '줄 끝에서 낱말이 잘리지 않게(어절 단위) + 자간 -10%. 블록이 없으면 지금 문단',
+    '여기서 내어쓰기': '커서 위치에서 내어쓰기 (한글 Shift+Tab 과 같음)',
+    '윗첨자 *': '커서 자리에 윗첨자 * 넣기 (주석 표시)',
+    '앞에 붙이기': '선택한 칸마다 앞에 같은 글을 붙입니다 (예: 7 → 7월…)',
+    '뒤에 붙이기': '선택한 칸마다 뒤에 같은 글을 붙입니다 (예: 명, 원)',
+    '칸 안 바꾸기': '선택한 칸 안에서만 글을 찾아 바꿉니다',
+    '캡션 넣기': '커서가 있는 표에 캡션(표 번호·제목 자리)을 답니다',
+    '표 증감': '[2023 | 2024 | 증감] 세 칸을 ↘ 드래그 → 맨 끝 칸에 증감 계산',
+    '순번 채우기': '표에서 ↘ 드래그: 왼쪽 위 칸 숫자부터 1씩 늘려 채우기',
+    '칸 콤마': '표에서 ↘ 드래그: 숫자에 세 자리 콤마 10000 → 10,000',
+    '합계 ↓': '표에서 ↘ 드래그: 맨 아래 줄에 위 칸들의 합계',
+    '역합계 ↑': '표에서 ↘ 드래그: 맨 윗줄(합계 줄)에 아래 칸들의 합계',
+    '다중비율': '[구분 | 값 | 비율] ↘ 드래그: 맨 끝 칸에 각 값의 비율(%)',
     'AI 개조식으로': '선택한 글을 Claude가 □ ○ - 개조식으로 바꿉니다',
     'AI 문장 다듬기': '기호·줄은 그대로 두고 끝맺음을 ~함·~임으로 짧게',
     'AI 맞춤법': '맞춤법·띄어쓰기·공문서 날짜·금액 표기만 바로잡기',
@@ -218,6 +236,42 @@ class App:
         for c in range(cols):
             g.columnconfigure(c, weight=1)
 
+    def scroll_tab(self, nb, title):
+        """내용이 길면 위아래로 굴려 볼 수 있는 탭"""
+        outer = tk.Frame(nb, bg='white')
+        nb.add(outer, text=title)
+        cv = tk.Canvas(outer, bg='white', highlightthickness=0)
+        sb = ttk.Scrollbar(outer, orient='vertical', command=cv.yview)
+        f = tk.Frame(cv, bg='white', padx=4)
+        win = cv.create_window(0, 0, window=f, anchor='nw')
+        cv.configure(yscrollcommand=sb.set)
+        sb.pack(side='right', fill='y')
+        cv.pack(side='left', fill='both', expand=True)
+
+        def fit(e=None):
+            cv.configure(scrollregion=cv.bbox('all'))
+            cv.itemconfigure(win, width=cv.winfo_width())
+        f.bind('<Configure>', fit)
+        cv.bind('<Configure>', fit)
+
+        if not hasattr(self, '_scrolls'):
+            self._scrolls = []
+
+            def wheel(e):
+                w = self.root.winfo_containing(e.x_root, e.y_root)
+                for c, inner in self._scrolls:
+                    p = w
+                    while p is not None and p is not c:
+                        p = p.master
+                    if p is c and inner.winfo_reqheight() > c.winfo_height():
+                        d = -1 if (getattr(e, 'num', 0) == 4 or e.delta > 0) else 1
+                        c.yview_scroll(d * 2, 'units')
+                        return
+            for ev in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
+                self.root.bind_all(ev, wheel, add='+')
+        self._scrolls.append((cv, f))
+        return f
+
     # ---------- 탭: 문서 ----------
     def tab_doc(self, nb):
         f = tk.Frame(nb, bg='white', padx=4)
@@ -241,6 +295,16 @@ class App:
         self.grid(g, ['오늘', '차주', '차차주', ('다음 월간', '다음 달'),
                       '공문 날짜', '금액 한글화', '블록 합계', '만나이'], 4, strong={'공문 날짜', '금액 한글화'})
 
+        g = self.section(f, '강조 (드래그한 글)')
+        for i, (t, cmd) in enumerate([('작은 괄호', lambda: self.emph('small')), ('굵은 괄호', lambda: self.emph('bold')),
+                                      ('노랑 강조', lambda: self.emph('mark')), ('서식 지우기', lambda: self.hw('plain_chars', '기본 글자로 바꿨습니다')),
+                                      ('어절 정리', lambda: self.hw('keep_words', '낱말이 줄 끝에서 안 잘리게 정리했습니다 (자간 -10%)')),
+                                      ('여기서 내어쓰기', lambda: self.do_act('ParagraphShapeIndentAtCaret', '여기서 내어쓰기를 했습니다')),
+                                      ('윗첨자 *', lambda: self.hw('star_super', '윗첨자 * 를 넣었습니다'))]):
+            self.btn(g, t, cmd, bg='#fff2a8' if t == '노랑 강조' else None).grid(row=i // 4, column=i % 4, sticky='nsew', padx=1, pady=1)
+        for c in range(4):
+            g.columnconfigure(c, weight=1)
+
         g = self.section(f, '바꾸기')
         self.grid(g, ['AI → 개조식', '공문 → AI', '엔터 정리', '여백 정리'], 2, strong={'AI → 개조식'})
 
@@ -260,8 +324,7 @@ class App:
 
     # ---------- 탭: 표·용지 ----------
     def tab_table(self, nb):
-        f = tk.Frame(nb, bg='white', padx=4)
-        nb.add(f, text='표·용지')
+        f = self.scroll_tab(nb, '표·용지')
 
         g = self.section(f, '새 표')
         self.rows = tk.IntVar(value=4)
@@ -299,6 +362,23 @@ class App:
             self.btn(g, t, lambda fn=fn, arg=arg, t=t: self.tbl(fn, arg, '칸 글자: ' + t, False)).grid(
                 row=0, column=i, sticky='nsew', padx=1, pady=1)
             g.columnconfigure(i, weight=1)
+
+        g = self.section(f, '칸 내용 (표에서 ↘ 방향으로 드래그)')
+        for i, n in enumerate(C.OPS):
+            self.btn(g, n, lambda n=n: self.cell_op(n), n == '순번 채우기', help_key=n).grid(
+                row=i // 4, column=i % 4, sticky='nsew', padx=1, pady=1)
+        mb = tk.Menubutton(g, text='표 증감 ▾', font=FONT_B, bg='white', relief='solid', bd=1, cursor='hand2')
+        m = tk.Menu(mb, tearoff=0, font=FONT)
+        for n, d in C.DELTA_MODES.items():
+            m.add_command(label='%s   %s' % (n, d), command=lambda n=n: self.cell_op('표 증감', n))
+        mb['menu'] = m
+        mb.grid(row=1, column=1, columnspan=3, sticky='nsew', padx=1, pady=1)
+        mb.bind('<Enter>', lambda e: self.say('표 증감: ' + HELP['표 증감'], hover=True))
+        for i, n in enumerate(['앞에 붙이기', '뒤에 붙이기', '칸 안 바꾸기', '캡션 넣기']):
+            cmd = (lambda: self.hw('caption', '캡션을 넣었습니다. 캡션 글을 고쳐 쓰세요.')) if n == '캡션 넣기' else (lambda n=n: self.cell_op(n))
+            self.btn(g, n, cmd).grid(row=2, column=i, sticky='nsew', padx=1, pady=1)
+        for c in range(4):
+            g.columnconfigure(c, weight=1)
 
         g = self.section(f, '줄·칸')
         acts = [('위에 줄', 'TableInsertUpperRow'), ('아래 줄', 'TableInsertLowerRow'),
@@ -363,6 +443,59 @@ class App:
         self.btn(g, '웹 공문 도우미 열기 (그래프·사진 표·명찰·조직도)', lambda: webbrowser.open(WEB), help_key='웹').grid(
             row=0, column=0, sticky='nsew', pady=2)
         g.columnconfigure(0, weight=1)
+
+    # ---------- 강조·칸 내용 ----------
+    def hw(self, fn, done):
+        def f():
+            getattr(self.hwp, fn)()
+            self.say(done + '\n되돌리려면 ↶')
+        self.guard(f)
+
+    def emph(self, kind):
+        done = {'small': '괄호 + 글자 2pt 작게', 'bold': '괄호 + 진하게', 'mark': '연노랑 강조'}[kind]
+
+        def f():
+            self.hwp.wrap_style(kind)
+            self.say(done + ' 적용했습니다\n되돌리려면 ↶')
+        self.guard(f)
+
+    def cell_op(self, name, mode=None):
+        arg = None
+        if name in ('앞에 붙이기', '뒤에 붙이기'):
+            arg = simpledialog.askstring(name, '칸마다 %s 붙일 글을 적어 주세요' % ('앞에' if name == '앞에 붙이기' else '뒤에'), parent=self.root)
+            if not arg:
+                return
+        elif name == '칸 안 바꾸기':
+            old = simpledialog.askstring(name, '찾을 글', parent=self.root)
+            if not old:
+                return
+            new = simpledialog.askstring(name, '"%s" 을(를) 무엇으로 바꿀까요? (비우면 지웁니다)' % old, parent=self.root)
+            if new is None:
+                return
+            arg = (old, new)
+
+        def f():
+            h = self.hwp
+            cells = h.block_cells()
+            M = [[t for _, t in row] for row in cells]
+            if name == '표 증감':
+                if max(len(r) for r in M) < 3:
+                    raise RuntimeError('[이전 | 이후 | 증감] 세 칸 이상을 ↘ 드래그해 주세요.')
+                N = C.delta(M, mode)
+            elif name == '앞에 붙이기':
+                N = C.prepend(M, arg)
+            elif name == '뒤에 붙이기':
+                N = C.append(M, arg)
+            elif name == '칸 안 바꾸기':
+                N = C.swap(M, *arg)
+            else:
+                N = C.OPS[name][0](M)
+            n = h.write_cells(cells, N)
+            if not n:
+                return self.say('바뀐 칸이 없습니다. 숫자가 있는 칸을 ↘ 로 드래그했는지 확인하세요.', True)
+            self.say('%s: %d칸을 고쳤습니다. (%d줄 × %d칸 선택)\n되돌리려면 ↶ 를 여러 번' % (
+                name + (' ' + mode if mode else ''), n, len(M), max(len(r) for r in M)))
+        self.guard(f)
 
     # ---------- AI ----------
     def tab_ai(self, nb):
