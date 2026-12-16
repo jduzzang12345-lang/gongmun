@@ -3,6 +3,7 @@
 한글에서 글을 드래그(블록)한 뒤 버튼을 누르면 그 자리에서 바뀝니다.
 블록이 없으면 커서가 있는 문단 전체에 적용됩니다."""
 import json
+import re
 import os
 import sys
 import threading
@@ -13,6 +14,7 @@ from tkinter import ttk, simpledialog, filedialog, messagebox
 import transforms as T
 from hwp_bridge import Hwp, HwpError, BORDERS, PAPER
 import shrink as S
+import form as FM
 from excel_bridge import Xl, XlError
 
 GREEN = '#00463c'
@@ -48,6 +50,8 @@ HELP = {
     '오늘': '커서 위치에 오늘 날짜', '차주': '다음 주 월~금', '차차주': '다다음 주 월~금', '다음 월간': '다음 달 1일~말일',
     '특수문자': '자주 쓰는 특수문자 표', '새 표': '커서 위치에 공문식 표 (머리행 색칠)',
     '글 → 표': '탭·쉼표·두 칸 띄어쓰기·| 로 나뉜 글을 공문식 표로 (첫 줄은 머리행)',
+    '양식 등록': '평소 쓰는 보고서 한 장(.hwpx)을 등록하면 그 부서 칸·제목 표·□ ○ 글꼴·줄간격을 본뜹니다',
+    '선택한 글 → 양식 문서': '한글에서 고른 글(첫 줄=제목, □ ○ - ※)을 등록한 양식 모양의 새 문서로 만들어 엽니다',
     '용량 줄이기': '문서 속 사진을 줄여 "_용량축소" 새 파일로 저장 (원본은 그대로)',
     '지금 문서 줄이기': '지금 한글 문서를 사본으로 저장하고 사진을 줄여서 엽니다 (원본은 그대로)',
     '제목(병합)': '선택 범위를 합치고 맑은 고딕 20pt·굵게·가운데',
@@ -335,12 +339,79 @@ class App:
         for c in range(2):
             g.columnconfigure(c, weight=1)
 
-        g = self.section(f, '웹 도우미에서 (브라우저로 열림)')
-        tk.Label(g, text='그래프 · 사진 표 · 조직도 · 명찰 · 회의 명패 인쇄 · 엑셀 취합 · ? 칸 역산 · 깨진 표 복구 · AI 초안 요청문',
-                 bg='white', fg=INK, font=FONT, justify='left', wraplength=270).grid(row=0, column=0, sticky='w')
-        self.btn(g, '웹 공문 도우미 열기', lambda: webbrowser.open(WEB), True, help_key='웹').grid(
-            row=1, column=0, sticky='nsew', pady=2)
+        g = self.section(f, '기관 양식 (등록한 hwpx 모양으로 새 문서)')
+        self.btn(g, '양식 등록', self.form_register).grid(row=0, column=0, sticky='nsew', padx=1, pady=1)
+        self.btn(g, '선택한 글 → 양식 문서', self.form_make, True).grid(row=0, column=1, sticky='nsew', padx=1, pady=1)
         g.columnconfigure(0, weight=1)
+        g.columnconfigure(1, weight=2)
+
+        g = self.section(f, '')
+        self.btn(g, '웹 공문 도우미 열기 (그래프·사진 표·명찰·조직도)', lambda: webbrowser.open(WEB), help_key='웹').grid(
+            row=0, column=0, sticky='nsew', pady=2)
+        g.columnconfigure(0, weight=1)
+
+    # ---------- 기관 양식 ----------
+    def _form_path(self):
+        return os.path.join(os.path.dirname(CONF), 'form.hwpx')
+
+    def form_register(self):
+        p = filedialog.askopenfilename(parent=self.root, title='우리 기관 보고서 양식(.hwpx) 고르기',
+                                       filetypes=[('한글 문서', '*.hwpx *.hwp'), ('모든 파일', '*.*')])
+        if not p:
+            return
+        if p.lower().endswith('.hwp'):
+            return self.say('.hwp 는 한글에서 [다른 이름으로 저장 → HWPX]로 저장한 뒤 그 파일을 고르세요.', True)
+        try:
+            with open(p, 'rb') as fh:
+                data = fh.read()
+            fm = FM.Form(data)
+            os.makedirs(os.path.dirname(CONF), exist_ok=True)
+            with open(self._form_path(), 'wb') as fh:
+                fh.write(data)
+            self.conf['form_name'] = os.path.basename(p)
+            save_conf(self.conf)
+            pr = fm.profile()
+            self.say('양식을 등록했습니다: %s\n□ %s %gpt · %s %s %gpt · %s %s'
+                     % (os.path.basename(p), pr[1]['face'], pr[1]['size'], pr[2]['bullet'], pr[2]['face'], pr[2]['size'],
+                        pr[3]['bullet'], '(제목 표 있음)' if fm.title_i is not None else ''))
+        except FM.FormError as e:
+            self.say(str(e), True)
+        except Exception as e:
+            self.say('양식을 읽지 못했습니다: %s' % e, True)
+
+    def form_make(self):
+        def f():
+            if not os.path.exists(self._form_path()):
+                return self.say('먼저 [양식 등록]으로 우리 기관 보고서 한 장(.hwpx)을 등록하세요.', True)
+            text = self.hwp.selected_text()
+            if not text.strip():
+                return self.say('한글에서 제목과 □ ○ 글을 드래그한 뒤 누르세요.\n(첫 줄이 제목이 됩니다)', True)
+            with open(self._form_path(), 'rb') as fh:
+                fm = FM.Form(fh.read())
+            data = fm.build(text)
+            first = next((l.strip() for l in text.split('\n') if l.strip()), '문서')
+            name = re.sub(r'^\[제목\]\s*', '', first)
+            name = re.sub(r'[\\/:*?"<>|]', '_', name)[:60] or '문서'
+            folder = os.path.join(os.path.expanduser('~'), 'Documents', '공문도우미')
+            os.makedirs(folder, exist_ok=True)
+            path = os.path.join(folder, name + '.hwpx')
+            n = 2
+            while os.path.exists(path):
+                path = os.path.join(folder, '%s(%d).hwpx' % (name, n))
+                n += 1
+            with open(path, 'wb') as fh:
+                fh.write(data)
+            com = self.hwp.ok()
+            try:
+                com.HAction.Run('FileNew')
+            except Exception:
+                pass
+            com.Open(path, 'HWPX', 'forceopen:true')
+            self.say('양식 문서를 만들어 열었습니다: %s\n(내 문서\\공문도우미 폴더)' % os.path.basename(path))
+        try:
+            self.guard(f)
+        except FM.FormError as e:
+            self.say(str(e), True)
 
     # ---------- 용량 줄이기 ----------
     def _shrink_opts(self):

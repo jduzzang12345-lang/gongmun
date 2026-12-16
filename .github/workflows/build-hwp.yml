@@ -21,7 +21,7 @@ jobs:
         run: python -m pip install pywin32 pyinstaller pillow
       - name: 문법 검사
         working-directory: hwp
-        run: python -c "import ast,sys;[ast.parse(open(f,encoding='utf-8').read()) for f in ['app.py','hwp_bridge.py','transforms.py','shrink.py','excel_bridge.py']];import transforms, shrink, excel_bridge;assert transforms.amount('1500000원')=='금1,500,000원(금일백오십만원)';print('ok')"
+        run: python -c "import ast,sys;[ast.parse(open(f,encoding='utf-8').read()) for f in ['app.py','hwp_bridge.py','transforms.py','shrink.py','excel_bridge.py','form.py']];import transforms, shrink, excel_bridge, form;assert transforms.amount('1500000원')=='금1,500,000원(금일백오십만원)';print('ok')"
       - name: exe 만들기
         working-directory: hwp
         run: python -m PyInstaller --noconfirm --onefile --noconsole --name GongmunHwp --icon icon.ico --add-data "icon.ico;." app.py

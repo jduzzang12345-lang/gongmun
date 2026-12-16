@@ -445,7 +445,7 @@ const done=new Set();
 let cur=0;try{const v=localStorage.getItem('gm.tab2');if(v!==null)cur=+v||0}catch(_){}
 function renderTabs(){
  $('#tabs').innerHTML=T.map((g,i)=>`<button role="tab" id="tab${i}" aria-selected="${i===cur}">${g.tab}</button>`).join('');
- if(T[cur].biz){$('#opt').innerHTML='';bizTab();$('#hint').textContent='초안 만들기, 직제순 정렬, 퍼센트 분석, 엑셀 취합, 그래프, 사진 표, 용량 줄이기, 명찰·명패, 조직도를 고르세요. 입력한 내용은 이 기기에 저장됩니다.';return}
+ if(T[cur].biz){$('#opt').innerHTML='';bizTab();$('#hint').textContent='초안 만들기, 직제순 정렬, 퍼센트 분석, 엑셀 취합, 그래프, 사진 표, 용량 줄이기, 기관 양식, 명찰·명패, 조직도를 고르세요. 입력한 내용은 이 기기에 저장됩니다.';return}
  if(T[cur].xl){$('#opt').innerHTML='';xlTab();$('#hint').textContent='엑셀이나 한글 표를 복사(Ctrl+C)해서 왼쪽 칸에 붙여넣으세요(Ctrl+V). 병합된 칸도 그대로 옮겨집니다.';return}
  if(cur===0){$('#opt').innerHTML='';
   $('#tg').innerHTML=`<div class="guide"><p class="lead">기본 순서는 <b>붙여넣기 → 고칠 부분 드래그 → 위 탭의 버튼 → 서식째 복사</b> 입니다. 선택이 없으면 문서 전체에 적용되고, 잘못 눌렀으면 Ctrl+Z 로 되돌립니다. 아래 버튼을 1번부터 차례로 눌러 따라 해 보세요.</p><ol class="steps">`+
@@ -532,7 +532,7 @@ $('#cpt').onclick=()=>copyText(ed.value);
 /* 한글은 표 칸(td)에 준 글꼴·%너비를 무시하므로, 글꼴은 칸 안 문단으로 옮기고 너비는 pt로 고정 */
 function hwpify(html){const box=document.createElement('div');box.innerHTML=html;
  box.querySelectorAll('table').forEach(t=>{if(/100%/.test(t.style.width)){t.style.width='425pt';t.setAttribute('width','567')}});
- box.querySelectorAll('td').forEach(td=>{const c=td.style,p=document.createElement('p');
+ box.querySelectorAll('td').forEach(td=>{const c={textAlign:td.style.textAlign,fontFamily:td.style.fontFamily.replace(/"/g,"'"),fontSize:td.style.fontSize,fontWeight:td.style.fontWeight,color:td.style.color},p=document.createElement('p');
   p.style.cssText=`margin:0;text-align:${c.textAlign||'left'};font-family:${c.fontFamily};font-size:${c.fontSize};font-weight:${c.fontWeight||'normal'};color:${c.color||'#000'};line-height:${LH}%`;
   if(td.querySelector('p')){td.querySelectorAll('p').forEach(q=>{if(!q.style.textAlign)q.style.textAlign=c.textAlign||'left';q.style.lineHeight=LH+'%'});return}
   p.innerHTML=`<span style="font-family:${c.fontFamily};font-size:${c.fontSize};font-weight:${c.fontWeight||'normal'};color:${c.color||'#000'}">${td.innerHTML}</span>`;td.innerHTML='';td.appendChild(p)});
@@ -565,10 +565,15 @@ const MDX=/^\s*#{1,6}\s|\*\*[^*\n]+\*\*|^\s*>\s/m;
 $('#cph').onclick=async()=>{
  let conv=false;if(MDX.test(ed.value)){snap();ed.value=md(ed.value);changed();conv=true}
  const st={t:"border:2px solid #222;background:#e9eef8;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:17pt;padding:6px",l1:"font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:15pt;margin-top:10pt",l2:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",l3:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",nt:"font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:12pt",p:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",gap:"font-size:8pt",end:""};
- let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=hwpify(d.innerHTML);continue}if(c==='t'){html+=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border-collapse:collapse;width:425pt;margin:0 0 10pt"><tr><td bgcolor="${TC||'#ffffff'}" style="border:2px solid #222;background:${TC||'#ffffff'};padding:6pt"><p align="center" style="margin:0;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:${TS}pt;line-height:${LH}%"><span style="font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:${TS}pt;font-weight:bold"><b>${d.innerHTML}</b></span></p></td></tr></table>`;continue}const cl=c.split(' ')[0];const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[cl]||'';
-  if(d.dataset.b){const b=d.dataset.b,w=hangPt(cl,{l2:1,l3:2,nt:3}[cl]||0,b,st[cl]||'');
-   html+=`<p style="margin:0;margin-left:${w}pt;text-indent:-${w}pt;${st[cl]||''};line-height:${LH}%">${ind}${esc(b)}&nbsp;${d.querySelector('.tx').innerHTML}</p>`;continue}
+ const FP=FORM&&BZ.fcopy!==false?FORM:null,LVN={l1:1,l2:2,l3:3,nt:4},LH0=LH,TS0=TS;let TF="'맑은 고딕','Malgun Gothic'";
+ if(FP){for(const [k,lv] of Object.entries(LVN)){if(k==='nt'&&FP.l4b)continue;const i=FP.info[lv];if(i.face)st[k]=`font-family:'${i.face}';font-size:${i.size}pt;font-weight:${i.bold?'bold':'normal'}`+(k==='l1'?';margin-top:10pt':'')}
+  LH=FP.info[2].lh||LH;if(FP.title&&FP.title.face){TF=`'${FP.title.face}'`;TS=FP.title.size}}
+ let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=hwpify(d.innerHTML);continue}if(c==='t'){html+=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border-collapse:collapse;width:425pt;margin:0 0 10pt"><tr><td bgcolor="${TC||'#ffffff'}" style="border:2px solid #222;background:${TC||'#ffffff'};padding:6pt"><p align="center" style="margin:0;text-align:center;font-family:${TF},sans-serif;font-weight:bold;font-size:${TS}pt;line-height:${LH}%"><span style="font-family:${TF},sans-serif;font-size:${TS}pt;font-weight:bold"><b>${d.innerHTML}</b></span></p></td></tr></table>`;continue}const cl=c.split(' ')[0];const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[cl]||'';
+  if(d.dataset.b){let b=d.dataset.b,sp={l2:1,l3:2,nt:3}[cl]||0;if(FP&&!(cl==='nt'&&FP.l4b)){const i=FP.info[LVN[cl]];b=i.bullet;sp=i.lead.length}
+   const w=hangPt(cl,sp,b,st[cl]||'');
+   html+=`<p style="margin:0;margin-left:${w}pt;text-indent:-${w}pt;${st[cl]||''};line-height:${LH}%">${'&nbsp;'.repeat(sp)}${esc(b)}&nbsp;${d.querySelector('.tx').innerHTML}</p>`;continue}
   const txt=d.innerHTML.replace(/^(\s*)/,'');html+=`<p style="margin:0;${st[cl]||''};line-height:${LH}%">${ind}${txt||'&nbsp;'}</p>`}
+ LH=LH0;TS=TS0;
  if(await richCopy(html,ed.value))toast(conv?'AI 답변 기호(#, **, -)를 □ ○ 로 바꾼 뒤 복사했습니다. 한글에서 Ctrl+V':'서식째 복사했습니다. 한글에서 Ctrl+V');
  else toast('복사가 막혔습니다. 오른쪽 미리보기를 드래그해 Ctrl+C 하세요')};
 
@@ -854,7 +859,7 @@ function orgHTML(raw){const tops=orgParse(raw);if(!tops.length)return '';const t
   h+=`<tr>${kids.map(k=>`<td valign="top" style="border:none;padding:0 3pt;vertical-align:top">${box(k.t,'#dbe5f1','#000000')}${k.k.map(g=>line+box(g.t,'#ffffff','#000000','1px solid #7f7f7f')+g.k.map(x=>`<p style="margin:0;text-align:center;font-family:'맑은 고딕',sans-serif;font-size:9pt">${esc(x.t)}</p>`).join('')).join('')}</td>`).join('')}</tr>`}
  return h+'</table>'}
 
-const BZTOOLS=[['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['badge','명찰·명패'],['org','조직도']];
+const BZTOOLS=[['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['form','기관 양식'],['badge','명찰·명패'],['org','조직도']];
 /* ---- 그래프 ---- */
 const CCOL=['#1f3864','#4f81bd','#9bbb59','#f79646','#8064a2','#4bacc6','#c0504d','#7f7f7f'];
 function chartData(raw,sortDesc){const rows=raw.split('\n').map(l=>l.trim()).filter(Boolean).map(rowCells);if(!rows.length)return null;
@@ -932,6 +937,92 @@ async function shrinkFile(f,max,q){const ext=(f.name.match(/\.([^.]+)$/)||['',''
   if(o&&o.length<e.data.length){Object.assign(e,{data:o,method:0,crc:crc32(o),us:o.length});n++}}
  return {blob:zipBuild(ents),n,before:f.size}}
 let SHR=[];
+/* ---- 기관 양식 (hwpx 한 장을 본보기로 같은 모양의 새 문서 만들기) ---- */
+const FLV={1:'□■',2:'❍○●◦ㅇ',3:'․·‧∙-–',4:'※*'};
+const FUB=/^(\s*)(□|■|❍|○|●|◦|ㅇ|․|·|‧|∙|-|–|※|\*)\s*/,FLAB=/^([^:：\s][^:：]{0,12}?)\s*[:：]\s+/;
+const xun=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/&amp;/g,'&');
+const xes=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fTs=b=>[...b.matchAll(/<hp:t>([\s\S]*?)<\/hp:t>/g)].map(m=>m[1].replace(/<[^>]+>/g,'')).join('');
+const fText=p=>xun(fTs(p));
+const fRuns=p=>[...p.matchAll(/<hp:run charPrIDRef="(\d+)"\s*(\/>|>([\s\S]*?)<\/hp:run>)/g)].map(m=>[m[1],xun(fTs(m[3]||''))]);
+const fAttr=(tag,n)=>{const m=tag.match(new RegExp('\\b'+n+'="([^"]*)"'));return m?m[1]:null};
+const fTag=p=>p.match(/<hp:p\b[^>]*>/)[0];
+const emW=s=>[...s].reduce((a,c)=>a+(c.charCodeAt(0)<128||' ․·‧∙–'.includes(c)?0.5:1),0);
+function fTops(body){let d=0,st=0;const o=[];for(const m of body.matchAll(/<(\/?)hp:p\b[^>]*?(\/?)>/g)){
+ if(!m[1]){if(m[2]){if(!d)o.push(m[0]);continue}if(!d)st=m.index;d++}else{d--;if(!d)o.push(body.slice(st,m.index+m[0].length))}}return o}
+async function formLoad(buf){let ents;try{ents=unzipList(buf)}catch(_){throw new Error('한글 양식 파일(.hwpx)이 아닙니다. .hwp 는 한글에서 HWPX로 저장한 뒤 등록하세요')}
+ const get=async n=>{const e=ents.find(x=>x.name===n);if(!e)return null;return new TextDecoder().decode(e.method===8?await inflateRaw(e.data):e.data)};
+ const sec=await get('Contents/section0.xml'),head=await get('Contents/header.xml');
+ if(!sec||!head)throw new Error('한글 양식 파일(.hwpx)이 아닙니다');
+ const a=sec.indexOf('>',sec.indexOf('<hs:sec'))+1,b=sec.lastIndexOf('</hs:sec>');
+ const F={ents,head,pre:sec.slice(0,a),post:sec.slice(b),P:fTops(sec.slice(a,b)),H:{}};
+ for(const m of head.matchAll(/<hh:charPr id="(\d+)" height="(\d+)"/g))F.H[m[1]]=+m[2];
+ const lvOf=t=>{t=t.replace(/^[ 　 ]+/,'');for(const k in FLV)if(t[0]&&FLV[k].includes(t[0]))return +k;return 0};F.lvOf=lvOf;
+ const P=F.P,f1=P.findIndex(p=>!p.includes('<hp:tbl')&&lvOf(fText(p))===1);
+ if(f1<0)throw new Error('양식에서 □ 로 시작하는 줄을 찾지 못했습니다. □ ○ 가 들어 있는 보고서 한 장을 등록해 주세요');
+ const tb=[];for(let i=0;i<f1;i++)if(P[i].includes('<hp:tbl'))tb.push(i);
+ F.ti=tb.length?tb[tb.length-1]:null;F.di=tb.length>1?tb[0]:null;
+ if(F.ti===null){const c=[];for(let i=0;i<f1;i++)if(fText(P[i]).trim())c.push(i);F.ti=c.length?c[c.length-1]:null}
+ F.keep=(F.ti!==null?F.ti:f1-1)+1;
+ const proto={};for(const p of P){if(p.includes('<hp:tbl'))continue;const lv=lvOf(fText(p));if(lv&&(!proto[lv]||fRuns(p).length<fRuns(proto[lv]).length))proto[lv]=p}
+ proto[2]=proto[2]||proto[1];proto[3]=proto[3]||proto[2];F.l4b=!proto[4];proto[4]=proto[4]||proto[3];
+ const isBlank=p=>!p.includes('<hp:tbl')&&!fText(p).trim();F.blank=P.slice(f1).find(isBlank)||P.slice(0,f1).find(isBlank)||null;
+ const spacing=c=>{const m=head.match(new RegExp('<hh:charPr id="'+c+'"[^>]*>[\\s\\S]*?<hh:spacing hangul="(-?\\d+)"'));return m?+m[1]:0};
+ const faces={};const fb=head.match(/<hh:fontface lang="HANGUL"[^>]*>([\s\S]*?)<\/hh:fontface>/);if(fb)for(const m of fb[1].matchAll(/<hh:font id="(\d+)" face="([^"]+)"/g))faces[m[1]]=m[2];
+ const face=c=>{const m=head.match(new RegExp('<hh:charPr id="'+c+'"[^>]*>[\\s\\S]*?<hh:fontRef hangul="(\\d+)"'));return m?faces[m[1]]||'':''};
+ const bold=c=>{const m=head.match(new RegExp('<hh:charPr id="'+c+'"[^>]*>[\\s\\S]*?</hh:charPr>'));return !!(m&&m[0].includes('<hh:bold'))};
+ const lsp=pid=>{const m=head.match(new RegExp('<hh:paraPr id="'+pid+'"[^>]*>[\\s\\S]*?<hh:lineSpacing type="PERCENT" value="(\\d+)"'));return m?+m[1]:160};
+ F.info={};for(const lv in proto){const p=proto[lv],tag=fTag(p),rs=fRuns(p),full=rs.map(r=>r[1]).join('');
+  const lead=full.slice(0,full.length-full.replace(/^[ 　 ]+/,'').length),rest=full.slice(lead.length),kb=lead.length,af=lead.length+1+(rest.slice(1).length-rest.slice(1).trimStart().length);
+  let pos=0,bc=null,tc=null;for(const [c,t] of rs){if(!t)continue;if(bc===null&&pos<=kb&&kb<pos+t.length)bc=c;if(tc===null&&pos<=af&&af<pos+t.length)tc=c;pos+=t.length}
+  bc=bc||(rs[0]?rs[0][0]:'0');tc=tc||bc;if(tc!==bc&&F.H[tc]===F.H[bc]&&spacing(tc)!==0&&spacing(bc)===0)tc=bc;
+  F.info[lv]={para:fAttr(tag,'paraPrIDRef'),style:fAttr(tag,'styleIDRef')||'0',lead,bullet:rest[0],bc,tc,size:(F.H[tc]||1500)/100,face:face(tc),bold:bold(tc),bface:face(bc),lh:lsp(fAttr(tag,'paraPrIDRef'))}}
+ if(F.ti!==null){const tp=P[F.ti],rs=fRuns(tp.includes('<hp:subList')?tp.slice(tp.indexOf('<hp:subList')):tp).filter(r=>r[1].trim());
+  const big=rs.reduce((m,r)=>(F.H[r[0]]||0)>(F.H[m]||0)?r[0]:m,rs[0]?rs[0][0]:'0');F.title={face:face(big),size:(F.H[big]||2000)/100,bold:bold(big),text:rs.map(r=>r[1]).join('')}}
+ F.dept=F.di!==null?fText(P[F.di]).trim():'';
+ return F}
+function formBuild(F,text,deptIn){const head0=F.head;let next=+head0.match(/<hh:paraProperties itemCnt="(\d+)"/)[1];const cache={},news=[];
+ const paraI=(base,intent)=>{const k=base+'|'+intent;if(cache[k])return cache[k];const m=head0.match(new RegExp('<hh:paraPr id="'+base+'"[^>]*>[\\s\\S]*?</hh:paraPr>'));if(!m)return base;
+  let x=m[0];const vs=[...x.matchAll(/<hc:intent value="(-?\d+)"/g)].map(v=>+v[1]);const ratio=vs.length>1&&vs[0]?vs[1]/vs[0]:2;let n=0;
+  x=x.replace(/<hc:intent value="-?\d+"/g,()=>`<hc:intent value="${++n===1?intent:Math.round(intent*ratio)}"`);const id=String(next++);x=x.replace(/^<hh:paraPr id="\d+"/,`<hh:paraPr id="${id}"`);news.push(x);return cache[k]=id};
+ const mkP=(pa,sty,runs)=>`<hp:p id="0" paraPrIDRef="${pa}" styleIDRef="${sty}" pageBreak="0" columnBreak="0" merged="0">${runs.map(([c,t])=>t?`<hp:run charPrIDRef="${c}"><hp:t>${xes(t)}</hp:t></hp:run>`:`<hp:run charPrIDRef="${c}"/>`).join('')}</hp:p>`;
+ const line=(lv,body)=>{const i=F.info[lv];let bu=i.bullet,lead=i.lead;if(lv===4&&F.l4b){bu='※';lead=i.lead+' '}
+  const pre=lead+bu+' ',m=body.match(FLAB),pw=m&&m[1].replace(/\s/g,'').length<=6?pre+m[0]:pre;
+  const pa=paraI(i.para,-Math.round(emW(pw)*i.size*100));return mkP(pa,i.style,i.bc===i.tc?[[i.tc,pre+body]]:[[i.bc,lead+bu],[i.tc,' '+body]])};
+ const plain=body=>{const i=F.info[2];return mkP(paraI(i.para,0),i.style,[[i.tc,body]])};
+ const blank=()=>{if(F.blank){const t=fTag(F.blank),rs=fRuns(F.blank);return mkP(fAttr(t,'paraPrIDRef'),fAttr(t,'styleIDRef')||'0',[[rs[0]?rs[0][0]:F.info[2].tc,'']])}return plain('')};
+ const setTbl=(p,txt)=>{const sub=p.slice(p.indexOf('<hp:subList'));const inner=sub.match(/<hp:p\b[^>]*>[\s\S]*?<\/hp:p>/g)||[];const tx=inner.filter(q=>/<hp:t>[^<]/.test(q));if(!tx.length)return p;
+  const q0=tx[0],rs=fRuns(q0),big=rs.filter(r=>r[1].trim()).reduce((m,r)=>(F.H[r[0]]||0)>(F.H[m]||0)?r[0]:m,rs[0][0]);
+  const ctr=(q0.match(/<hp:run charPrIDRef="\d+"><hp:ctrl>[\s\S]*?<\/hp:ctrl><\/hp:run>/g)||[]).join('');
+  p=p.replace(q0,()=>`${fTag(q0)}${ctr}<hp:run charPrIDRef="${big}"><hp:t>${xes(txt)}</hp:t></hp:run></hp:p>`);for(const q of tx.slice(1))p=p.replace(q,'');return p};
+ let title=null,dept=deptIn||null;const body=[];
+ for(const l of text.replace(/\r/g,'').split('\n')){const t=l.trim();let m;
+  if(m=t.match(/^\[제목\]\s*(.*)/)){title=title||m[1];continue}
+  if(m=t.match(/^\[보고자\]\s*(.*)/)){dept=dept||m[1].split(/\s*[|,]\s*/).filter(Boolean).join(' ');continue}
+  body.push(l)}
+ while(body.length&&!body[0].trim())body.shift();
+ if(!title&&body.length&&!FUB.test(body[0])&&!/^\s*\[/.test(body[0]))title=body.shift().trim();
+ while(body.length&&!body[body.length-1].trim())body.pop();
+ const out=body.map(l=>{const t=l.replace(/\t/g,'  ').trimEnd();if(!t.trim())return blank();
+  const t2=t.replace(/^\s*\[(글상자|참고\s*\d*)\]\s*/,''),m=t2.match(FUB);
+  if(m)return line(F.lvOf(m[2]),t2.slice(m[0].length).trim());
+  if(/^\s*[Ⅰ-Ⅻ]\./.test(t2)){const i=F.info[1];return mkP(i.para,i.style,[[i.tc,t2.trim()]])}
+  return plain(t2.trim())});
+ const keep=F.P.slice(0,F.keep);
+ if(title&&F.ti!==null){const p=keep[F.ti];if(p.includes('<hp:tbl'))keep[F.ti]=setTbl(p,title);else{const t=fTag(p),rs=fRuns(p);keep[F.ti]=mkP(fAttr(t,'paraPrIDRef'),fAttr(t,'styleIDRef')||'0',[[rs[0]?rs[0][0]:'0',title]])}}
+ if(dept&&F.di!==null)keep[F.di]=setTbl(keep[F.di],' '+dept);
+ const sec=F.pre+keep.join('')+out.join('')+F.post;let head=head0;
+ if(news.length){head=head.replace('</hh:paraProperties>',news.join('')+'</hh:paraProperties>');head=head.replace(/<hh:paraProperties itemCnt="\d+"/,`<hh:paraProperties itemCnt="${next}"`)}
+ const prv=[title,...body].filter(x=>x!=null).join('\r\n').slice(0,1000);const enc=new TextEncoder();
+ const files={'Contents/section0.xml':enc.encode(sec),'Contents/header.xml':enc.encode(head),'Preview/PrvText.txt':enc.encode(prv)};
+ return {title:title||'문서',blob:(async()=>{const ents=[];for(const e of F.ents){let d=files[e.name];
+  if(!d&&e.name==='settings.xml'){const raw=e.method===8?await inflateRaw(e.data):e.data;d=enc.encode(new TextDecoder().decode(raw).replace(/pos="\d+"/,'pos="0"'))}
+  ents.push(d?{...e,data:d,method:0,crc:crc32(d),us:d.length}:e)}return zipBuild(ents)})()}}
+let FORM=null;const FORM_KEY='gm.form';
+const b64e=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
+const b64d=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
+async function formRestore(){try{const v=JSON.parse(localStorage.getItem(FORM_KEY)||'null');if(v&&v.d){FORM=await formLoad(b64d(v.d));FORM.name=v.n}}catch(_){FORM=null}}
+formRestore();
 /* ---- 사진 표 ---- */
 let PH=[];
 function shrink(file,max=900){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);
@@ -983,6 +1074,15 @@ function bizTab(){
   · 파일은 이 기기 안에서만 처리되고 밖으로 나가지 않습니다.<br>
   · 원본은 그대로 두고 "_용량축소" 이름으로 새로 저장합니다.</p></div>
   <div><h4>결과</h4><div class="xp" id="sout"><p class="note">왼쪽에서 파일을 고르면 바로 줄입니다.</p></div></div></div>`;
+ if(s==='form')body=`<div class="bz2"><div><h4>① 우리 기관 양식 등록 (.hwpx 한 장)</h4><input type="file" id="ffi" accept=".hwpx,.hwp">
+  <div id="finfo" style="margin:8px 0"></div>
+  <label><input type="checkbox" id="fcp" ${BZ.fcopy!==false?'checked':''}> 서식째 복사도 이 양식의 글꼴·기호(❍ ․)·줄간격으로</label>
+  <div class="xb"><button class="sm" id="fdel">양식 지우기</button></div>
+  <p class="note">평소 쓰는 보고서 한 장(□ ○ 가 들어 있는 .hwpx)을 등록하면, 그 문서의 부서 칸·제목 표·□ ○ - 글꼴과 줄간격을 그대로 본뜹니다. 양식은 이 기기에만 저장됩니다.<br>.hwp 는 한글에서 [다른 이름으로 저장 → HWPX]로 바꾼 뒤 등록하세요.</p></div>
+  <div><h4>② 이 양식으로 새 한글 파일 만들기</h4><label class="wide">부서·연락처 (비우면 [보고자] 줄, 그것도 없으면 양식에 있던 그대로)<input id="fdp" value="${v('fdp')}" placeholder="예: 정보통신과 정보화팀 1234"></label>
+  <div class="xb"><button class="sm k" id="fgo">편집 칸 글 → 양식 한글 파일(.hwpx)</button></div>
+  <p class="note">편집 칸의 첫 줄(또는 [제목])이 제목 표에, □ ○ - ※ 줄이 양식 모양으로 들어갑니다. ○ 줄은 양식의 ❍ 로, - 줄은 ․ 로 바뀌고, 둘째 줄은 글머리 뒤(또는 "일    시 :" 뒤)에 맞춰집니다.<br>
+  Claude 화면 안에서는 .hwpx 저장이 막혀 있어서, 설치한 공문 도우미 앱(<a href="https://jduzzang12345-lang.github.io/gongmun/" target="_blank" rel="noopener">열기</a>)이나 한글용 프로그램에서 저장하세요.</p></div></div>`;
  if(s==='badge')body=`<div class="bz2"><div><h4>명단 (소속, 직위, 이름 · 탭이나 쉼표로 구분)</h4><textarea id="gin" rows="9" placeholder="총무과, 주무관, 홍길동&#10;기획팀, 팀장, 김철수">${v('gin')}</textarea>
   <div class="xb"><label><input type="radio" name="gk" value="plate" ${BZ.gk!=='tag'?'checked':''}> 회의 명패 (A4 가로, 접어서 세움)</label><label><input type="radio" name="gk" value="tag" ${BZ.gk==='tag'?'checked':''}> 명찰 (A4 한 장에 10개)</label></div>
   <div class="xb"><button class="sm k" id="gpr">인쇄</button></div></div><div><h4>미리보기</h4><div class="gpv" id="gpv"></div></div></div>`;
@@ -1031,6 +1131,17 @@ function bizTab(){
   $('#sfi').onchange=async e=>{const fs=[...e.target.files];e.target.value='';const mx=+$('#ssz').value,q=mx<=1200?70:mx>=2400?85:80;
    for(const f of fs){const r={name:f.name,out:f.name.replace(/(\.[^.]+)$/,'_용량축소$1'),busy:1};SHR.unshift(r);draw();
     try{Object.assign(r,await shrinkFile(f,mx,q))}catch(x){r.err=x.message}delete r.busy;draw()}};draw()}
+ if(s==='form'){const draw=()=>{const o=$('#finfo');if(!FORM){o.innerHTML='<p class="note">아직 등록한 양식이 없습니다.</p>';return}
+   const I=FORM.info,row=(k,i)=>`<tr><td>${k}</td><td>${esc(i.lead.replace(/ /g,'␣')+i.bullet)}</td><td>${esc(i.face)} ${i.size}pt${i.bold?' 굵게':''}</td></tr>`;
+   o.innerHTML=`<table class="mini"><tr><th colspan="3">${esc(FORM.name||'양식')} ✓</th></tr>`+(FORM.title?`<tr><td>제목</td><td>${FORM.ti!==null&&FORM.P[FORM.ti].includes('<hp:tbl')?'표':'줄'}</td><td>${esc(FORM.title.face)} ${FORM.title.size}pt</td></tr>`:'')+
+    (FORM.di!==null?`<tr><td>부서 칸</td><td colspan="2">${esc(FORM.dept)}</td></tr>`:'')+row('□',I[1])+row('○',I[2])+row('-',I[3])+(FORM.l4b?'':row('※',I[4]))+`<tr><td>줄간격</td><td colspan="2">${I[2].lh}%</td></tr></table>`};
+  draw();keep('fdp','fdp');$('#fcp').onchange=e=>{BZ.fcopy=e.target.checked;bzSave()};
+  $('#fdel').onclick=()=>{FORM=null;try{localStorage.removeItem(FORM_KEY)}catch(_){}draw();toast('양식을 지웠습니다')};
+  $('#ffi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(/\.hwp$/i.test(f.name))return toast('.hwp 는 한글에서 HWPX로 저장한 뒤 등록하세요');
+   try{const buf=await f.arrayBuffer();const F=await formLoad(buf);F.name=f.name;FORM=F;try{localStorage.setItem(FORM_KEY,JSON.stringify({n:f.name,d:b64e(new Uint8Array(buf))}))}catch(_){toast('양식이 커서 이번 한 번만 쓸 수 있습니다 (저장 공간 부족)')}draw();toast('양식을 등록했습니다')}catch(x){toast(x.message)}};
+  $('#fgo').onclick=async()=>{if(!FORM)return toast('먼저 ① 양식을 등록하세요');if(!ed.value.trim())return toast('편집 칸에 글을 먼저 쓰세요');
+   let src=ed.value;if(MDX.test(src))src=md(src);const r=formBuild(FORM,src,$('#fdp').value.trim());const blob=await r.blob;
+   await saveBlob(blob,r.title.replace(/[\\/:*?"<>|]/g,'_').slice(0,60)+'.hwpx')}}
  if(s==='badge'){const draw=()=>{const k=document.querySelector('input[name=gk]:checked').value;BZ.gk=k;bzSave();const l=people($('#gin').value);
    $('#gpv').innerHTML=l.length?badgeHTML(l.slice(0,k==='tag'?10:2),k):'<p class="note">왼쪽에 명단을 넣으면 보입니다.</p>'};
   keep('gin','gin',draw);document.querySelectorAll('input[name=gk]').forEach(r=>r.onchange=draw);draw();
