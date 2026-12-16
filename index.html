@@ -115,6 +115,8 @@ main{padding-block:8px 28px}
 .paper .l1{font:700 16.5px "Noto Sans KR",sans-serif;margin-top:16px;padding-left:1.25em;text-indent:-1.25em}
 .paper .l2{padding-left:2em;text-indent:-1em;margin-top:4px}
 .paper .l3{padding-left:3em;text-indent:-.9em}
+.paper .hg{display:flex;text-indent:0}.paper .hg .bu{flex:none;white-space:pre}.paper .hg .tx{flex:1;min-width:0}
+.paper .l1.hg{padding-left:0}.paper .l2.hg{padding-left:.5em}.paper .l3.hg{padding-left:1em}.paper .nt.hg{padding-left:1.5em;text-indent:0}
 .paper .nt{font-family:"맑은 고딕","Noto Sans KR",sans-serif;font-size:13.5px;padding-left:3.6em;text-indent:-1.2em;color:#333}
 .paper .p{padding-left:1em}
 .lhw{font-size:13px;color:#444;display:inline-flex;align-items:center;gap:4px;margin-right:4px}.lhw select{font:inherit;padding:3px 4px;border:1px solid #bbb;border-radius:4px;background:#fff}
@@ -491,6 +493,9 @@ function render(){
   seen=true;
   let body=esc(t);
   if(/\s{2}끝\.$/.test(l)&&i===ls.length-1)body=esc(t.replace(/\s*끝\.$/,''))+'&nbsp;&nbsp;끝.';
+  const bm=/^(l1|l2|l3|nt)$/.test(c)&&t.match(/^(□|■|○|●|◦|ㅇ|-|–|·|※|\*)\s*/);
+  if(bm){const r=t.slice(bm[0].length);let rb=esc(r);if(/\s{2}끝\.$/.test(l)&&i===ls.length-1)rb=esc(r.replace(/\s*끝\.$/,''))+'&nbsp;&nbsp;끝.';
+   h+=`<div class="${c} hg" data-b="${esc(bm[1])}"><span class="bu">${esc(bm[1])}&nbsp;</span><span class="tx">${rb}</span></div>`;return}
   h+=`<div class="${c}">${body}</div>`});
  flush();
  pv.innerHTML=h.replace(/(<div class="gap"><\/div>)+$/,'')||'<div class="empty">왼쪽에 글을 쓰면 보고서 모양으로 보입니다.</div>'}
@@ -547,11 +552,23 @@ tsz.onchange=()=>{TS=+tsz.value;try{localStorage.setItem('gm.ts',TS)}catch(_){}t
 let LH=160;try{LH=+localStorage.getItem('gm.lh')||160}catch(_){}
 const lhSel=$('#lh');lhSel.value=String(LH);const lhApply=()=>pv.style.setProperty('--lh',(LH/100).toFixed(2));lhApply();
 lhSel.onchange=()=>{LH=+lhSel.value;try{localStorage.setItem('gm.lh',LH)}catch(_){}lhApply();toast('줄간격 '+LH+'% — 서식째 복사에 적용됩니다')};
+/* 내어쓰기: 둘째 줄이 글머리 뒤 첫 글자와 맞도록 "␣○␣" 폭을 실제 글꼴로 잰다 (pt) */
+const _hc=document.createElement('canvas').getContext('2d');
+function hangPt(cl,sp,b,style){const fam=(style.match(/font-family:([^;]+)/)||[])[1]||'serif',size=parseFloat((style.match(/font-size:([\d.]+)pt/)||[])[1]||15),bold=/font-weight:bold/.test(style)?'bold ':'';
+ const pre='\u00a0'.repeat(sp)+b+'\u00a0';
+ const has=f=>{_hc.font=`${size}pt ${f}, monospace`;const a=_hc.measureText('가나다abc○□※').width;_hc.font=`${size}pt monospace`;return Math.abs(a-_hc.measureText('가나다abc○□※').width)>0.5};
+ const first=fam.split(',')[0].trim();
+ if(has(first)){_hc.font=`${bold}${size}pt ${first}`;return +(_hc.measureText(pre).width*0.75).toFixed(1)}
+ // 글꼴이 없는 기기(폰 등): 한글 기본값으로 계산 (한글 글머리 1칸, 공백·영문 기호 반 칸)
+ const em=[...pre].reduce((a,ch)=>a+(/[\u00a0 \-–·*]/.test(ch)?0.5:1),0);return +(em*size).toFixed(1)}
 const MDX=/^\s*#{1,6}\s|\*\*[^*\n]+\*\*|^\s*>\s/m;
 $('#cph').onclick=async()=>{
  let conv=false;if(MDX.test(ed.value)){snap();ed.value=md(ed.value);changed();conv=true}
  const st={t:"border:2px solid #222;background:#e9eef8;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:17pt;padding:6px",l1:"font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:15pt;margin-top:10pt",l2:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",l3:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",nt:"font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:12pt",p:"font-family:'휴먼명조','HCR Batang',serif;font-size:15pt",gap:"font-size:8pt",end:""};
- let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=hwpify(d.innerHTML);continue}if(c==='t'){html+=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border-collapse:collapse;width:425pt;margin:0 0 10pt"><tr><td bgcolor="${TC||'#ffffff'}" style="border:2px solid #222;background:${TC||'#ffffff'};padding:6pt"><p align="center" style="margin:0;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:${TS}pt;line-height:${LH}%"><span style="font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:${TS}pt;font-weight:bold"><b>${d.innerHTML}</b></span></p></td></tr></table>`;continue}const txt=d.innerHTML.replace(/^(\s*)/,'');const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[c]||'';html+=`<p style="margin:0;${st[c]||''};line-height:${LH}%">${ind}${txt||'&nbsp;'}</p>`}
+ let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=hwpify(d.innerHTML);continue}if(c==='t'){html+=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border-collapse:collapse;width:425pt;margin:0 0 10pt"><tr><td bgcolor="${TC||'#ffffff'}" style="border:2px solid #222;background:${TC||'#ffffff'};padding:6pt"><p align="center" style="margin:0;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:bold;font-size:${TS}pt;line-height:${LH}%"><span style="font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:${TS}pt;font-weight:bold"><b>${d.innerHTML}</b></span></p></td></tr></table>`;continue}const cl=c.split(' ')[0];const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[cl]||'';
+  if(d.dataset.b){const b=d.dataset.b,w=hangPt(cl,{l2:1,l3:2,nt:3}[cl]||0,b,st[cl]||'');
+   html+=`<p style="margin:0;margin-left:${w}pt;text-indent:-${w}pt;${st[cl]||''};line-height:${LH}%">${ind}${esc(b)}&nbsp;${d.querySelector('.tx').innerHTML}</p>`;continue}
+  const txt=d.innerHTML.replace(/^(\s*)/,'');html+=`<p style="margin:0;${st[cl]||''};line-height:${LH}%">${ind}${txt||'&nbsp;'}</p>`}
  if(await richCopy(html,ed.value))toast(conv?'AI 답변 기호(#, **, -)를 □ ○ 로 바꾼 뒤 복사했습니다. 한글에서 Ctrl+V':'서식째 복사했습니다. 한글에서 Ctrl+V');
  else toast('복사가 막혔습니다. 오른쪽 미리보기를 드래그해 Ctrl+C 하세요')};
 

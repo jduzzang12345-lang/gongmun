@@ -148,6 +148,7 @@ class App:
         self.tab_table(nb)
         self.tab_work(nb)
         self.tab_excel(nb)
+        self.hwp.measure = self._measure
         self.xl = Xl()
 
         root.after(300, lambda: self.connect(quiet=True))
@@ -155,6 +156,15 @@ class App:
         self.hk_tid = None
         if self.hk_on.get():
             self.hotkeys_start()
+
+    def _measure(self, face, size, bold, text):
+        """이 PC에 깔린 실제 글꼴로 글자 폭을 잰다 (pt). 글꼴이 없으면 None"""
+        from tkinter import font as tkfont
+        if face not in tkfont.families(self.root):
+            return None
+        f = tkfont.Font(root=self.root, family=face, size=-100, weight='bold' if bold else 'normal')
+        px = f.measure(text.replace('\t', ' '))
+        return px / 100.0 * size
 
     def _wrap(self, e=None):
         try:

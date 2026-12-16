@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """열려 있는 한글(HWP) 창과 연결해 선택한 글을 읽고 바꿉니다. 윈도우 + 한컴오피스 한글 필요."""
+import re
 import pythoncom
 import win32com.client as win32
 
@@ -78,11 +79,28 @@ class Hwp:
         cs.Bold = 1 if bold else 0
         h.HAction.Execute('CharShape', cs.HSet)
 
-    def _para(self, hang_em, size):
+    measure = None  # (글꼴, pt, 굵게, 글자) -> 폭(pt). 프로그램 화면이 실제 글꼴로 재서 넣어 줌
+
+    def hang_pt(self, line, face, size, bold, hang_em):
+        """둘째 줄이 글머리 뒤 첫 글자와 맞도록: 줄 앞 '␣○␣' 의 실제 폭(pt)"""
+        m = re.match(r'^(\s*(?:□|■|○|●|◦|ㅇ|-|–|·|※|\*|\d{1,3}[.)]|[가-하][.)]|[①-⑳]|[Ⅰ-Ⅻ]\.)\s+)', line)
+        if not m:
+            return hang_em * size
+        pre = m.group(1)
+        if self.measure:
+            try:
+                w = self.measure(face, size, bold, pre)
+                if w and w > 0:
+                    return w
+            except Exception:
+                pass
+        return sum(0.5 if c in ' \t\u00a0-–·*' or c.isascii() else 1.0 for c in pre) * size
+
+    def _para(self, hang_pt):
         h = self.hwp
         ps = h.HParameterSet.HParaShape
         h.HAction.GetDefault('ParagraphShape', ps.HSet)
-        ps.Indentation = -int(hang_em * size * 100)  # 음수 = 내어쓰기
+        ps.Indentation = -int(round(hang_pt * 100))  # 음수 = 내어쓰기 (단위 1/100pt)
         h.HAction.Execute('ParagraphShape', ps.HSet)
 
     def replace(self, text, levels=None, had_block=True):
@@ -97,7 +115,7 @@ class Hwp:
             if lv in STYLE:
                 face, size, bold, hang = STYLE[lv]
                 try:
-                    self._para(hang, size)
+                    self._para(self.hang_pt(line, face, size, bold, hang))
                 except Exception:
                     pass
                 try:
