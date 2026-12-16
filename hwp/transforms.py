@@ -365,9 +365,9 @@ def level_of(line):
         return 0
     if t[:1] in '□■':
         return 1
-    if t[:1] in '○●◦ㅇ':
+    if t[:1] in '○●◦ㅇ❍':
         return 2
-    if re.match(r'^(-|–|·)\s', t):
+    if re.match(r'^(-|–|·|․)\s', t):
         return 3
     if t[:1] in '※*':
         return 4
@@ -448,6 +448,18 @@ DOCS = {
 }
 
 
+def even_label(x):
+    """'일시: ' → '일    시 : ' (공문식 항목 이름 너비 맞춤: 4글자 폭)"""
+    w = x.strip().rstrip(':：').strip()
+    if not w or x.strip() == w:
+        return x
+    if len(w) == 2:
+        w = w[0] + '    ' + w[1]
+    elif len(w) == 3:
+        w = ' '.join(w)
+    return w + ' : '
+
+
 def skeleton(kind, memo=''):
     """초안 뼈대 (□ ○). memo 줄은 '주요 내용' 아래 ○ 로"""
     if kind == '협조 공문':
@@ -459,7 +471,7 @@ def skeleton(kind, memo=''):
         h, *sub = sec.split('|')
         out.append('□ ' + h)
         if sub:
-            out += [' ○ ' + x for x in sub]
+            out += [' ○ ' + even_label(x) for x in sub]
         elif not used and pts and re.search('내용|결과|세부|논의|안건', h):
             out += [' ○ ' + p for p in pts]
             used = True

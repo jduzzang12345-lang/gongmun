@@ -789,12 +789,13 @@ const DOCS={
  결과보고:['추진 개요|일시: \n장소: \n참석: ','추진 결과','성과 및 미흡한 점','향후 조치 계획'],
  회의자료:['회의 개요|일시: \n장소: \n참석: ','안건','논의 사항','결정 사항 및 조치 계획'],
  '협조 공문':null};
+const evenLabel=x=>{const w=x.trim().replace(/[:：]$/,'').trim();if(!w||w===x.trim())return x;return (w.length===2?w[0]+'    '+w[1]:w.length===3?[...w].join(' '):w)+' : '};
 function draftSkeleton(kind,title,memo){
  const pts=memo.split('\n').map(s=>s.trim().replace(/^[-*·•○□]\s*/,'')).filter(Boolean);
  if(kind==='협조 공문')return `1. 관련: \n\n2. 위 호와 관련하여 ${title||'○○'}을(를) 아래와 같이 요청하오니 협조하여 주시기 바랍니다.\n  가. 일시: \n  나. 장소: \n  다. 내용: ${pts.join(', ')}\n\n붙임  ○○ 1부.  끝.`;
  let out=`[제목] ${title||'제목'}\n`,used=false;
  DOCS[kind].forEach((sec,i)=>{const [h,sub]=sec.split('|');out+=`\n□ ${h}\n`;
-  if(sub)out+=sub.split('\n').map(s=>' ○ '+s).join('\n')+'\n';
+  if(sub)out+=sub.split('\n').map(s=>' ○ '+evenLabel(s)).join('\n')+'\n';
   else if(!used&&/내용|결과|세부|논의|안건/.test(h)&&pts.length){out+=pts.map(p=>' ○ '+p).join('\n')+'\n';used=true}
   else out+=' ○ \n'});
  if(!used&&pts.length)out=out.replace(/\n□ /, `\n[글상자] ${pts[0]}\n\n□ `);

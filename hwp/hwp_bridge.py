@@ -96,11 +96,19 @@ class Hwp:
                 pass
         return sum(0.5 if c in ' \t\u00a0-–·*' or c.isascii() else 1.0 for c in pre) * size
 
-    def _para(self, hang_pt):
+    line_pct = 160      # 글머리 줄 줄간격(%) — 등록한 기관 양식이 있으면 그 값
+    style_over = None   # 등록한 기관 양식의 단계별 (글꼴, 크기, 굵게, 내어쓰기 em)
+
+    def _para(self, hang_pt, prev_pt=0):
         h = self.hwp
         ps = h.HParameterSet.HParaShape
         h.HAction.GetDefault('ParagraphShape', ps.HSet)
         ps.Indentation = -int(round(hang_pt * 100))  # 음수 = 내어쓰기 (단위 1/100pt)
+        for k, v in (('LineSpacingType', 0), ('LineSpacing', int(self.line_pct)), ('PrevSpacing', int(prev_pt * 100))):
+            try:
+                setattr(ps, k, v)  # 줄간격 % · 문단 위 간격
+            except Exception:
+                pass
         h.HAction.Execute('ParagraphShape', ps.HSet)
 
     def replace(self, text, levels=None, had_block=True):
@@ -112,10 +120,12 @@ class Hwp:
             h.HAction.Run('Delete')
         for i, line in enumerate(lines):
             lv = levels[i] if levels else None
-            if lv in STYLE:
-                face, size, bold, hang = STYLE[lv]
+            st = self.style_over or STYLE
+            if lv in st:
+                face, size, bold, hang = st[lv]
+                prev = 6 if lv in (0, 1) and i > 0 and lines[i - 1].strip() else 0
                 try:
-                    self._para(self.hang_pt(line, face, size, bold, hang))
+                    self._para(self.hang_pt(line, face, size, bold, hang), prev)
                 except Exception:
                     pass
                 try:

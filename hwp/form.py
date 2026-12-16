@@ -162,7 +162,15 @@ class Form:
             m = re.search(r'<hh:charPr id="%s"[^>]*>.*?</hh:charPr>' % c, self.head, re.S)
             f = re.search(r'<hh:fontRef hangul="(\d+)"', m.group(0)) if m else None
             return faces.get(f.group(1), '') if f else ''
-        return {lv: {'bullet': i['bullet'], 'lead': len(i['lead']), 'face': face(i['tc']), 'size': i['size']}
+        def bold(c):
+            m = re.search(r'<hh:charPr id="%s"[^>]*>.*?</hh:charPr>' % c, self.head, re.S)
+            return bool(m and '<hh:bold' in m.group(0))
+
+        def lsp(pid):
+            m = re.search(r'<hh:paraPr id="%s"[^>]*>.*?<hh:lineSpacing type="PERCENT" value="(\d+)"' % pid, self.head, re.S)
+            return int(m.group(1)) if m else 160
+        return {lv: {'bullet': i['bullet'], 'lead': len(i['lead']), 'face': face(i['tc']), 'size': i['size'],
+                     'bold': bold(i['tc']), 'lh': lsp(i['para'])}
                 for lv, i in self.info.items()}
 
     # ---------- 새 문단 모양 (내어쓰기) ----------

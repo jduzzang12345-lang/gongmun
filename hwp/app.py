@@ -12,7 +12,7 @@ import tkinter as tk
 from tkinter import ttk, simpledialog, filedialog, messagebox
 
 import transforms as T
-from hwp_bridge import Hwp, HwpError, BORDERS, PAPER
+from hwp_bridge import Hwp, HwpError, BORDERS, PAPER, STYLE as _HSTYLE
 import shrink as S
 import form as FM
 from excel_bridge import Xl, XlError
@@ -153,6 +153,8 @@ class App:
         self.tab_work(nb)
         self.tab_excel(nb)
         self.hwp.measure = self._measure
+        self.form_bullets = None
+        self._form_style()
         self.xl = Xl()
 
         root.after(300, lambda: self.connect(quiet=True))
@@ -354,6 +356,41 @@ class App:
     def _form_path(self):
         return os.path.join(os.path.dirname(CONF), 'form.hwpx')
 
+    def _form_style(self):
+        """등록한 기관 양식이 있으면 글머리 버튼·초안 뼈대도 그 글꼴·기호·줄간격으로"""
+        self.hwp.style_over, self.hwp.line_pct, self.form_bullets = None, 160, None
+        try:
+            if not os.path.exists(self._form_path()):
+                return
+            with open(self._form_path(), 'rb') as fh:
+                pr = FM.Form(fh.read()).profile()
+            base = dict(_HSTYLE)
+            for lv in (1, 2, 3, 4):
+                if lv in pr and pr[lv]['face'] and not (lv == 4 and pr[4]['bullet'] == pr[3]['bullet']):
+                    base[lv] = (pr[lv]['face'], pr[lv]['size'], pr[lv]['bold'], base[lv][3])
+            self.hwp.style_over = base
+            self.hwp.line_pct = pr[2].get('lh', 160)
+            self.form_bullets = {2: (pr[2]['bullet'], pr[2]['lead']), 3: (pr[3]['bullet'], pr[3]['lead'])}
+        except Exception:
+            pass
+
+    def formify(self, text):
+        """○ → 양식의 ❍, - → ․ (앞 칸 띄움도 양식대로)"""
+        if not self.form_bullets:
+            return text
+        out = []
+        for l in text.split('\n'):
+            m = re.match(r'^\s*(○|●|◦|ㅇ|❍)\s+', l)
+            n = re.match(r'^\s*(-|–|·|․)\s+', l)
+            if m:
+                b, k = self.form_bullets[2]
+                l = ' ' * k + b + ' ' + l[m.end():]
+            elif n:
+                b, k = self.form_bullets[3]
+                l = ' ' * k + b + ' ' + l[n.end():]
+            out.append(l)
+        return '\n'.join(out)
+
     def form_register(self):
         p = filedialog.askopenfilename(parent=self.root, title='우리 기관 보고서 양식(.hwpx) 고르기',
                                        filetypes=[('한글 문서', '*.hwpx *.hwp'), ('모든 파일', '*.*')])
@@ -370,6 +407,7 @@ class App:
                 fh.write(data)
             self.conf['form_name'] = os.path.basename(p)
             save_conf(self.conf)
+            self._form_style()
             pr = fm.profile()
             self.say('양식을 등록했습니다: %s\n□ %s %gpt · %s %s %gpt · %s %s'
                      % (os.path.basename(p), pr[1]['face'], pr[1]['size'], pr[2]['bullet'], pr[2]['face'], pr[2]['size'],
@@ -581,7 +619,7 @@ class App:
             h = self.hwp
             memo = h.selected_text()
             had = bool(memo.strip())
-            res = T.skeleton(kind, memo if had else '')
+            res = self.formify(T.skeleton(kind, memo if had else ''))
             levels = [T.level_of(l) for l in res.split('\n')]
             h.replace(res + '\n', levels=levels, had_block=had)
             self.say('%s 뼈대를 넣었습니다. ○ 뒤를 채우세요.' % kind)
@@ -790,6 +828,7 @@ class App:
         levels = None
         lv = T.TOOLS.get(name, (None, None, 'auto' if name == '서식 맞추기' else None))[2]
         if lv is not None:
+            res = self.formify(res)
             levels = [T.level_of(l) for l in res.split('\n')]
         h.replace(res + tail, levels=levels, had_block=True)
         self.say('적용했습니다: %s\n되돌리려면 ↶' % name)
