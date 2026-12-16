@@ -105,6 +105,11 @@ main{padding-block:8px 28px}
 .ph .acts{display:flex;gap:6px;flex-wrap:wrap}
 .sm{font:500 14px "Noto Sans KR",sans-serif;color:var(--ink);background:var(--btn);border:1.5px solid var(--line);border-radius:8px;padding:6px 12px;min-height:40px;cursor:pointer}
 .sm:hover{border-color:var(--deep)}
+.aib{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;padding:8px;border:1.5px dashed var(--line);border-radius:10px}
+.aib[hidden]{display:none}.aib b{font-size:14px;color:var(--deep);margin-right:2px}
+.aib input{flex:1;min-width:150px;font:14px "Noto Sans KR",sans-serif;padding:8px;border:1.5px solid var(--line);border-radius:8px;min-height:40px;box-sizing:border-box}
+.aio{flex-basis:100%;white-space:pre-wrap;font-size:13px;max-height:140px;overflow:auto;background:var(--btn);border-radius:8px;padding:8px;color:var(--mute)}
+.aio[hidden]{display:none}.ain{flex-basis:100%;margin:0;font-size:12px;color:var(--mute)}
 .sm.k{background:var(--coral);border-color:var(--coral);color:#1a0b07;font-weight:700}
 #ed{width:100%;flex:1;min-height:520px;resize:vertical;font:16px/1.75 "Noto Sans KR",ui-monospace,sans-serif;padding:16px;border-radius:12px;tab-size:2;white-space:pre-wrap}
 .status{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);min-height:44px;align-items:center;background:var(--card);border-radius:10px;padding:6px 12px}
@@ -189,6 +194,16 @@ footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--mute
      </div>
     </div>
     <textarea id="ed" spellcheck="false" aria-label="문서 편집"></textarea>
+    <div class="aib" id="aib" hidden><b>AI</b>
+     <button class="sm" data-ai="gj" title="문장을 □ ○ - 개조식으로">개조식으로</button>
+     <button class="sm" data-ai="dd" title="~함·~임 어미, 군더더기 정리">문장 다듬기</button>
+     <button class="sm" data-ai="sp" title="맞춤법·띄어쓰기·공문서 표기">맞춤법</button>
+     <button class="sm" data-ai="yy" title="핵심만 3~5줄로">요약</button>
+     <input id="aiq" placeholder="직접 요청 (예: 더 공손하게, 표로 정리)"><button class="sm k" data-ai="fr">실행</button>
+     <button class="sm" id="aistop" hidden>멈춤</button>
+     <div class="aio" id="aio" hidden></div>
+     <p class="ain">드래그로 고른 부분만, 안 고르면 전체를 고칩니다. 결과가 마음에 안 들면 되돌리기(Ctrl+Z).</p>
+    </div>
     <div class="status" id="st"></div>
    </div>
    <div class="pane">
@@ -781,6 +796,40 @@ const numV=t=>{const s=String(t).replace(/[,\s원%]/g,'').replace(/^[△▲]/,'-
 const fx=(v,d=1)=>Number.isFinite(v)?comma(v.toFixed(d).replace(/\.0+$/,'')):'-';
 function toXL(tsv,title,unit,extra){X.raw=tsv;X.html=null;X.title=title||'';X.unit=unit||'';Object.assign(X,{sum:0,head:1},extra||{});xsave();
  cur=T.findIndex(g=>g.xl);try{localStorage.setItem('gm.tab2',cur)}catch(_){}renderTabs();toast('엑셀 표 탭으로 보냈습니다. 모양을 고르고 서식째 복사하세요')}
+/* ── AI 연결 (Claude 화면 안에서만) ── */
+let AI=null,aiCtl=null;
+const AIBASE='너는 한국 공공기관(지방자치단체)의 숙련된 주무관이야. 지어낸 숫자·날짜·사실을 넣지 말고, 모르는 값은 "○○"로 비워 둬. 설명이나 인사말 없이 결과 글만 답해.\n\n';
+const AIP={
+ gj:t=>AIBASE+'아래 글을 보고서 개조식으로 바꿔 줘. 마크다운으로: 큰 항목 "## ", 세부 "- ", 더 세부는 두 칸 들여 "  - ", 참고는 "> ". 문장 끝은 ~함, ~임, ~예정 처럼 짧게.\n\n[글]\n'+t,
+ dd:t=>AIBASE+'아래 공문·보고서 글을 다듬어 줘. 줄 구성과 맨 앞 기호(□ ○ - ※ ❍ 1. 가. 등)와 들여쓰기는 그대로 두고, 각 줄의 문장만 개조식 어미(~함, ~임, ~예정)로 짧고 명확하게 고쳐 줘. 내용은 더하거나 빼지 마.\n\n[글]\n'+t,
+ sp:t=>AIBASE+'아래 글의 맞춤법, 띄어쓰기, 공문서 표기(날짜 2026. 1. 15.(목), 시간 14:00, 금액 숫자+원)만 바로잡아 줘. 줄 구성·기호·들여쓰기·표현은 바꾸지 마.\n\n[글]\n'+t,
+ yy:t=>AIBASE+'아래 글의 핵심을 보고서 개조식 3~5줄로 요약해 줘. 마크다운 "- " 목록으로만.\n\n[글]\n'+t,
+ fr:(t,q)=>AIBASE+'요청: '+q+'\n결과가 보고서 형식이면 마크다운(## 큰 항목, - 세부, > 참고)으로, 아니면 줄 구성과 기호를 살려 답해.\n\n[글]\n'+t};
+const aiErr=e=>({not_granted:'AI 사용을 허용하지 않아 이 기능을 숨깁니다',sampling_disabled:'이 계정에서는 AI를 쓸 수 없습니다',rate_limited:'AI 사용량이 많습니다. 잠시 뒤 다시 해 보세요',session_expired:'Claude에 다시 로그인해 주세요',refused:'AI가 이 요청에는 답하지 않았습니다. 내용을 바꿔 보세요',prompt_too_large:'글이 너무 깁니다. 일부만 골라서 해 보세요'}[e&&e.code]||'AI 연결이 잠시 끊겼습니다. 다시 눌러 보세요');
+const aiHide=e=>{if(e&&['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)){$('#aib').hidden=true;const w=$('#baiw');if(w)w.hidden=true;AI=null}};
+async function aiRun(prompt,onText,stopBtn){
+ if(!AI)return null;if(aiCtl)aiCtl.abort();const ctl=aiCtl=new AbortController();
+ if(stopBtn){stopBtn.hidden=false;stopBtn.onclick=()=>ctl.abort()}
+ try{const r=await AI(prompt,{signal:ctl.signal,cache:false,onText:({text})=>onText(text)});if(r.truncated)toast('답이 길어 중간에 끊겼습니다');return r.text}
+ catch(e){if(e&&e.code!=='cancelled'){toast(aiErr(e));aiHide(e)}return null}
+ finally{if(stopBtn)stopBtn.hidden=true;if(aiCtl===ctl)aiCtl=null}}
+function aiDraftWire(K){const w=$('#baiw');if(!w)return;w.hidden=!AI;
+ $('#bai').onclick=async()=>{const b=$('#bai'),ba=$('#ba');b.disabled=true;ba.value='생각하는 중…';
+  const t=await aiRun(draftPrompt(K(),$('#bt').value.trim(),$('#bm').value.trim(),$('#bl').value),x=>{ba.value=x;ba.scrollTop=ba.scrollHeight},$('#bais'));
+  b.disabled=false;if(t){ba.value=t;$('#bap').click();toast('AI 초안을 편집 칸에 넣었습니다 · 숫자·날짜는 꼭 확인하세요')}else if(ba.value==='생각하는 중…')ba.value=''}}
+document.querySelectorAll('#aib [data-ai]').forEach(b=>b.onclick=async()=>{
+ const k=b.dataset.ai,q=$('#aiq').value.trim();if(k==='fr'&&!q)return toast('요청할 내용을 적어 주세요');
+ let a=ed.selectionStart,z=ed.selectionEnd;if(a===z){a=0;z=ed.value.length}
+ const src=ed.value.slice(a,z);if(!src.trim())return toast('고칠 글이 없습니다');
+ const o=$('#aio'),btns=document.querySelectorAll('#aib [data-ai]');btns.forEach(x=>x.disabled=true);o.hidden=false;o.textContent='생각하는 중…';
+ let t=await aiRun(AIP[k](src,q),x=>{o.textContent=x;o.scrollTop=o.scrollHeight},$('#aistop'));
+ btns.forEach(x=>x.disabled=false);o.hidden=true;if(!t)return;
+ t=t.replace(/^```[a-z]*\n?|\n?```$/g,'').replace(/\s+$/,'');
+ if(k==='gj'||k==='yy'||(k==='fr'&&(MDX.test(t)||/^\s*[-*]\s/m.test(t))))t=md(t);
+ if(a===0&&z===ed.value.length&&/^\[제목\]/.test(src)&&!/^\[제목\]/.test(t)&&k==='gj')t=src.split('\n')[0]+'\n'+t;
+ snap();ed.setRangeText(t,a,z,'select');changed();toast('AI가 고친 글을 넣었습니다 · 되돌리기 Ctrl+Z')});
+if(window.claude&&window.claude.use)window.claude.use('sample').then(f=>{if(!f)return;AI=f;$('#aib').hidden=false;const w=$('#baiw');if(w)w.hidden=false}).catch(()=>{});
+
 function toEditor(txt){snap();ed.value=txt;changed();toast('편집 칸에 넣었습니다');document.getElementById('ed').scrollIntoView({behavior:'smooth',block:'center'})}
 
 const DOCS={
@@ -1046,6 +1095,7 @@ function bizTab(){
   <label class="wide">핵심 메모 (한 줄에 하나)<textarea id="bm" rows="7" placeholder="예:&#10;1월 15일 본관 대회의실&#10;서무 담당자 24명&#10;강사료 125만원">${v('memo')}</textarea></label></div>
   <div><h4>방법 1. AI 없이 바로 뼈대 만들기</h4><p class="note">문서 종류에 맞는 목차(□ ○)에 메모를 넣은 초안을 편집 칸에 넣습니다.</p><button class="sm k" id="bsk">뼈대 초안 → 편집 칸</button>
   <h4 style="margin-top:14px">방법 2. AI에게 맡기기</h4><p class="note">① 요청문 복사 → ② ChatGPT·Claude 등에 붙여넣기 → ③ 받은 답변을 아래에 붙여넣고 변환</p>
+  <div id="baiw" hidden><button class="sm k" id="bai">AI로 바로 초안 쓰기</button> <button class="sm" id="bais" hidden>멈춤</button><p class="note">Claude가 메모를 보고 초안을 써서 편집 칸에 넣습니다. (처음 한 번 허용 창이 뜹니다)</p></div>
   <button class="sm" id="bpc">① AI 요청문 복사</button>
   <textarea id="ba" rows="5" placeholder="③ AI 답변을 여기에 붙여넣기"></textarea><button class="sm k" id="bap">③ 공문 형식으로 → 편집 칸</button></div></div>`;
  if(s==='rank')body=`<div class="bz2"><div><h4>명단 (한 줄에 한 명)</h4><textarea id="rin" rows="10" placeholder="총무과 주무관 홍길동&#10;기획팀 팀장 김철수&#10;부시장 이영희">${v('rin')}</textarea>
@@ -1096,7 +1146,8 @@ function bizTab(){
   const K=()=>$('#bk').value;
   $('#bsk').onclick=()=>toEditor(draftSkeleton(K(),$('#bt').value.trim(),$('#bm').value));
   $('#bpc').onclick=()=>copyText(draftPrompt(K(),$('#bt').value.trim(),$('#bm').value.trim(),$('#bl').value));
-  $('#bap').onclick=()=>{const a=$('#ba').value.trim();if(!a)return toast('AI 답변을 먼저 붙여넣으세요');let t=md(a);if(/^[^\n□○※\-\[\s][^\n]*\n/.test(t))t='[제목] '+t;else if($('#bt').value.trim())t='[제목] '+$('#bt').value.trim()+'\n'+t;toEditor(t)}}
+  $('#bap').onclick=()=>{const a=$('#ba').value.trim();if(!a)return toast('AI 답변을 먼저 붙여넣으세요');let t=md(a);if(/^[^\n□○※\-\[\s][^\n]*\n/.test(t))t='[제목] '+t;else if($('#bt').value.trim())t='[제목] '+$('#bt').value.trim()+'\n'+t;toEditor(t)};
+  aiDraftWire(K)}
  if(s==='rank'){keep('rin','rin');$('#rord').oninput=e=>{try{localStorage.setItem(ORDER_KEY,e.target.value)}catch(_){}};
   $('#rrs').onclick=()=>{$('#rord').value=RANK_DEF;try{localStorage.removeItem(ORDER_KEY)}catch(_){}};
   const go=()=>{const r=rankSort($('#rin').value.split('\n').filter(l=>l.trim()),$('#rord').value);$('#rin').value=r.join('\n');BZ.rin=$('#rin').value;bzSave();return r};
