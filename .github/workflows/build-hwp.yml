@@ -18,16 +18,16 @@ jobs:
         with:
           python-version: '3.12'
       - name: 부품 설치
-        run: python -m pip install pywin32 pyinstaller
+        run: python -m pip install pywin32 pyinstaller pillow
       - name: 문법 검사
         working-directory: hwp
-        run: python -c "import ast,sys;[ast.parse(open(f,encoding='utf-8').read()) for f in ['app.py','hwp_bridge.py','transforms.py']];import transforms;assert transforms.amount('1500000원')=='금1,500,000원(금일백오십만원)';print('ok')"
+        run: python -c "import ast,sys;[ast.parse(open(f,encoding='utf-8').read()) for f in ['app.py','hwp_bridge.py','transforms.py','shrink.py','excel_bridge.py']];import transforms, shrink, excel_bridge;assert transforms.amount('1500000원')=='금1,500,000원(금일백오십만원)';print('ok')"
       - name: exe 만들기
         working-directory: hwp
         run: python -m PyInstaller --noconfirm --onefile --noconsole --name GongmunHwp --icon icon.ico --add-data "icon.ico;." app.py
       - name: 실행 확인 (창 없이 불러오기만)
         working-directory: hwp
-        run: python -c "import hwp_bridge, transforms; print('import ok')"
+        run: python -c "import hwp_bridge, transforms, shrink, excel_bridge; from PIL import Image; print('import ok')"
       - name: 다운로드 페이지에 올리기
         env:
           GH_TOKEN: ${{ github.token }}

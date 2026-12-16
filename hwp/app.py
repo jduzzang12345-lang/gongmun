@@ -8,10 +8,12 @@ import sys
 import threading
 import webbrowser
 import tkinter as tk
-from tkinter import ttk, simpledialog
+from tkinter import ttk, simpledialog, filedialog, messagebox
 
 import transforms as T
 from hwp_bridge import Hwp, HwpError, BORDERS, PAPER
+import shrink as S
+from excel_bridge import Xl, XlError
 
 GREEN = '#00463c'
 LIME = '#e6f5c8'
@@ -24,6 +26,7 @@ FONT_BIG = ('맑은 고딕', 13, 'bold')
 WEB = 'https://jduzzang12345-lang.github.io/gongmun/'
 CONF = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'GongmunHwp', 'config.json')
 
+SHRINK = {'보통 (긴 변 1600픽셀)': (1600, 80), '많이 (긴 변 1200픽셀)': (1200, 70), '조금 (긴 변 2400픽셀)': (2400, 85)}
 FILLS = [('하늘', (219, 229, 241)), ('파랑', (197, 217, 241)), ('회색', (229, 229, 229)), ('연회색', (242, 242, 242)),
          ('연두', (230, 245, 200)), ('노랑', (255, 242, 204)), ('살구', (251, 229, 214)), ('분홍', (252, 228, 228)),
          ('연보라', (232, 224, 245))]
@@ -45,6 +48,19 @@ HELP = {
     '오늘': '커서 위치에 오늘 날짜', '차주': '다음 주 월~금', '차차주': '다다음 주 월~금', '다음 월간': '다음 달 1일~말일',
     '특수문자': '자주 쓰는 특수문자 표', '새 표': '커서 위치에 공문식 표 (머리행 색칠)',
     '글 → 표': '탭·쉼표·두 칸 띄어쓰기·| 로 나뉜 글을 공문식 표로 (첫 줄은 머리행)',
+    '용량 줄이기': '문서 속 사진을 줄여 "_용량축소" 새 파일로 저장 (원본은 그대로)',
+    '지금 문서 줄이기': '지금 한글 문서를 사본으로 저장하고 사진을 줄여서 엽니다 (원본은 그대로)',
+    '제목(병합)': '선택 범위를 합치고 맑은 고딕 20pt·굵게·가운데',
+    '머리행': '맑은 고딕 11pt·굵게·가운데·노란 배경', '기본 글자': '맑은 고딕 11pt·가운데·보통 글자',
+    '기울임': '맑은 고딕 11pt·가운데·기울임', '하늘색 글자': '맑은 고딕 11pt·가운데·하늘색 글자',
+    '열 너비 맞춤': '내용에 맞춰 칸 너비·줄 높이 자동',
+    '날짜 정리': '20260105, 2026.1.5, 26.1.5 같은 날짜를 진짜 날짜(2026-01-05)로',
+    '개수 세기': '선택 범위의 값마다 개수 (O 12개, X 3개 …), 결과는 클립보드로',
+    '엑셀 직제순': '선택한 줄을 직위 순서(부시장→과장→팀장→주무관, n급)로',
+    '산출근거 → 오른쪽': '"5,000원×10명×2회" 칸의 계산 결과를 바로 오른쪽 칸에',
+    '빈 줄 지우기': '선택 범위에서 n번째 칸이 빈 줄을 통째로 지웁니다 (되돌리기 안 됨)',
+    '파일 취합': '여러 엑셀 파일의 첫 시트를 n번째 줄부터 새 통합문서 하나로',
+    '엑셀 되돌리기': '바로 앞 날짜 정리·정렬·산출근거를 되돌립니다 (한 번만)',
     '초안 뼈대': '문서 종류별 목차(□ ○)를 넣기. 글을 선택하고 누르면 그 글이 "주요 내용" 아래로',
 }
 
@@ -131,6 +147,8 @@ class App:
         self.tab_doc(nb)
         self.tab_table(nb)
         self.tab_work(nb)
+        self.tab_excel(nb)
+        self.xl = Xl()
 
         root.after(300, lambda: self.connect(quiet=True))
         self.hk_thread = None
@@ -158,7 +176,8 @@ class App:
     def section(self, parent, title):
         f = tk.Frame(parent, bg='white')
         f.pack(fill='x', pady=(6, 0))
-        tk.Label(f, text=title, bg='white', fg=GREEN, font=FONT_B, anchor='w').pack(fill='x')
+        if title:
+            tk.Label(f, text=title, bg='white', fg=GREEN, font=FONT_B, anchor='w').pack(fill='x')
         g = tk.Frame(f, bg='white')
         g.pack(fill='x')
         return g
@@ -297,12 +316,184 @@ class App:
         mb['menu'] = m
         mb.grid(row=3, column=0, columnspan=2, sticky='nsew', padx=1, pady=1)
 
+        g = self.section(f, '파일 용량 줄이기 (사진 줄이기)')
+        self.shq = tk.StringVar(value=list(SHRINK)[0])
+        ttk.Combobox(g, textvariable=self.shq, values=list(SHRINK), state='readonly', font=FONT).grid(
+            row=0, column=0, columnspan=2, sticky='nsew', padx=1, pady=1)
+        self.btn(g, '지금 문서 줄이기', self.shrink_current, True).grid(row=1, column=0, sticky='nsew', padx=1, pady=1)
+        self.btn(g, '파일 골라 줄이기', self.shrink_pick, help_key='용량 줄이기').grid(row=1, column=1, sticky='nsew', padx=1, pady=1)
+        for c in range(2):
+            g.columnconfigure(c, weight=1)
+
         g = self.section(f, '웹 도우미에서 (브라우저로 열림)')
         tk.Label(g, text='그래프 · 사진 표 · 조직도 · 명찰 · 회의 명패 인쇄 · 엑셀 취합 · ? 칸 역산 · 깨진 표 복구 · AI 초안 요청문',
                  bg='white', fg=INK, font=FONT, justify='left', wraplength=270).grid(row=0, column=0, sticky='w')
         self.btn(g, '웹 공문 도우미 열기', lambda: webbrowser.open(WEB), True, help_key='웹').grid(
             row=1, column=0, sticky='nsew', pady=2)
         g.columnconfigure(0, weight=1)
+
+    # ---------- 용량 줄이기 ----------
+    def _shrink_opts(self):
+        return SHRINK.get(self.shq.get(), (1600, 80))
+
+    def shrink_current(self):
+        def f():
+            com = self.hwp.ok()
+            path = com.Path
+            if not path:
+                return self.say('먼저 문서를 한 번 저장해 주세요. (저장된 파일만 줄일 수 있습니다)', True)
+            if not messagebox.askokcancel('지금 문서 줄이기',
+                                          '지금 문서를 사본으로 저장한 뒤 사진을 줄여서 엽니다.\n'
+                                          '원본 파일은 그대로 남습니다.\n\n'
+                                          '한글이 "파일 접근 허용"을 물으면 허용을 눌러 주세요.', parent=self.root):
+                return
+            base = os.path.splitext(path)[0]
+            tmp = base + '_변환중.hwpx'
+            if not com.SaveAs(tmp, 'HWPX', ''):
+                return self.say('HWPX 사본으로 저장하지 못했습니다.', True)
+            mx, q = self._shrink_opts()
+            dest, a, b, n = S.shrink_file(tmp, mx, q, dest=base + '_용량축소.hwpx')
+            com.Open(dest, 'HWPX', 'forceopen:true')
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            self.say('%s → %s (사진 %d개 줄임)\n지금 열린 문서: %s' % (S.human(a), S.human(b), n, os.path.basename(dest)))
+        self.guard(self._shrink_wrap(f))
+
+    def shrink_pick(self):
+        def f():
+            ps = filedialog.askopenfilenames(parent=self.root, title='줄일 파일 고르기',
+                                             filetypes=[('문서·사진', '*.hwpx *.docx *.pptx *.xlsx *.jpg *.jpeg *.png'),
+                                                        ('한글 문서', '*.hwp *.hwpx'), ('모든 파일', '*.*')])
+            if not ps:
+                return
+            mx, q = self._shrink_opts()
+            out = []
+            for p in ps:
+                try:
+                    dest, a, b, n = S.shrink_file(p, mx, q)
+                    out.append('%s: %s → %s' % (os.path.basename(p), S.human(a), S.human(b)))
+                except S.ShrinkError as e:
+                    out.append('%s: %s' % (os.path.basename(p), e))
+            self.say('\n'.join(out[:6]) + ('\n… 외 %d개' % (len(out) - 6) if len(out) > 6 else '') +
+                     '\n(같은 폴더에 "_용량축소" 이름으로 저장)')
+        self.guard(self._shrink_wrap(f))
+
+    def _shrink_wrap(self, f):
+        def g():
+            try:
+                f()
+            except S.ShrinkError as e:
+                self.say(str(e), True)
+        return g
+
+    # ---------- 탭: 엑셀 ----------
+    def tab_excel(self, nb):
+        f = tk.Frame(nb, bg='white', padx=4)
+        nb.add(f, text='엑셀')
+        tk.Label(f, text='엑셀에서 칸을 선택한 뒤 누르세요. 엑셀은 Ctrl+Z가 안 되니 복사본에서 작업하세요.',
+                 bg='#fff4d6', fg=INK, font=FONT, justify='left', wraplength=280, padx=4, pady=3).pack(fill='x', pady=(6, 0))
+
+        g = self.section(f, '선택한 칸 서식')
+        for i, (t, fn) in enumerate([('제목(병합)', 'title'), ('머리행', 'header'), ('기본 글자', 'plain'),
+                                     ('기울임', 'italic'), ('하늘색 글자', 'sky'), ('열 너비 맞춤', 'autofit')]):
+            self.btn(g, t, lambda fn=fn, t=t: self.xrun(lambda: getattr(self.xl, fn)(), t), i < 2).grid(
+                row=i // 3, column=i % 3, sticky='nsew', padx=1, pady=1)
+        for c in range(3):
+            g.columnconfigure(c, weight=1)
+
+        g = self.section(f, '배경색')
+        for i, (n, rgb) in enumerate(FILLS + [('없음', None)]):
+            hexc = '#%02x%02x%02x' % rgb if rgb else 'white'
+            tk.Button(g, text=n, bg=hexc, fg=INK, font=FONT, relief='solid', bd=1, cursor='hand2',
+                      command=lambda r=rgb, n=n: self.xrun(lambda: self.xl.fill(r), '배경색 ' + n)).grid(
+                row=i // 5, column=i % 5, sticky='nsew', padx=1, pady=1)
+        for c in range(5):
+            g.columnconfigure(c, weight=1)
+
+        g = self.section(f, '테두리')
+        for i, k in enumerate(['격자', '바깥 굵게', '공문식', '가로선만', '없음']):
+            self.btn(g, k, lambda k=k: self.xrun(lambda: self.xl.border(k), '테두리 ' + k)).grid(
+                row=0, column=i, sticky='nsew', padx=1, pady=1)
+            g.columnconfigure(i, weight=1)
+
+        g = self.section(f, '정리·계산')
+        for i, (t, fn) in enumerate([('날짜 정리', self.x_dates), ('개수 세기', self.x_count),
+                                     ('엑셀 직제순', self.x_rank), ('산출근거 → 오른쪽', self.x_calc)]):
+            self.btn(g, t, fn).grid(row=i // 2, column=i % 2, sticky='nsew', padx=1, pady=1)
+        r = tk.Frame(g, bg='white')
+        r.grid(row=2, column=0, columnspan=2, sticky='ew', pady=1)
+        self.xcol = tk.IntVar(value=2)
+        tk.Spinbox(r, from_=1, to=50, width=3, textvariable=self.xcol, font=FONT).pack(side='left')
+        tk.Label(r, text='번째 칸이 비면', bg='white', font=FONT).pack(side='left')
+        self.btn(r, '빈 줄 지우기', self.x_blank).pack(side='left', fill='x', expand=True, padx=2)
+        for c in range(2):
+            g.columnconfigure(c, weight=1)
+
+        g = self.section(f, '여러 파일 취합')
+        self.xstart = tk.IntVar(value=2)
+        tk.Spinbox(g, from_=1, to=100, width=3, textvariable=self.xstart, font=FONT).grid(row=0, column=0)
+        tk.Label(g, text='번째 줄부터', bg='white', font=FONT).grid(row=0, column=1, sticky='w')
+        self.xname = tk.BooleanVar(value=True)
+        tk.Checkbutton(g, text='파일 이름 칸', variable=self.xname, bg='white', font=FONT).grid(row=0, column=2, sticky='w')
+        self.btn(g, '파일 골라 취합', self.x_gather, True, help_key='파일 취합').grid(
+            row=1, column=0, columnspan=3, sticky='nsew', padx=1, pady=1)
+        g.columnconfigure(2, weight=1)
+
+        g = self.section(f, '')
+        self.btn(g, '↶ 엑셀 되돌리기 (날짜·정렬·산출근거)', lambda: self.xrun(lambda: '엑셀: 되돌렸습니다 (%s)' % self.xl.undo(), None)).grid(
+            row=0, column=0, sticky='nsew', padx=1)
+        g.columnconfigure(0, weight=1)
+
+    def xrun(self, fn, done):
+        try:
+            res = fn()
+            if done:
+                self.say('엑셀: %s 적용했습니다.' % done)
+            elif isinstance(res, str):
+                self.say(res)
+        except XlError as e:
+            self.say(str(e), True)
+        except Exception as e:
+            self.say('엑셀에서 처리하지 못했습니다: %s\n(엑셀에서 칸을 선택했는지, 셀 편집 중이 아닌지 확인해 주세요)' % e, True)
+
+    def x_dates(self):
+        self.xrun(lambda: '엑셀: 날짜 %d칸을 yyyy-mm-dd 로 바꿨습니다.' % self.xl.dates(), None)
+
+    def x_rank(self):
+        self.xrun(lambda: '엑셀: %d줄을 직제순으로 정렬했습니다.' % self.xl.rank_sort(), None)
+
+    def x_calc(self):
+        self.xrun(lambda: '엑셀: 산출근거 %d칸을 계산해 오른쪽 칸에 넣었습니다.' % self.xl.calc_right(), None)
+
+    def x_count(self):
+        def f():
+            c = self.xl.count()
+            if not c:
+                return '선택한 칸이 비어 있습니다.'
+            txt = ', '.join('%s %d개' % kv for kv in c[:20]) + (' 외 %d종' % (len(c) - 20) if len(c) > 20 else '')
+            self.root.clipboard_clear()
+            self.root.clipboard_append('\n'.join('%s\t%d' % kv for kv in c))
+            return '개수: %s (총 %d개)\n(값·개수 표를 클립보드에 복사했습니다)' % (txt, sum(n for _, n in c))
+        self.xrun(f, None)
+
+    def x_blank(self):
+        k = self.xcol.get()
+        if not messagebox.askokcancel('빈 줄 지우기', '선택 범위에서 %d번째 칸이 빈 줄을 통째로 지웁니다.\n'
+                                      '엑셀 되돌리기로 돌릴 수 없습니다. 계속할까요?' % k, parent=self.root):
+            return
+        self.xrun(lambda: '엑셀: 빈 줄 %d개를 지웠습니다.' % self.xl.delete_blank_rows(k), None)
+
+    def x_gather(self):
+        ps = filedialog.askopenfilenames(parent=self.root, title='취합할 엑셀 파일들 고르기',
+                                         filetypes=[('엑셀', '*.xlsx *.xls *.xlsm *.csv'), ('모든 파일', '*.*')])
+        if not ps:
+            return
+        self.say('취합하는 중입니다… (%d개 파일)' % len(ps))
+        self.root.update_idletasks()
+        self.xrun(lambda: '엑셀: 파일 %d개에서 %d줄을 새 통합문서로 모았습니다.' % tuple(
+            reversed(self.xl.gather(ps, self.xstart.get(), self.xname.get()))), None)
 
     def draft(self, kind):
         def f():

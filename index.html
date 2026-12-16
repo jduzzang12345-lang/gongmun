@@ -443,7 +443,7 @@ const done=new Set();
 let cur=0;try{const v=localStorage.getItem('gm.tab2');if(v!==null)cur=+v||0}catch(_){}
 function renderTabs(){
  $('#tabs').innerHTML=T.map((g,i)=>`<button role="tab" id="tab${i}" aria-selected="${i===cur}">${g.tab}</button>`).join('');
- if(T[cur].biz){$('#opt').innerHTML='';bizTab();$('#hint').textContent='초안 만들기, 직제순 정렬, 퍼센트 분석, 엑셀 취합, 그래프, 사진 표, 명찰·명패, 조직도를 고르세요. 입력한 내용은 이 기기에 저장됩니다.';return}
+ if(T[cur].biz){$('#opt').innerHTML='';bizTab();$('#hint').textContent='초안 만들기, 직제순 정렬, 퍼센트 분석, 엑셀 취합, 그래프, 사진 표, 용량 줄이기, 명찰·명패, 조직도를 고르세요. 입력한 내용은 이 기기에 저장됩니다.';return}
  if(T[cur].xl){$('#opt').innerHTML='';xlTab();$('#hint').textContent='엑셀이나 한글 표를 복사(Ctrl+C)해서 왼쪽 칸에 붙여넣으세요(Ctrl+V). 병합된 칸도 그대로 옮겨집니다.';return}
  if(cur===0){$('#opt').innerHTML='';
   $('#tg').innerHTML=`<div class="guide"><p class="lead">기본 순서는 <b>붙여넣기 → 고칠 부분 드래그 → 위 탭의 버튼 → 서식째 복사</b> 입니다. 선택이 없으면 문서 전체에 적용되고, 잘못 눌렀으면 Ctrl+Z 로 되돌립니다. 아래 버튼을 1번부터 차례로 눌러 따라 해 보세요.</p><ol class="steps">`+
@@ -837,7 +837,7 @@ function orgHTML(raw){const tops=orgParse(raw);if(!tops.length)return '';const t
   h+=`<tr>${kids.map(k=>`<td valign="top" style="border:none;padding:0 3pt;vertical-align:top">${box(k.t,'#dbe5f1','#000000')}${k.k.map(g=>line+box(g.t,'#ffffff','#000000','1px solid #7f7f7f')+g.k.map(x=>`<p style="margin:0;text-align:center;font-family:'맑은 고딕',sans-serif;font-size:9pt">${esc(x.t)}</p>`).join('')).join('')}</td>`).join('')}</tr>`}
  return h+'</table>'}
 
-const BZTOOLS=[['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['badge','명찰·명패'],['org','조직도']];
+const BZTOOLS=[['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['badge','명찰·명패'],['org','조직도']];
 /* ---- 그래프 ---- */
 const CCOL=['#1f3864','#4f81bd','#9bbb59','#f79646','#8064a2','#4bacc6','#c0504d','#7f7f7f'];
 function chartData(raw,sortDesc){const rows=raw.split('\n').map(l=>l.trim()).filter(Boolean).map(rowCells);if(!rows.length)return null;
@@ -873,9 +873,48 @@ async function copyImage(cv,wpt){const url=cv.toDataURL('image/png');
  try{const b=await new Promise(r=>cv.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);return toast('그림을 복사했습니다. 한글에서 Ctrl+V')}catch(_){}
  if(await richCopy(`<p><img src="${url}" width="${Math.round((wpt||425)*4/3)}" style="width:${wpt||425}pt"></p>`,''))toast('그림을 복사했습니다. 한글에서 Ctrl+V (안 붙으면 "그림 저장" 후 넣기)');else toast('복사가 막혔습니다. "그림 저장"을 누르세요')}
 let DLP=null;if(window.claude&&window.claude.use)DLP=window.claude.use('downloads').catch(()=>null);
-async function saveImage(cv,name){const fn=name.replace(/[\\/:*?"<>|]/g,'_')+'.png';const dl=DLP?await DLP:null;
- if(dl){const b=await new Promise(r=>cv.toBlob(r,'image/png'));try{await dl.save({filename:fn,data:b});toast('그림을 저장했습니다')}catch(e){toast(e&&e.code==='declined'?'저장을 취소했습니다':'여기서는 저장이 안 됩니다. "그림 복사"를 쓰세요')}return}
- const a=document.createElement('a');a.href=cv.toDataURL('image/png');a.download=fn;document.body.appendChild(a);a.click();a.remove()}
+async function saveBlob(blob,fn){const dl=DLP?await DLP:null;
+ if(dl){try{await dl.save({filename:fn,data:blob});toast('저장했습니다');return true}catch(e){const c=e&&e.code;
+   toast(c==='declined'?'저장을 취소했습니다':c==='rejected_extension'?'이 화면(Claude 안)에서는 이 파일 형식을 저장할 수 없습니다. 설치한 공문 도우미 앱에서 하세요':'여기서는 저장이 안 됩니다');return c==='rejected_extension'?'ext':false}}
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}
+async function saveImage(cv,name){const b=await new Promise(r=>cv.toBlob(r,'image/png'));const ok=await saveBlob(b,name.replace(/[\\/:*?"<>|]/g,'_')+'.png');if(ok==='ext'||ok===false)toast('여기서는 저장이 안 됩니다. "그림 복사"를 쓰세요')}
+/* ---- 용량 줄이기 (hwpx·docx·pptx·xlsx 속 사진 줄이기) ---- */
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+async function inflateRaw(u){return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}
+function unzipList(buf){const u=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
+ for(let i=u.length-22;i>=Math.max(0,u.length-65557);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('zip');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out=[];
+ for(let k=0;k<n;k++){if(dv.getUint32(p,true)!==0x02014b50)throw new Error('zip');
+  const g=o=>dv.getUint16(p+o,true),G=o=>dv.getUint32(p+o,true),nl=g(28),xl=g(30),cl=g(32),lo=G(42);
+  const nameB=u.slice(p+46,p+46+nl),ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);
+  out.push({nameB,name:new TextDecoder().decode(nameB),flag:g(8),method:g(10),time:g(12),date:g(14),crc:G(16),cs:G(20),us:G(24),ext:G(38),data:u.subarray(ds,ds+G(20))});p+=46+nl+xl+cl}
+ return out}
+function zipBuild(ents){const parts=[],cd=[];let off=0;
+ for(const e of ents){const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,e.flag&0x800,true);h.setUint16(8,e.method,true);h.setUint16(10,e.time,true);h.setUint16(12,e.date,true);h.setUint32(14,e.crc,true);h.setUint32(18,e.data.length,true);h.setUint32(22,e.us,true);h.setUint16(26,e.nameB.length,true);
+  parts.push(new Uint8Array(h.buffer),e.nameB,e.data);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,e.flag&0x800,true);c.setUint16(10,e.method,true);c.setUint16(12,e.time,true);c.setUint16(14,e.date,true);c.setUint32(16,e.crc,true);c.setUint32(20,e.data.length,true);c.setUint32(24,e.us,true);c.setUint16(28,e.nameB.length,true);c.setUint32(38,e.ext,true);c.setUint32(42,off,true);
+  cd.push(new Uint8Array(c.buffer),e.nameB);off+=30+e.nameB.length+e.data.length}
+ const sz=cd.reduce((a,b)=>a+b.length,0),end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,ents.length,true);end.setUint16(10,ents.length,true);end.setUint32(12,sz,true);end.setUint32(16,off,true);
+ return new Blob([...parts,...cd,new Uint8Array(end.buffer)])}
+async function shrinkImg(u,ext,max,q){try{const bm=await createImageBitmap(new Blob([u]));const s=Math.min(1,max/Math.max(bm.width,bm.height));
+ const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(bm.width*s));cv.height=Math.max(1,Math.round(bm.height*s));const c=cv.getContext('2d');
+ if(ext!=='png'){c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height)}c.drawImage(bm,0,0,cv.width,cv.height);
+ const b=await new Promise(r=>cv.toBlob(r,ext==='png'?'image/png':'image/jpeg',q/100));if(!b)return null;const o=new Uint8Array(await b.arrayBuffer());return o.length<u.length?o:null}catch(_){return null}}
+const IMGX=/\.(jpe?g|png)$/i,human=n=>n<1024?n+'바이트':n<1048576?(n/1024).toFixed(1)+'KB':(n/1048576).toFixed(1)+'MB';
+async function shrinkFile(f,max,q){const ext=(f.name.match(/\.([^.]+)$/)||['',''])[1].toLowerCase();
+ if(ext==='hwp')throw new Error('.hwp 파일은 바로 줄일 수 없습니다. 한글에서 [파일 → 다른 이름으로 저장 → 형식 HWPX]로 저장한 뒤 그 파일을 고르세요');
+ const buf=await f.arrayBuffer();
+ if(/^(jpe?g|png)$/.test(ext)){const o=await shrinkImg(new Uint8Array(buf),ext==='png'?'png':'jpg',max,q);return {blob:new Blob([o||buf]),n:o?1:0,before:f.size}}
+ if(!/^(hwpx|docx|pptx|xlsx|odt|odp|ods)$/.test(ext))throw new Error('줄일 수 있는 파일: hwpx, docx, pptx, xlsx, jpg, png');
+ let ents;try{ents=unzipList(buf)}catch(_){throw new Error('파일을 열 수 없습니다 (손상됐거나 암호가 걸린 파일)')}
+ if(ents.some(e=>e.flag&1))throw new Error('암호가 걸린 파일은 줄일 수 없습니다');
+ let n=0;for(const e of ents){if(!IMGX.test(e.name))continue;
+  const raw=e.method===8?await inflateRaw(e.data):e.method===0?e.data:null;if(!raw)continue;
+  const o=await shrinkImg(raw,/png$/i.test(e.name)?'png':'jpg',max,q);
+  if(o&&o.length<e.data.length){Object.assign(e,{data:o,method:0,crc:crc32(o),us:o.length});n++}}
+ return {blob:zipBuild(ents),n,before:f.size}}
+let SHR=[];
 /* ---- 사진 표 ---- */
 let PH=[];
 function shrink(file,max=900){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);
@@ -920,6 +959,13 @@ function bizTab(){
   <p class="note">설명은 파일 이름에서 가져옵니다. 이름에 괄호가 있으면 괄호 안 내용만 씁니다 (예: 현장점검(3.15. 본관).jpg → 3.15. 본관). 아래에서 고쳐 쓸 수 있습니다.<br>사진은 가로세로 900픽셀 이하로 줄여서 넣으므로 문서 용량이 작아집니다. 사진은 이 기기 밖으로 나가지 않습니다.</p>
   <div id="pcaps"></div></div>
   <div><h4>미리보기</h4><div class="xp" id="ppv"></div><div class="xb"><button class="sm k" id="pcp">서식째 복사 → 한글</button><button class="sm" id="pclr">사진 비우기</button></div></div></div>`;
+ if(s==='shrink')body=`<div class="bz2"><div><h4>줄일 파일 고르기 (여러 개 가능)</h4><input type="file" id="sfi" multiple accept=".hwpx,.docx,.pptx,.xlsx,.jpg,.jpeg,.png,.hwp">
+  <div class="xb"><label>사진 크기 <select id="ssz">${[['1600','보통 (긴 변 1600픽셀)'],['1200','많이 (긴 변 1200픽셀)'],['2400','조금 (긴 변 2400픽셀)']].map(([v,n])=>`<option value="${v}"${(BZ.ssz||'1600')===v?' selected':''}>${n}</option>`).join('')}</select></label></div>
+  <p class="note">문서 속 사진을 줄여서 첨부 용량 제한에 맞춥니다. 사진이 문서에 보이는 크기는 그대로이고, 글·표는 바뀌지 않습니다.<br>
+  · 한글 문서는 <b>.hwpx</b>만 됩니다. .hwp 는 한글에서 [다른 이름으로 저장 → HWPX]로 바꾼 뒤 고르세요.<br>
+  · 파일은 이 기기 안에서만 처리되고 밖으로 나가지 않습니다.<br>
+  · 원본은 그대로 두고 "_용량축소" 이름으로 새로 저장합니다.</p></div>
+  <div><h4>결과</h4><div class="xp" id="sout"><p class="note">왼쪽에서 파일을 고르면 바로 줄입니다.</p></div></div></div>`;
  if(s==='badge')body=`<div class="bz2"><div><h4>명단 (소속, 직위, 이름 · 탭이나 쉼표로 구분)</h4><textarea id="gin" rows="9" placeholder="총무과, 주무관, 홍길동&#10;기획팀, 팀장, 김철수">${v('gin')}</textarea>
   <div class="xb"><label><input type="radio" name="gk" value="plate" ${BZ.gk!=='tag'?'checked':''}> 회의 명패 (A4 가로, 접어서 세움)</label><label><input type="radio" name="gk" value="tag" ${BZ.gk==='tag'?'checked':''}> 명찰 (A4 한 장에 10개)</label></div>
   <div class="xb"><button class="sm k" id="gpr">인쇄</button></div></div><div><h4>미리보기</h4><div class="gpv" id="gpv"></div></div></div>`;
@@ -959,6 +1005,15 @@ function bizTab(){
   $('#pfi').onchange=async e=>{const fs=[...e.target.files];for(const f of fs){const r=await shrink(f);if(r)PH.push({...r,cap:capOf(f.name)})}e.target.value='';draw()};
   $('#pco').onchange=draw;$('#pst').onchange=draw;$('#pclr').onclick=()=>{PH=[];draw()};draw();
   $('#pcp').onclick=async()=>{if(!PH.length)return toast('사진을 먼저 고르세요');if(await richCopy(photoHTML(PH,+$('#pco').value,$('#pst').value),PH.map(p=>p.cap).join('\t')))toast('사진 표를 복사했습니다. 한글에서 Ctrl+V');else toast('복사가 막혔습니다')}}
+ if(s==='shrink'){const draw=()=>{const o=$('#sout');if(!SHR.length){o.innerHTML='<p class="note">왼쪽에서 파일을 고르면 바로 줄입니다.</p>';return}
+   o.innerHTML='<table class="mini"><tr><th>파일</th><th>전</th><th>후</th><th>사진</th><th></th></tr>'+SHR.map((r,i)=>r.err?`<tr><td>${esc(r.name)}</td><td colspan="4">${esc(r.err)}</td></tr>`:r.busy?`<tr><td>${esc(r.name)}</td><td colspan="4">줄이는 중…</td></tr>`:
+    `<tr><td>${esc(r.out)}</td><td>${human(r.before)}</td><td><b>${human(r.blob.size)}</b> (${Math.round((1-r.blob.size/r.before)*100)}%↓)</td><td>${r.n}개</td><td><button class="sm k" data-sv="${i}">저장</button></td></tr>`).join('')+'</table>'+
+    `<p class="note">이 화면(Claude 안)에서 .hwpx 저장이 막히면, 폰·PC에 설치한 공문 도우미 앱(<a href="https://jduzzang12345-lang.github.io/gongmun/" target="_blank" rel="noopener">열기</a>)이나 한글용 프로그램의 [업무 → 파일 용량 줄이기]에서 하세요.</p>`;
+   o.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{const r=SHR[+b.dataset.sv];saveBlob(r.blob,r.out)})};
+  $('#ssz').onchange=e=>{BZ.ssz=e.target.value;bzSave()};
+  $('#sfi').onchange=async e=>{const fs=[...e.target.files];e.target.value='';const mx=+$('#ssz').value,q=mx<=1200?70:mx>=2400?85:80;
+   for(const f of fs){const r={name:f.name,out:f.name.replace(/(\.[^.]+)$/,'_용량축소$1'),busy:1};SHR.unshift(r);draw();
+    try{Object.assign(r,await shrinkFile(f,mx,q))}catch(x){r.err=x.message}delete r.busy;draw()}};draw()}
  if(s==='badge'){const draw=()=>{const k=document.querySelector('input[name=gk]:checked').value;BZ.gk=k;bzSave();const l=people($('#gin').value);
    $('#gpv').innerHTML=l.length?badgeHTML(l.slice(0,k==='tag'?10:2),k):'<p class="note">왼쪽에 명단을 넣으면 보입니다.</p>'};
   keep('gin','gin',draw);document.querySelectorAll('input[name=gk]').forEach(r=>r.onchange=draw);draw();
