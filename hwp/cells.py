@@ -196,3 +196,102 @@ OPS = {
     '역합계 ↑': (sum_top, '맨 윗줄(합계 줄)에 아래 칸들의 합계'),
     '다중비율': (ratio, '맨 끝 칸에 앞 칸 값의 비율(%)'),
 }
+
+
+# ---------- 범피스 표 탭에 있던 계산 더 ----------
+def uncomma(M):
+    return [[re.sub(r'(?<=\d),(?=\d{3})', '', c) for c in r] for r in M]
+
+
+def product(M):
+    """줄마다 맨 끝 칸 = 앞 칸 숫자들의 곱 (단가 × 개수 → 금액)"""
+    out = copy(M)
+    for i, r in enumerate(M):
+        vs = [val(c) for c in r[:-1] if val(c) is not None]
+        if len(vs) >= 2:
+            p = 1.0
+            for v in vs:
+                p *= v
+            out[i][-1] = num(p, decs(*r[:-1]))
+    return out
+
+
+def avg_bottom(M):
+    """맨 아래 줄 = 위 칸들의 평균 (소수 한 자리까지)"""
+    out = copy(M)
+    for j in range(len(M[-1])):
+        vs = [val(M[i][j]) for i in range(len(M) - 1) if j < len(M[i]) and val(M[i][j]) is not None]
+        if vs:
+            a = sum(vs) / len(vs)
+            d = max(decs(*[M[i][j] for i in range(len(M) - 1) if j < len(M[i])]), 0 if a == int(a) else 1)
+            out[-1][j] = num(a, d)
+    return out
+
+
+def sum_left(M):
+    """←합: 줄마다 맨 앞 칸 = 뒤 칸들의 합"""
+    out = copy(M)
+    for i, r in enumerate(M):
+        vs = [val(c) for c in r[1:] if val(c) is not None]
+        if vs:
+            out[i][0] = num(sum(vs), decs(*r[1:]))
+    return out
+
+
+def sum_right(M):
+    """합→: 줄마다 맨 끝 칸 = 앞 칸들의 합"""
+    out = copy(M)
+    for i, r in enumerate(M):
+        vs = [val(c) for c in r[:-1] if val(c) is not None]
+        if vs:
+            out[i][-1] = num(sum(vs), decs(*r[:-1]))
+    return out
+
+
+def scale(M, k):
+    """숫자 칸을 k배 (÷천 = 0.001, ×천 = 1000)"""
+    out = copy(M)
+    for i, r in enumerate(M):
+        for j, c in enumerate(r):
+            v = val(c)
+            if v is None:
+                continue
+            x = v * k
+            d = 0 if abs(x - round(x)) < 1e-9 else min(3, max(1, decs(c)))
+            out[i][j] = ('△' if x < 0 and '△' in c else ('-' if x < 0 else '')) + num(x, d) + unit(c)
+    return out
+
+
+def with_pct(M):
+    """15 → 15(30%): 숫자 칸마다 같은 칸 묶음 합계 대비 비율을 괄호로"""
+    cells = [(i, j, val(c)) for i, r in enumerate(M) for j, c in enumerate(r) if val(c) is not None and '(' not in c]
+    tot = sum(v for _, _, v in cells)
+    out = copy(M)
+    if not tot:
+        return out
+    for i, j, v in cells:
+        out[i][j] = M[i][j].strip() + '(' + num(v / tot * 100, 0) + '%)'
+    return out
+
+
+def no_space(M):
+    return [[re.sub(r'\s+', '', c) for c in r] for r in M]
+
+
+def unparen(M):
+    """괄호와 괄호 안 글 지우기: 15(30%) → 15"""
+    return [[re.sub(r'\s*[(（][^()（）]*[)）]', '', c) for c in r] for r in M]
+
+
+OPS.update({
+    '콤마 빼기': (uncomma, '10,000 → 10000'),
+    '곱': (product, '[단가 | 개수 | 금액] ↘ 드래그: 금액 칸 = 단가 × 개수'),
+    '평균 ↓': (avg_bottom, '맨 아래 줄에 위 칸들의 평균'),
+    '←합': (sum_left, '줄마다 맨 앞 칸에 뒤 칸들의 합 (왼쪽 방향 합계)'),
+    '합→': (sum_right, '줄마다 맨 끝 칸에 앞 칸들의 합'),
+    '÷천': (lambda M: scale(M, 0.001), '숫자를 1,000으로 나누기 (원 → 천원)'),
+    '×천': (lambda M: scale(M, 1000), '숫자에 1,000 곱하기 (천원 → 원)'),
+    '값(비율%)': (with_pct, '15 → 15(30%): 선택한 숫자 합계 대비 비율을 괄호로'),
+    '공백 빼기': (no_space, '칸 안의 띄어쓰기 모두 지우기'),
+    '괄호 빼기': (unparen, '15(30%) → 15: 괄호와 그 안 글 지우기'),
+})

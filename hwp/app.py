@@ -13,6 +13,7 @@ import tkinter as tk
 from tkinter import ttk, simpledialog, filedialog, messagebox
 
 import transforms as T
+import hwp_bridge
 from hwp_bridge import Hwp, HwpError, BORDERS, PAPER, STYLE as _HSTYLE
 import shrink as S
 import form as FM
@@ -36,7 +37,7 @@ FILLS = [('하늘', (219, 229, 241)), ('파랑', (197, 217, 241)), ('회색', (2
          ('연두', (230, 245, 200)), ('노랑', (255, 242, 204)), ('살구', (251, 229, 214)), ('분홍', (252, 228, 228)),
          ('연보라', (232, 224, 245))]
 
-SPECIAL = list('□■○●◎◇◆△▲▽▼☆★※＊·ㆍ‥…「」『』《》〈〉【】→←↑↓↔⇒⇔①②③④⑤⑥⑦⑧⑨⑩㉮㉯㉰㉱㈜℃㎡㎞㎏㎎㎖±×÷≤≥≠∼￦%‰')
+SPECIAL = list('ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ□■○●◎◇◆△▲▽▼☆★※＊·ㆍ‥…▶▸▷→←↑↓↔⇒⇔☞☎✓☑▣「」『』《》〈〉【】①②③④⑤⑥⑦⑧⑨⑩㉮㉯㉰㉱㈜℃㎡m²㎞㎏㎎㎖±×÷≤≥≠∼￦%‰')
 
 # 단축키 (한글 창에서도 동작): Ctrl+Alt+키
 HOTKEYS = [('1', '□'), ('2', '○'), ('3', '-'), ('4', '※'), ('5', '*'), ('T', '제목'), ('B', '글상자'),
@@ -85,6 +86,22 @@ HELP = {
     '합계 ↓': '표에서 ↘ 드래그: 맨 아래 줄에 위 칸들의 합계',
     '역합계 ↑': '표에서 ↘ 드래그: 맨 윗줄(합계 줄)에 아래 칸들의 합계',
     '다중비율': '[구분 | 값 | 비율] ↘ 드래그: 맨 끝 칸에 각 값의 비율(%)',
+    '곱': '[단가 | 개수 | 금액] ↘ 드래그: 금액 칸 = 단가 × 개수',
+    '콤마 빼기': '10,000 → 10000',
+    '평균 ↓': '맨 아래 줄에 위 칸들의 평균',
+    '←합': '줄마다 맨 앞 칸(합계)에 뒤 칸들의 합',
+    '합→': '줄마다 맨 끝 칸에 앞 칸들의 합',
+    '÷천': '숫자를 1,000으로 나누기 (원 → 천원)',
+    '×천': '숫자에 1,000 곱하기 (천원 → 원)',
+    '값(비율%)': '15 → 15(30%): 선택한 숫자 합계 대비 비율을 괄호로',
+    '괄호 빼기': '15(30%) → 15: 괄호와 그 안 글 지우기',
+    '공백 빼기': '칸 안의 띄어쓰기를 모두 지우기',
+    '상단': '칸 안 글을 위로 붙이기',
+    '중단': '칸 안 글을 세로 가운데로',
+    '하단': '칸 안 글을 아래로 붙이기',
+    '한줄': '두 줄로 넘어간 칸 글을 자간·장평을 줄여 한 줄로',
+    '한줄 취소': '자간 0·장평 100 으로 되돌리기',
+    '실습 예제': '새 한글 문서에 버튼 연습용 표와 글을 만들어 줍니다',
     'AI 개조식으로': '선택한 글을 Claude가 □ ○ - 개조식으로 바꿉니다',
     'AI 문장 다듬기': '기호·줄은 그대로 두고 끝맺음을 ~함·~임으로 짧게',
     'AI 맞춤법': '맞춤법·띄어쓰기·공문서 날짜·금액 표기만 바로잡기',
@@ -289,7 +306,7 @@ class App:
             g.columnconfigure(i, weight=1)
         g2 = tk.Frame(g, bg='white')
         g2.grid(row=1, column=0, columnspan=5, sticky='nsew')
-        self.grid(g2, ['글머리 지우기', ('( ) 괄호', '( )'), ('「 」', '「 」'), '개조식 어미'], 4)
+        self.grid(g2, ['글머리 지우기', ('( ) 괄호', '( )'), ('「 」', '「 」'), ('『 』', '『 』'), '개조식 어미'], 5)
 
         g = self.section(f, '날짜·숫자')
         self.grid(g, ['오늘', '차주', '차차주', ('다음 월간', '다음 달'),
@@ -363,22 +380,40 @@ class App:
                 row=0, column=i, sticky='nsew', padx=1, pady=1)
             g.columnconfigure(i, weight=1)
 
-        g = self.section(f, '칸 내용 (표에서 ↘ 방향으로 드래그)')
-        for i, n in enumerate(C.OPS):
-            self.btn(g, n, lambda n=n: self.cell_op(n), n == '순번 채우기', help_key=n).grid(
+        g = self.section(f, '칸 계산 (표에서 ↘ 방향으로 드래그)')
+        order = ['순번 채우기', '칸 콤마', '콤마 빼기', '곱', '합계 ↓', '역합계 ↑', '←합', '합→',
+                 '평균 ↓', '÷천', '×천', '다중비율', '값(비율%)', '괄호 빼기', '공백 빼기']
+        for i, n in enumerate(order):
+            self.btn(g, n, lambda n=n: self.cell_op(n), n in ('곱', '합계 ↓'), help_key=n).grid(
                 row=i // 4, column=i % 4, sticky='nsew', padx=1, pady=1)
         mb = tk.Menubutton(g, text='표 증감 ▾', font=FONT_B, bg='white', relief='solid', bd=1, cursor='hand2')
         m = tk.Menu(mb, tearoff=0, font=FONT)
         for n, d in C.DELTA_MODES.items():
             m.add_command(label='%s   %s' % (n, d), command=lambda n=n: self.cell_op('표 증감', n))
         mb['menu'] = m
-        mb.grid(row=1, column=1, columnspan=3, sticky='nsew', padx=1, pady=1)
+        mb.grid(row=3, column=3, sticky='nsew', padx=1, pady=1)
         mb.bind('<Enter>', lambda e: self.say('표 증감: ' + HELP['표 증감'], hover=True))
-        for i, n in enumerate(['앞에 붙이기', '뒤에 붙이기', '칸 안 바꾸기', '캡션 넣기']):
-            cmd = (lambda: self.hw('caption', '캡션을 넣었습니다. 캡션 글을 고쳐 쓰세요.')) if n == '캡션 넣기' else (lambda n=n: self.cell_op(n))
-            self.btn(g, n, cmd).grid(row=2, column=i, sticky='nsew', padx=1, pady=1)
         for c in range(4):
             g.columnconfigure(c, weight=1)
+
+        g = self.section(f, '칸 글 (선택한 칸)')
+        for i, (n, cmd) in enumerate([
+                ('앞에 붙이기', lambda: self.cell_op('앞에 붙이기')), ('뒤에 붙이기', lambda: self.cell_op('뒤에 붙이기')),
+                ('칸 안 바꾸기', lambda: self.cell_op('칸 안 바꾸기')), ('캡션 넣기', lambda: self.hw('caption', '캡션을 넣었습니다. 캡션 글을 고쳐 쓰세요.')),
+                ('상단', lambda: self.tbl('cell_valign', 'top', '세로 정렬: 위', False)),
+                ('중단', lambda: self.tbl('cell_valign', 'center', '세로 정렬: 가운데', False)),
+                ('하단', lambda: self.tbl('cell_valign', 'bottom', '세로 정렬: 아래', False)),
+                ('한줄', lambda: self.one_line(False)), ('한줄 취소', lambda: self.one_line(True))]):
+            self.btn(g, n, cmd, help_key=n).grid(row=i // 4, column=i % 4, sticky='nsew', padx=1, pady=1)
+        for c in range(4):
+            g.columnconfigure(c, weight=1)
+
+        g = self.section(f, '테두리 박스 (선택한 칸 묶음 바깥)')
+        for i, (n, rgb, w) in enumerate([('검정', (0, 0, 0), 0.4), ('파랑', (0, 51, 204), 0.4), ('빨강', (204, 0, 0), 0.4),
+                                         ('검정 굵게', (0, 0, 0), 0.7)]):
+            self.btn(g, n, lambda rgb=rgb, w=w, n=n: self.box(rgb, w, n), fg='#%02x%02x%02x' % rgb).grid(
+                row=0, column=i, sticky='nsew', padx=1, pady=1)
+            g.columnconfigure(i, weight=1)
 
         g = self.section(f, '줄·칸')
         acts = [('위에 줄', 'TableInsertUpperRow'), ('아래 줄', 'TableInsertLowerRow'),
@@ -440,6 +475,8 @@ class App:
         g.columnconfigure(1, weight=2)
 
         g = self.section(f, '')
+        self.btn(g, '실습 예제 문서 만들기 (버튼 연습용)', self.practice, True, help_key='실습 예제').grid(
+            row=1, column=0, sticky='nsew', pady=2)
         self.btn(g, '웹 공문 도우미 열기 (그래프·사진 표·명찰·조직도)', lambda: webbrowser.open(WEB), help_key='웹').grid(
             row=0, column=0, sticky='nsew', pady=2)
         g.columnconfigure(0, weight=1)
@@ -449,6 +486,64 @@ class App:
         def f():
             getattr(self.hwp, fn)()
             self.say(done + '\n되돌리려면 ↶')
+        self.guard(f)
+
+    PRACTICE = [
+        ('1. 곱하기·합계', '※ 단가·개수·금액 칸을 ↘ 드래그 → [곱], 금액 칸 전체를 드래그 → [합계 ↓]',
+         [['순번', '물품명', '단가', '개수', '금액'], ['1', 'A시약', '35000', '10', ''], ['2', 'B시약', '43000', '20', ''],
+          ['3', 'C시약', '63000', '20', ''], ['합계', '', '', '', '']]),
+        ('2. 왼쪽 방향 합계', '※ 아래 줄 네 칸을 드래그 → [←합]',
+         [['합계', 'A항목', 'B항목', 'C항목'], ['', '10000', '20000', '30000']]),
+        ('3. 증감 분석', '※ 2023·2024·증감 칸을 ↘ 드래그 → [표 증감 ▾] → B-A △ 또는 △%',
+         [['구분', '2023', '2024', '증감'], ['사과', '1200', '1350', ''], ['배', '900', '810', ''], ['복숭아', '450', '450', '']]),
+        ('4. 순번·콤마·비율', '※ 순번 칸 드래그 → [순번 채우기] / 금액 칸 드래그 → [칸 콤마] → [값(비율%)]',
+         [['순번', '지역', '금액'], ['1', '영주', '1500000'], ['', '봉화', '500000'], ['', '예천', '1000000']]),
+        ('5. 세로 정렬·한줄', '※ 칸을 고르고 [상단]·[중단]·[하단], 긴 칸은 [한줄]',
+         [['상단', '중단', '하단', '한줄'], ['내용', '내용', '내용', '1234567891011121314151617181920']]),
+    ]
+    TEXT_PRACTICE = [
+        '6. 글 강조 연습 (글을 드래그하고 문서 탭 버튼)',
+        '국민건강증진법 제9조 금연을 위한 조치에 따라 해당 장소를 금연구역으로 지정함',
+        '→ "금연구역" 드래그 → [노랑 강조] / "제9조" 드래그 → [작은 괄호] / 전체 드래그 → [□]',
+        '귀하의 무궁한 발전을 기원합니다',
+        '→ 드래그 → [『 』] 또는 [굵은 괄호] / [서식 지우기] 로 되돌리기',
+    ]
+
+    def practice(self):
+        def f():
+            h = self.hwp
+            h.new_doc()
+            h.title_box('공문 도우미 실습 예제', False, True)
+            h.act('MoveDocEnd')
+            plain = lambda: hwp_bridge._try(h._char, '휴먼명조', 15, False)
+            for head, tip, rows in self.PRACTICE:
+                plain()
+                h.insert_at_cursor(head)
+                h.act('BreakPara')
+                h.insert_at_cursor(tip)
+                h.act('BreakPara')
+                h.text_to_table(rows, False)
+                h.act('MoveDocEnd')
+                h.act('BreakPara')
+            plain()
+            for line in self.TEXT_PRACTICE:
+                h.insert_at_cursor(line)
+                h.act('BreakPara')
+            h.act('MoveDocBegin')
+            self.say('실습 예제 문서를 만들었습니다. ※ 줄 설명대로 표를 드래그하고 버튼을 눌러 보세요.')
+        self.guard(f)
+
+    def one_line(self, undo):
+        def f():
+            n = self.hwp.one_line(undo)
+            self.say(('한줄 취소: %d칸 자간·장평을 되돌렸습니다' if undo else '한줄: %d칸을 한 줄로 맞췄습니다 (자간·장평 줄임)') % n
+                     + '\n되돌리려면 ↶')
+        self.guard(f)
+
+    def box(self, rgb, w, n):
+        def f():
+            self.hwp.box_border(rgb, w)
+            self.say('선택한 칸 묶음 바깥을 %s 테두리로 했습니다' % n)
         self.guard(f)
 
     def emph(self, kind):

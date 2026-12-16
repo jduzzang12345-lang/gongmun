@@ -525,6 +525,93 @@ class _Extra:
         h.HAction.Run('Cancel')
         h.HAction.Run('MoveRight')
 
+    # ----- 칸 세로 정렬·한 줄·테두리 박스 -----
+    def cell_valign(self, where, whole=False):
+        """where: 'top' | 'center' | 'bottom' — 선택한 칸(없으면 지금 칸)"""
+        h = self.ok()
+        self._in_table_block(False)
+        act = {'top': 'TableVAlignTop', 'center': 'TableVAlignCenter', 'bottom': 'TableVAlignBottom'}[where]
+        ok = h.HAction.Run(act)
+        h.HAction.Run('Cancel')
+        if not ok:
+            raise RuntimeError('세로 정렬을 바꾸지 못했습니다')
+
+    def _line_no(self):
+        try:
+            return int(self.hwp.KeyIndicator()[5])
+        except Exception:
+            return None
+
+    def one_line(self, undo=False):
+        """선택한 칸마다 글이 두 줄로 넘어가면 자간·장평을 줄여 한 줄로. undo면 자간 0·장평 100 으로"""
+        cells = self.block_cells()
+        h = self.hwp
+        langs = ('Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User')
+        fixed = 0
+        for row in cells:
+            for lid, text in row:
+                if not text.strip():
+                    continue
+                h.SetPos(lid, 0, 0)
+                if undo:
+                    h.HAction.Run('MoveListBegin')
+                    h.HAction.Run('MoveSelListEnd')
+                    kw = {'Spacing' + k: 0 for k in langs}
+                    kw.update({'Ratio' + k: 100 for k in langs})
+                    self._cs(**kw)
+                    h.HAction.Run('Cancel')
+                    fixed += 1
+                    continue
+                sp, ra = 0, 100
+                for _ in range(12):
+                    h.HAction.Run('MoveListBegin')
+                    a = self._line_no()
+                    h.HAction.Run('MoveListEnd')
+                    b = self._line_no()
+                    if a is None or b is None or a == b:
+                        break
+                    if sp > -25:
+                        sp -= 5
+                    elif ra > 70:
+                        ra -= 5
+                    else:
+                        break
+                    h.HAction.Run('MoveListBegin')
+                    h.HAction.Run('MoveSelListEnd')
+                    kw = {'Spacing' + k: sp for k in langs}
+                    kw.update({'Ratio' + k: ra for k in langs})
+                    self._cs(**kw)
+                    h.HAction.Run('Cancel')
+                if sp or ra != 100:
+                    fixed += 1
+        return fixed
+
+    def box_border(self, rgb, width=0.4):
+        """선택한 칸 묶음의 바깥 테두리만 색·굵기 바꾸기 (조직도 상자 등)"""
+        h = self.ok()
+        self._in_table_block(False)
+        p = h.HParameterSet.HCellBorderFill
+        h.HAction.GetDefault('CellBorderFill', p.HSet)
+        for n in ('Top', 'Bottom', 'Left', 'Right'):
+            for t, wd, c in (('BorderType' + n, 'BorderWidth' + n, 'BorderColor' + n),
+                             ('Type' + n, 'Width' + n, 'Color' + n)):
+                self._set(p, t, h.HwpLineType('Solid'))
+                self._set(p, wd, h.HwpLineWidth('%smm' % width))
+                self._set(p, c, h.RGBColor(*rgb))
+        ok = h.HAction.Execute('CellBorderFill', p.HSet)
+        h.HAction.Run('Cancel')
+        if not ok:
+            raise RuntimeError('테두리를 바꾸지 못했습니다')
+
+    def new_doc(self):
+        h = self.ok()
+        h.HAction.Run('FileNew')
+        try:
+            docs = h.XHwpDocuments
+            docs.Item(docs.Count - 1).SetActive_XHwpDocument()
+        except Exception:
+            pass
+
     def _line(self, p, key, w):
         h = self.hwp
         kind = 'None' if not w else ('Dot' if w < 0 else 'Solid')
