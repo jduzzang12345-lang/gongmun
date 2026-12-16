@@ -7,6 +7,7 @@ import re
 import os
 import sys
 import threading
+import queue
 import webbrowser
 import tkinter as tk
 from tkinter import ttk, simpledialog, filedialog, messagebox
@@ -16,6 +17,7 @@ from hwp_bridge import Hwp, HwpError, BORDERS, PAPER, STYLE as _HSTYLE
 import shrink as S
 import form as FM
 from excel_bridge import Xl, XlError
+import ai as AI
 
 GREEN = '#00463c'
 LIME = '#e6f5c8'
@@ -65,6 +67,15 @@ HELP = {
     '빈 줄 지우기': '선택 범위에서 n번째 칸이 빈 줄을 통째로 지웁니다 (되돌리기 안 됨)',
     '파일 취합': '여러 엑셀 파일의 첫 시트를 n번째 줄부터 새 통합문서 하나로',
     '엑셀 되돌리기': '바로 앞 날짜 정리·정렬·산출근거를 되돌립니다 (한 번만)',
+    'AI 개조식으로': '선택한 글을 Claude가 □ ○ - 개조식으로 바꿉니다',
+    'AI 문장 다듬기': '기호·줄은 그대로 두고 끝맺음을 ~함·~임으로 짧게',
+    'AI 맞춤법': '맞춤법·띄어쓰기·공문서 날짜·금액 표기만 바로잡기',
+    'AI 요약': '선택한 글의 핵심을 3~5줄 개조식으로',
+    'AI 직접 요청': '위 칸에 적은 요청대로 선택한 글을 고칩니다',
+    'AI 초안': '선택한 메모(또는 빈 메모)로 Claude가 초안을 써서 커서 자리에 넣습니다',
+    'AI 키': 'Claude API 키를 넣으면 버튼 하나로 바로 고쳐 넣습니다. 키는 이 PC에 암호화해 둡니다',
+    'AI 복사': '키 없이: 요청문을 복사하고 claude.ai 를 엽니다. 받은 답을 복사해 오면 [복사한 답 넣기]',
+    'AI 붙이기': 'claude.ai 등에서 복사해 온 답(마크다운)을 □ ○ 개조식으로 바꿔 선택 자리에 넣습니다',
     '초안 뼈대': '문서 종류별 목차(□ ○)를 넣기. 글을 선택하고 누르면 그 글이 "주요 내용" 아래로',
 }
 
@@ -152,6 +163,7 @@ class App:
         self.tab_table(nb)
         self.tab_work(nb)
         self.tab_excel(nb)
+        self.tab_ai(nb)
         self.hwp.measure = self._measure
         self.form_bullets = None
         self._form_style()
@@ -351,6 +363,222 @@ class App:
         self.btn(g, '웹 공문 도우미 열기 (그래프·사진 표·명찰·조직도)', lambda: webbrowser.open(WEB), help_key='웹').grid(
             row=0, column=0, sticky='nsew', pady=2)
         g.columnconfigure(0, weight=1)
+
+    # ---------- AI ----------
+    def tab_ai(self, nb):
+        f = tk.Frame(nb, bg='white', padx=4)
+        nb.add(f, text='AI')
+        self._ai_stop = None
+        self._ai_last = None
+
+        g = self.section(f, '선택한 글을 AI로 (Claude)')
+        for i, k in enumerate(['개조식으로', '문장 다듬기', '맞춤법', '요약']):
+            self.btn(g, k, lambda k=k: self.ai_job(k), i == 0, help_key='AI ' + k).grid(
+                row=i // 2, column=i % 2, sticky='nsew', padx=1, pady=1)
+        self.ai_q = tk.StringVar()
+        e = tk.Entry(g, textvariable=self.ai_q, font=FONT, relief='solid', bd=1)
+        e.grid(row=2, column=0, sticky='nsew', padx=1, pady=1, ipady=3)
+        e.bind('<Return>', lambda ev: self.ai_job('직접 요청'))
+        self.btn(g, '직접 요청', lambda: self.ai_job('직접 요청'), help_key='AI 직접 요청').grid(
+            row=2, column=1, sticky='nsew', padx=1, pady=1)
+        tk.Label(g, text='예: 더 공손하게 / 표로 정리 / 300자로 줄여', bg='white', fg='#777', font=FONT,
+                 anchor='w').grid(row=3, column=0, columnspan=2, sticky='w')
+        for c in range(2):
+            g.columnconfigure(c, weight=1)
+
+        g = self.section(f, 'AI 초안 (선택한 메모로, 커서 자리에)')
+        self.ai_kind = tk.StringVar(value=list(T.DOCS)[0])
+        ttk.Combobox(g, textvariable=self.ai_kind, values=list(T.DOCS), state='readonly', font=FONT).grid(
+            row=0, column=0, sticky='nsew', padx=1, pady=1)
+        self.btn(g, 'AI 초안 쓰기', self.ai_draft, True, help_key='AI 초안').grid(row=0, column=1, sticky='nsew', padx=1, pady=1)
+        for c in range(2):
+            g.columnconfigure(c, weight=1)
+
+        g = self.section(f, '연결')
+        self.ai_state = tk.Label(g, bg='white', font=FONT, anchor='w', justify='left', wraplength=270)
+        self.ai_state.grid(row=0, column=0, columnspan=2, sticky='w')
+        self.btn(g, 'API 키 설정', self.ai_key_set, help_key='AI 키').grid(row=1, column=0, sticky='nsew', padx=1, pady=1)
+        self.ai_stopb = self.btn(g, '■ 멈춤', self.ai_stop)
+        self.ai_stopb.grid(row=1, column=1, sticky='nsew', padx=1, pady=1)
+        self.btn(g, '키 없이: 요청문 복사+claude.ai', self.ai_copy_last, help_key='AI 복사').grid(
+            row=2, column=0, columnspan=2, sticky='nsew', padx=1, pady=1)
+        self.btn(g, '복사한 AI 답 넣기', self.ai_paste, True, help_key='AI 붙이기').grid(
+            row=3, column=0, columnspan=2, sticky='nsew', padx=1, pady=1)
+        for c in range(2):
+            g.columnconfigure(c, weight=1)
+        self._ai_show()
+
+    def _ai_key(self):
+        v = self.conf.get('ai_key', '')
+        if not v:
+            return ''
+        if v.startswith('dp:'):
+            try:
+                import win32crypt, base64
+                return win32crypt.CryptUnprotectData(base64.b64decode(v[3:]), None, None, None, 0)[1].decode()
+            except Exception:
+                return ''
+        return v
+
+    def _ai_show(self):
+        if self._ai_key():
+            self.ai_state.configure(text='● API 키로 바로 연결 (비용은 키 계정에서)', fg=GREEN)
+        else:
+            self.ai_state.configure(text='○ 키 없음 — 버튼을 누르면 요청문을 복사하고 claude.ai 를 엽니다', fg='#a05a00')
+
+    def ai_key_set(self):
+        k = simpledialog.askstring('Claude API 키', 'Claude Console(platform.claude.com)에서 만든 API 키를 붙여넣으세요.\n'
+                                   '(sk-ant- 로 시작) · 비우고 확인하면 키를 지웁니다.', parent=self.root, show='•')
+        if k is None:
+            return
+        k = k.strip()
+        if not k:
+            self.conf.pop('ai_key', None)
+        else:
+            try:
+                import win32crypt, base64
+                self.conf['ai_key'] = 'dp:' + base64.b64encode(
+                    win32crypt.CryptProtectData(k.encode(), 'GongmunHwp', None, None, None, 0)).decode()
+            except Exception:
+                self.conf['ai_key'] = k
+        save_conf(self.conf)
+        self._ai_show()
+        self.say('API 키를 %s.' % ('저장했습니다 (이 PC에 암호화)' if k else '지웠습니다'))
+
+    def _ai_grab(self):
+        """선택한 글(없으면 커서 줄)을 잡는다. (글, 끝 줄바꿈)"""
+        h = self.hwp
+        text = h.selected_text()
+        if not text.strip():
+            h.select_paragraph()
+            text = h.selected_text()
+        body = text.rstrip('\n')
+        return body, text[len(body):]
+
+    def _ai_put(self, ans, tail, as_md, had_block=True):
+        if as_md:
+            ans = T.md(ans)
+        res = self.formify(ans)
+        levels = [T.level_of(l) for l in res.split('\n')] if as_md else None
+        self.hwp.replace(res + (tail or ''), levels=levels, had_block=had_block)
+
+    def _ai_go(self, prompt, done):
+        """키가 있으면 바로 묻고 done(답)을, 없으면 요청문 복사 + claude.ai."""
+        self._ai_last = prompt
+        key = self._ai_key()
+        if not key:
+            return self.ai_copy_last()
+        if self._ai_stop is not None:
+            return self.say('AI가 아직 쓰는 중입니다. 기다리거나 ■ 멈춤을 누르세요.', True)
+        stop = self._ai_stop = threading.Event()
+        self.say('AI가 생각하는 중… (한글에서 다른 곳을 누르지 마세요)')
+        state = {'n': 0}
+        q = queue.Queue()
+        post = q.put  # 작업 스레드 → 화면 스레드 (tkinter는 화면 스레드에서만)
+
+        def pump():
+            try:
+                while True:
+                    fn = q.get_nowait()
+                    fn()
+            except queue.Empty:
+                pass
+            if self._ai_stop is stop:
+                self.root.after(100, pump)
+        self.root.after(100, pump)
+
+        def tick(t):
+            state['n'] += 1
+            if state['n'] % 8 == 1:
+                tail = t[-90:].replace('\n', ' ')
+                post(lambda: self.say('AI가 쓰는 중… %d자\n…%s' % (len(t), tail)))
+
+        def work():
+            try:
+                ans = AI.ask(key, prompt, tick, stop)
+                post(lambda: self._ai_end(lambda: done(ans)))
+            except AI.AIError as e:
+                msg = str(e)
+                post(lambda: self._ai_end(lambda: self.say(msg, msg != '멈췄습니다.')))
+            except Exception as e:
+                msg = 'AI 처리 실패: %s' % e
+                post(lambda: self._ai_end(lambda: self.say(msg, True)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _ai_end(self, f):
+        self._ai_stop = None
+        self.guard(f)
+
+    def ai_stop(self):
+        if self._ai_stop is not None:
+            self._ai_stop.set()
+            self.say('멈추는 중…')
+
+    def ai_job(self, job):
+        q = self.ai_q.get().strip()
+        if job == '직접 요청' and not q:
+            return self.say('위 칸에 요청할 내용을 적어 주세요.', True)
+
+        def f():
+            body, tail = self._ai_grab()
+            if not body.strip():
+                return self.say('고칠 글이 없습니다. 한글에서 글을 드래그해 주세요.', True)
+            prompt = AI.JOBS[job][1](body, q)
+
+            def done(ans):
+                self._ai_put(ans, tail, AI.wants_md(job, ans))
+                self.say('AI %s 결과를 넣었습니다. 숫자·날짜를 확인하세요.\n마음에 안 들면 ↶ 되돌리기' % job)
+            self._ai_go(prompt, done)
+        self.guard(f)
+
+    def ai_draft(self):
+        kind = self.ai_kind.get()
+
+        def f():
+            memo = self.hwp.selected_text().strip()
+            had = bool(memo)
+            title = simpledialog.askstring('AI 초안', '문서 제목을 적어 주세요 (예: 2026년 업무 자동화 교육 계획)',
+                                           parent=self.root)
+            if title is None:
+                return
+            secs = ', '.join(s.split('|')[0] for s in T.DOCS[kind])
+            prompt = AI.draft_prompt(kind, title.strip(), memo, secs)
+
+            def done(ans):
+                self._ai_put(ans, '\n', True, had_block=had)
+                self.say('AI 초안을 넣었습니다. ○○ 자리와 숫자·날짜를 꼭 확인하세요.\n되돌리려면 ↶')
+            self._ai_go(prompt, done)
+        self.guard(f)
+
+    def ai_copy_last(self):
+        p = self._ai_last
+        if not p:
+            def f():
+                body, _ = self._ai_grab()
+                if not body.strip():
+                    raise RuntimeError('먼저 한글에서 글을 드래그하고 위 버튼(개조식으로 등)을 누르세요.')
+                self._ai_last = AI.JOBS['개조식으로'][1](body)
+            self.guard(f)
+            p = self._ai_last
+            if not p:
+                return
+        self.root.clipboard_clear()
+        self.root.clipboard_append(p)
+        webbrowser.open('https://claude.ai/new')
+        self.say('요청문을 복사하고 claude.ai 를 열었습니다.\n① Ctrl+V 로 보내기 ② 답을 복사 ③ 한글에서 넣을 곳 선택 ④ [복사한 AI 답 넣기]')
+
+    def ai_paste(self):
+        def f():
+            try:
+                ans = AI.clean(self.root.clipboard_get())
+            except tk.TclError:
+                ans = ''
+            if not ans:
+                return self.say('클립보드가 비어 있습니다. AI 답을 먼저 복사하세요.', True)
+            had = bool(self.hwp.selected_text().strip())
+            self._ai_put(ans, '\n' if not had else '', AI.wants_md('직접 요청', ans), had_block=had)
+            self.say('AI 답을 개조식으로 넣었습니다. 되돌리려면 ↶')
+        self.guard(f)
 
     # ---------- 기관 양식 ----------
     def _form_path(self):
