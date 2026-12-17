@@ -57,7 +57,8 @@ input[type=number]{width:7em}
 .gd .card ol{margin:0;padding-left:20px;font-size:14px;color:#33433e}.gd .card li{margin:2px 0}
 .gd .card button{align-self:flex-start;margin-top:auto;font:700 14px "Noto Sans KR",sans-serif;background:var(--deep);color:#fff;border:0;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
 .gd .tips{background:#fffbea;border:1.5px solid #f1dc8a;border-radius:14px;padding:10px 14px;font-size:14px}.gd .tips p{margin:3px 0}
-.xsw{flex:1 0 100%;display:flex;gap:6px;margin-bottom:8px}.xsw button{flex:1;font:700 15px "Noto Sans KR",sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}.xsw button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+.xsw{flex:1 0 100%;display:flex;gap:6px;margin-bottom:8px}.xsw button{flex:1;font:700 15px "Noto Sans KR",sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}#tg .xsw,#tg .xl,#tg .guide,#tg .biz{grid-column:1/-1;width:100%}
+.xsw button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
 @media(max-width:700px){.gd .three{grid-template-columns:minmax(0,1fr)}}
 
 .guide .lead{margin:0 0 12px;font-size:16px}
@@ -167,7 +168,7 @@ footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--mute
  header{padding-block:12px 0}header p{display:none}h1{font-size:26px}
  .tabs{margin-top:10px}.tabs button{padding:10px 12px}
  .tools{padding-block:10px 2px}
- #tg{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}#tg .tool{flex:none}#tg .guide,#tg .xl,#tg .biz{flex:1 0 100%}
+ #tg{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}#tg .tool{flex:none}#tg .guide,#tg .xl,#tg .biz{flex:1 0 100%}#tg:has(.xsw){flex-wrap:wrap;overflow:visible}
  .mbar{display:flex}body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
  .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}footer{padding-bottom:16px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
@@ -309,7 +310,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.17-c</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.17-d</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
