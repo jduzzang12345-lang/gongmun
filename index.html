@@ -421,6 +421,8 @@ const T=[
  {tab:'글머리·서식',items:[
   {l:'제목',k:1,h:'선택한 줄을 테두리 있는 보고서 제목 상자로 (첫 줄은 표시 없이도 제목이 됩니다)',f:mapLines(l=>'[제목] '+strip(l.replace(MK,'')))},
   {l:'<b>Ⅰ</b> 소제목',k:1,h:'추진 배경 → Ⅰ. 추진 배경 (남색 번호 칸 + 밑줄, 번호는 문서 전체에서 자동으로 Ⅰ Ⅱ Ⅲ)',f:mapLines(l=>'Ⅰ. '+strip(l.replace(MK,''))),post:renum},
+  {l:'조직도',act:()=>{const a=ed.selectionStart,b=ed.selectionEnd;const sel=ed.value.slice(a,b);if(!sel.trim())return toast('들여쓴 조직 목록을 드래그하고 누르세요 (아래 단계는 두 칸 들여쓰기)');
+   BZ.oin=sel;BZ.sub='org';bzSave();cur=T.findIndex(g=>g.biz);try{localStorage.setItem('gm.tab3',cur)}catch(_){}renderTabs();toast('조직도로 보냈습니다. [표로 복사] 또는 [그림으로 복사]를 누르세요')},h:'들여쓴 조직 목록을 드래그하고 누르면 조직도(업무 탭)로 보냅니다. 한글 버튼판의 조직도와 같은 표'},
   {l:'단축키 모음',act:()=>kbd(),h:'한글·엑셀·윈도우 단축키를 한눈에 (인쇄 가능)'},
   {l:'표지',k:1,line:1,h:'한 쪽짜리 표지: 파란 줄 사이 큰 제목 + 날짜 + 맨 아래 기관 이름. "[표지] 제목 | 기관 이름" 처럼 | 뒤에 기관 이름',f:s=>{const ls=s.split('\n').map(l=>strip(l.replace(MK,''))).filter(Boolean);return '[표지] '+(ls[0]||'제목')+' | '+(ls[1]||'기관 이름')}},
   {l:'참고',k:1,line:1,h:'남색 [참고] 칸 + 위아래 선 제목 (여러 개면 번호 자동). 빈 줄이면 "제목" 자리표시',f:s=>s.trim()?mapLines(l=>'[참고] '+strip(l.replace(MK,'')))(s):'[참고] 제목'},
@@ -1042,13 +1044,17 @@ function orgCanvas(raw){const tops=orgParse(raw);if(!tops.length)return null;con
    k.k.forEach(gc=>{ln(cx,yy,cx,yy+g);yy+=g;box(gc.t,cx,yy,cw-28,'#fff','#000','#7f7f7f');yy+=bh;
     gc.k.forEach(z=>{x.fillStyle='#000';x.font=`13px ${F}`;x.fillText(z.t,cx,yy+10);yy+=bh*.6})})})}
  return c}
-function orgHTML(raw){const tops=orgParse(raw);if(!tops.length)return '';const top=tops[0],kids=top.k;const n=Math.max(1,kids.length);
- const box=(t,bg,fg,b)=>`<table border="1" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 auto"><tr><td bgcolor="${bg}" style="border:${b||'1.5px solid #1f3864'};background:${bg};padding:5pt 10pt;text-align:center"><p style="margin:0;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:11pt;font-weight:bold;color:${fg}"><span style="font-size:11pt;color:${fg}">${esc(t)}</span></p></td></tr></table>`;
- const line='<p style="margin:0;text-align:center;font-size:8pt;line-height:100%;color:#1f3864">│</p>';
- let h=`<table border="0" cellspacing="0" cellpadding="0" width="567" style="border:none;border-collapse:collapse;width:425pt">`;
- h+=`<tr><td colspan="${n}" style="border:none;padding:0 0 4pt">${box(top.t,'#1f3864','#ffffff')}${kids.length?line:''}</td></tr>`;
- if(kids.length){h+=`<tr>${kids.map((k,i)=>`<td style="border:none;border-top:1.5px solid #1f3864;${i===0?'border-left:none;':''}padding:0;text-align:center;width:${100/n}%"><p style="margin:0;text-align:center;font-size:8pt;line-height:100%;color:#1f3864">│</p></td>`).join('')}</tr>`;
-  h+=`<tr>${kids.map(k=>`<td valign="top" style="border:none;padding:0 3pt;vertical-align:top">${box(k.t,'#dbe5f1','#000000')}${k.k.map(g=>line+box(g.t,'#ffffff','#000000','1px solid #7f7f7f')+g.k.map(x=>`<p style="margin:0;text-align:center;font-family:'맑은 고딕',sans-serif;font-size:9pt">${esc(x.t)}</p>`).join('')).join('')}</td>`).join('')}</tr>`}
+/* 한글 버튼판과 같은 조직도 표: 맨 위 합친 남색 칸, 부서 하늘색, 팀은 아래 칸 */
+function orgRows(raw){const tops=orgParse(raw);if(!tops.length)return null;let top=tops[0];
+ if(!top.k.length&&tops.length>1)top={t:tops[0].t,k:tops.slice(1)};
+ const flat=n=>n.t+(n.k.length?' ('+n.k.map(flat).join(', ')+')':'');
+ const cols=top.k.map(k=>[k.t,k.k.map(flat)]),n=Math.max(1,cols.length),dp=Math.max(0,...cols.map(c=>c[1].length));
+ const rows=[[top.t]];if(cols.length){rows.push(cols.map(c=>c[0]));for(let r=0;r<dp;r++)rows.push(cols.map(c=>c[1][r]||''))}return {rows,n}}
+function orgHTML(raw){const o=orgRows(raw);if(!o)return '';const {rows,n}=o,F="font-family:'맑은 고딕','Malgun Gothic',sans-serif;",bd='border:1px solid #1f3864;';
+ const td=(t,bg,fg,b,sz,cs)=>`<td${cs?` colspan="${cs}"`:''}${bg?` bgcolor="${bg}"`:''} style="${bd}${bg?`background:${bg};`:''}padding:5pt 6pt;text-align:center;vertical-align:middle;width:${cs?100:100/n}%"><p style="margin:0;text-align:center;${F}font-size:${sz}pt;${b?'font-weight:bold;':''}color:${fg}">${t?esc(t):'&nbsp;'}</p></td>`;
+ let h=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border-collapse:collapse;width:425pt">`;
+ h+=`<tr>${td(rows[0][0],'#1f3864','#ffffff',1,13,n>1?n:0)}</tr>`;
+ rows.slice(1).forEach((r,i)=>{h+=`<tr>${r.map(c=>i===0?td(c,'#dbe5f1','#000000',1,11):td(c,'','#000000',0,11)).join('')}</tr>`});
  return h+'</table>'}
 
 const BZTOOLS=[['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['form','기관 양식'],['badge','명찰·명패'],['org','조직도']];
