@@ -84,6 +84,9 @@ HELP = {
     '보고자 칸': '보고자·과장·팀장·담당 결재 칸 표를 커서 자리에',
     '조직도': '들여쓴 조직 목록을 드래그하고 누르면 조직도 표로 (맨 위 남색, 부서 하늘색, 팀은 아래로)',
     '조직도 예시': '커서 자리에 조직 목록 예시를 넣기 (드래그해서 [조직도]로 연습)',
+    '양식': '빈 줄에 커서를 두고 누르면 제목·Ⅰ 소제목·□ ○·표가 갖춰진 문서 뼈대가 한 번에',
+    '소제목 넣기': '남색 번호 칸 + 소제목 + □ 줄 (번호는 누를 때마다 Ⅰ Ⅱ Ⅲ…)',
+    '글꼴': '드래그한 글(없으면 지금 문단)을 이 글꼴·크기로',
     '로고 넣기': '등록한 기관 로고 그림을 커서 자리에 (처음 한 번은 그림 파일을 고릅니다)',
     '로고 바꾸기': '로고 그림 파일을 다시 고르기',
     '키워드 서식 넣기': '"네모: 내용" "참고: 제목" "소제목: 개요" "표: 칸 : 칸" 줄들을 □○- · 참고 · 번호 상자 · 표로 한 번에',
@@ -1505,6 +1508,37 @@ class App:
     def org_example(self):
         self.guard(lambda: (self.hwp.insert_at_cursor(self.ORG_EXAMPLE),
                             self.say('예시를 넣었습니다. 이 줄들을 드래그하고 [조직도]를 누르세요.')))
+
+    def template(self, name):
+        def f():
+            h = self.hwp
+            had = bool((h.selected_text() or '').strip())
+            blocks = T.kw_blocks(T.TEMPLATES[name])
+            h.kw_apply(blocks, self.formify, T.level_of, had_block=had)
+            self.sec_n = sum(1 for k, _ in blocks if k == 'roman')
+            self.say('%s 양식을 넣었습니다. 0000과 빈 □ ○ 뒤를 채우세요.\n되돌리려면 ↶' % name)
+        self.guard(f)
+
+    def add_section(self, name):
+        def f():
+            self.sec_n = getattr(self, 'sec_n', 0) + 1
+            num = T.ROM[min(self.sec_n - 1, 11)]
+            h = self.hwp
+            h.ref_box(name, num, False, True, dark=True)
+            res = self.formify('□ ')
+            h.replace(res + '\n', levels=[T.level_of(res)], had_block=False)
+            self.say('%s. %s 를 넣었습니다 (번호는 누를 때마다 Ⅰ Ⅱ Ⅲ…, 양식을 넣으면 이어서)' % (num, name))
+        self.guard(f)
+
+    def sec_reset(self):
+        self.sec_n = 0
+        self.say('소제목 번호를 Ⅰ부터 다시 셉니다.')
+
+    def font(self, label, face, size, bold):
+        def f():
+            self.hwp.font_preset(face, size, bold)
+            self.say('글자를 %s %dpt%s 로 했습니다\n되돌리려면 ↶' % (face, size, ' 진하게' if bold else ''))
+        self.guard(f)
 
     def preset(self, name):
         def f():

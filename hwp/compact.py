@@ -19,8 +19,8 @@ F2 = ('맑은 고딕', 8, 'bold')
 FBIG = ('맑은 고딕', 12, 'bold')
 
 # 아래쪽 탭 고르기: (이름, 그림 글자)
-PAGES = [('표', '▦'), ('표세부', '⊞'), ('블록', '가'), ('글자', 'Aa'), ('문자', '※'),
-         ('문서', '□'), ('업무', '✎'), ('엑셀', 'X'), ('AI', '✦'), ('자세히', '☰')]
+PAGES = [('양식', '▤'), ('표', '▦'), ('표세부', '⊞'), ('블록', '가'), ('글자', 'Aa'),
+         ('문서', '□'), ('문자', '※'), ('업무', '✎'), ('엑셀', 'X'), ('AI', '✦')]
 
 
 # ---------- 그림 단추 그리기 (w, h = 단추 크기) ----------
@@ -178,12 +178,12 @@ class Compact:
                 f = tk.Frame(self.body, bg='white')
                 for c in range(self.COLS if n != '문자' else 8):
                     f.columnconfigure(c, weight=1, uniform='c')
-                getattr(self, 'p_' + {'블록': 'block', '문서': 'doc', '표': 'table', '표세부': 'detail',
+                getattr(self, 'p_' + {'양식': 'form', '블록': 'block', '문서': 'doc', '표': 'table', '표세부': 'detail',
                                        '글자': 'char', '문자': 'sym', '업무': 'work', '엑셀': 'excel',
                                        'AI': 'ai'}[n])(f)
                 self.pages[n] = f
         self.cur = None
-        self.show(app.conf.get('page', '표') if app.conf.get('page') in self.pages else '표')
+        self.show(app.conf.get('page', '양식') if app.conf.get('page') in self.pages else '양식')
 
     # ---------- 공통 ----------
     def show(self, name):
@@ -291,6 +291,26 @@ class Compact:
         m.tk_popup(x, y)
 
     # ---------- 쪽마다 ----------
+    def p_form(self, f):
+        a = self.a
+        r = self.head(f, 0, '문서 양식 (빈 줄에서 누르면 뼈대가 한 번에)')
+        names = list(T.TEMPLATES)
+        r = self.rows(f, r, [(n, (lambda n=n: a.template(n)), 2, '양식', 'green' if i < 2 else 'dark')
+                             for i, n in enumerate(names)])
+        r = self.head(f, r, '소제목 넣기 (Ⅰ Ⅱ Ⅲ 번호 자동)')
+        r = self.rows(f, r, [(n.replace(' ', '\n'), (lambda n=n: a.add_section(n)), 1, '소제목 넣기', 'light') for n in T.SECTIONS]
+                      + [('번호\n처음', a.sec_reset, 1, '소제목 번호 처음부터', 'light')])
+        r = self.head(f, r, '글꼴 (드래그한 글)')
+        r = self.rows(f, r, [(l, (lambda l=l, fa=fa, sz=sz, b=b: a.font(l, fa, sz, b)), 1, '글꼴', 'light')
+                             for l, fa, sz, b in T.FONT_PRESETS] +
+                      [('표지', a.cover, 1, '표지', 'green')])
+        r = self.head(f, r, '표·기타')
+        self.rows(f, r, [(n.replace('행사계획표', '행사\n계획표').replace('보고자 칸', '보고자\n칸'), (lambda n=n: a.preset(n)), 1, n, 'light')
+                         for n in ['진행표', '일정표', '순서도', '행사계획표', '보고자 칸']] +
+                  [('조직도', a.org, 1, '조직도', 'green'),
+                   ('참고', lambda: a.run('참고'), 2, '참고'), ('붙임', lambda: a.run('붙임 상자'), 2, '붙임 상자'),
+                   ('로고', a.logo, 2, '로고 넣기')])
+
     def p_block(self, f):
         a = self.a
         run = lambda n: (lambda: a.run(n))

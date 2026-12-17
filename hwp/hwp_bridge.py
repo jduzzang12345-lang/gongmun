@@ -854,10 +854,11 @@ class _Extra:
             raise RuntimeError('표에서 합칠 칸들을 드래그해 주세요.')
         self.box_border(rgb, width)
 
-    def kw_apply(self, blocks, formify=None, level_of=None):
-        """키워드 서식 블록을 선택한 자리에 차례로 넣기"""
+    def kw_apply(self, blocks, formify=None, level_of=None, had_block=True):
+        """키워드 서식 블록을 선택한 자리(또는 커서 자리)에 차례로 넣기"""
         h = self.ok()
-        h.HAction.Run('Delete')
+        if had_block:
+            h.HAction.Run('Delete')
         for kind, v in blocks:
             if kind == 'lines':
                 t = '\n'.join(v)
@@ -995,6 +996,14 @@ class _Extra:
                 _try(lambda: self._cs(Bold=0, TextColor=h.RGBColor(0, 0, 0)))
                 h.HAction.Run('Cancel')
         self._leave()
+
+    def font_preset(self, face, size, bold):
+        """드래그한 글(없으면 지금 문단)을 글꼴·크기로"""
+        h = self.ok()
+        if not (self.selected_text() or '').strip():
+            self.select_paragraph()
+        self._char(face, size, bold)
+        h.HAction.Run('Cancel')
 
     def text_to_table(self, rows, had_block=True):
         """글(줄·칸 목록)을 지운 자리에 공문식 표로 넣기"""
