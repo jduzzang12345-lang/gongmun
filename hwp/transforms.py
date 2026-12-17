@@ -1379,6 +1379,10 @@ def seat_people(table):
                 return i
         return None
     ci, cj, cn = col('소속', '기관', '부서'), col('직위', '직급', '직책'), col('성명', '이름')
+    if cj == ci:
+        cj = None
+    if cn in (ci, cj):
+        cn = None
     body = table[1:] if any(x is not None for x in (ci, cj, cn)) else table
     if ci is None and cj is None and cn is None:     # 제목 줄이 없으면: 숫자 칸 빼고 앞에서부터 소속·직위·성명
         out = []

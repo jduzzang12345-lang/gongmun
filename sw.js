@@ -1,5 +1,5 @@
 // 공문 도우미 오프라인 저장. 파일을 고치면 아래 버전 숫자를 올리세요.
-const C = 'gongmun-v31';
+const C = 'gongmun-v32';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

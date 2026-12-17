@@ -309,7 +309,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.17-b</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.17-c</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -1172,12 +1172,15 @@ function orgRows(raw){const tops=orgParse(raw);if(!tops.length)return null;let t
  const rows=[[top.t]];if(cols.length){rows.push(cols.map(c=>c[0]));for(let r=0;r<dp;r++)rows.push(cols.map(c=>c[1][r]||''))}return {rows,n}}
 
 /* ---- 회의실 배치도 (U자) ---- */
-function seatPeople(raw){const T=raw.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.includes('\t')?l.split('\t'):l.trim().split(/\s{2,}|,\s*/));if(!T.length)return [];
+function seatPeople(raw){const LN=raw.split(/\r?\n/).filter(l=>l.trim());if(!LN.length)return [];
+ const KW=/^(소속|기관|부서|직위|직급|직책|성명|이름|연번|번호|순번)$/,h1=LN[0].trim().split(/\s+/),one=!/\t|\s{2,}|,/.test(LN[0].trim())&&h1.length>1&&h1.every(w=>KW.test(w));
+ const T=LN.map((l,j)=>{if(l.includes('\t'))return l.split('\t');if(!one)return l.trim().split(/\s{2,}|,\s*/);const w=l.trim().split(/\s+/),k=h1.length;
+  if(j===0||w.length<=k)return w;return [w.slice(0,w.length-k+1).join(' '),...w.slice(w.length-k+1)]});
  const hd=T[0].map(c=>c.replace(/\s/g,'')),col=(...n)=>{const i=hd.findIndex(c=>n.some(x=>c.includes(x)));return i<0?null:i};
- const ci=col('소속','기관','부서'),cj=col('직위','직급','직책'),cn=col('성명','이름'),g=(r,i)=>i!=null&&i<r.length?r[i].trim():'';
+ const ci=col('소속','기관','부서');let cj=col('직위','직급','직책'),cn=col('성명','이름');if(cj===ci)cj=null;if(cn===ci||cn===cj)cn=null;const g=(r,i)=>i!=null&&i<r.length?r[i].trim():'';
  if(ci==null&&cj==null&&cn==null)return T.map(r=>r.map(x=>x.trim()).filter(x=>x&&!/^\d+\.?$/.test(x))).filter(c=>c.length).map(c=>[c[0]||'',c[1]||'',c[2]||'']);
  return T.slice(1).map(r=>[g(r,ci),g(r,cj),g(r,cn)]).filter(p=>p.some(Boolean))}
-const seatLabel=(p,nm)=>{let t=[p[0],p[1]].filter(Boolean).join('\n');if(nm&&p[2])t+=(t?'\n':'')+p[2];return t||p[2]};
+const seatLabel=(p,nm)=>{const a=[p[0],p[1]].filter(Boolean).filter((x,i,s)=>s.indexOf(x)===i);if(nm&&p[2]&&!a.includes(p[2]))a.push(p[2]);return a.join('\n')||p[2]};
 function seatLayout(P,nm){if(P.length<2)return null;const hd=P[0],rest=P.slice(1),L=rest.filter((_,i)=>i%2===0),R=rest.filter((_,i)=>i%2===1),n=Math.max(L.length,R.length);
  const rows=[[[null,null,4],['스크린','box',4],[null,null,4]],[[null,null,12]]];
  for(let i=0;i<n;i++){const l=L[i]?seatLabel(L[i],nm):null,r=R[i]?seatLabel(R[i],nm):null;
