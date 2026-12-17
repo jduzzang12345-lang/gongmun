@@ -174,10 +174,24 @@ class Compact:
             self.tabs[n] = l
             bar.columnconfigure(i % 5, weight=1, uniform='t')
         self.body.pack(fill='both', expand=True, padx=3)   # 탭 줄을 먼저 놓아 긴 쪽에도 가려지지 않게
+        # 쪽이 길면 마우스 휠·막대로 내려 보기
+        self.cv = tk.Canvas(self.body, bg='white', highlightthickness=0, bd=0)
+        self.sb = tk.Scrollbar(self.body, orient='vertical', command=self.cv.yview, width=9)
+        self.cv.configure(yscrollcommand=self._sb_set)
+        self.cv.pack(side='left', fill='both', expand=True)
+        self.win = self.cv.create_window(0, 0, anchor='nw')
+        self.cv.bind('<Configure>', lambda e: (self.cv.itemconfigure(self.win, width=e.width), self._fit()))
+
+        def wheel(e):
+            if self.sb.winfo_ismapped():
+                self.cv.yview_scroll(-1 if (getattr(e, 'delta', 0) > 0 or e.num == 4) else 1, 'units')
+        self.cv.bind('<Enter>', lambda e: [self.cv.bind_all(k, wheel) for k in ('<MouseWheel>', '<Button-4>', '<Button-5>')])
+        self.cv.bind('<Leave>', lambda e: [self.cv.unbind_all(k) for k in ('<MouseWheel>', '<Button-4>', '<Button-5>')])
 
         for n, _ in PAGES:
             if n != '자세히':
-                f = tk.Frame(self.body, bg='white')
+                f = tk.Frame(self.cv, bg='white')
+                f.bind('<Configure>', lambda e: self._fit())
                 for c in range(self.COLS if n != '문자' else 8):
                     f.columnconfigure(c, weight=1, uniform='c')
                 getattr(self, 'p_' + {'양식': 'form', '블록': 'block', '문서': 'doc', '표': 'table', '표세부': 'detail',
@@ -192,12 +206,31 @@ class Compact:
         if name == '자세히':
             return self.a.set_mode('detail')
         if self.cur:
-            self.pages[self.cur].pack_forget()
+            pass
             self.tabs[self.cur].configure(fg='#8a9592', bg='#f2f4f3')
-        self.pages[name].pack(fill='both', expand=True)
+        self.cv.itemconfigure(self.win, window=self.pages[name])
+        self.cv.yview_moveto(0)
+        self.cv.after_idle(self._fit)
         self.tabs[name].configure(fg='white', bg=GREEN)
         self.cur = name
         self.a.conf['page'] = name
+
+    def _sb_set(self, lo, hi):
+        self.sb.set(lo, hi)
+
+    def _fit(self):
+        """쪽 높이에 맞춰 스크롤 범위·막대 보이기"""
+        if not self.cur:
+            return
+        f = self.pages[self.cur]
+        h = f.winfo_reqheight()
+        self.cv.configure(scrollregion=(0, 0, self.cv.winfo_width(), h))
+        need = h > self.cv.winfo_height() + 2
+        if need and not self.sb.winfo_ismapped():
+            self.sb.pack(side='right', fill='y', before=self.cv)
+        elif not need and self.sb.winfo_ismapped():
+            self.sb.pack_forget()
+            self.cv.yview_moveto(0)
 
     def tile(self, g, r, c, text, cmd, span=1, style='dark', key=None, bg=None, fg=None, font=None):
         """style: dark(검정) light(흰) green(강조) 또는 bg 색 지정"""
@@ -322,11 +355,32 @@ class Compact:
                              for l, fa, sz, b in T.FONT_PRESETS] +
                       [('표지', a.cover, 1, '표지', 'green')])
         r = self.head(f, r, '표·기타')
-        self.rows(f, r, [(n.replace('행사계획표', '행사\n계획표').replace('보고자 칸', '보고자\n칸'), (lambda n=n: a.preset(n)), 1, n, 'light')
+        r = self.rows(f, r, [(n.replace('행사계획표', '행사\n계획표').replace('보고자 칸', '보고자\n칸'), (lambda n=n: a.preset(n)), 1, n, 'light')
                          for n in ['진행표', '일정표', '순서도', '행사계획표', '보고자 칸']] +
                   [('조직도', a.org, 1, '조직도', 'green'),
                    ('참고', lambda: a.run('참고'), 2, '참고'), ('붙임', lambda: a.run('붙임 상자'), 2, '붙임 상자'),
                    ('로고', a.logo, 2, '로고 넣기')])
+
+        r = self.head(f, r, '사진 표 (설명 = 파일 이름 괄호 안 글)')
+        r = self.rows(f, r, [('사진 표\n만들기…', a.photo_window, 2, '사진 표', 'green'),
+                             ('사진\n2장', lambda: a.photo_make(cols=2), 1, '사진 2장', 'light'),
+                             ('사진\n3장', lambda: a.photo_make(cols=3), 1, '사진 3장', 'light'),
+                             ('2장\n설명없이', lambda: a.photo_make(cols=2, cap=False), 1, '사진 2장', 'light'),
+                             ('3장\n설명없이', lambda: a.photo_make(cols=3, cap=False), 1, '사진 3장', 'light')])
+        r = self.head(f, r, '보고자 (머리말)')
+        self.rows(f, r, [('~과/직위\n(010)', lambda: a.hdr('line'), 2, '머리말 한 줄', 'light'),
+                         ('12.17.\n직위(이름)', lambda: a.hdr('date'), 2, '머리말 날짜', 'light'),
+                         ('<붙임1>', lambda: a.hdr('att'), 2, '머리말 붙임', 'light', {'fg': '#1f5fbf'}),
+                         ('날짜│국장\n　　│과장', lambda: a.hdr('date2'), 2, '머리말 날짜 2줄', 'light'),
+                         ('실장\n과장', lambda: a.hdr('two'), 1, '머리말 2줄', 'light'),
+                         ('실장\n과장·과장', lambda: a.hdr('three'), 1, '머리말 3줄', 'light'),
+                         ('보고자\n줄 고치기', a.rpt_edit, 2, '보고자 줄', 'green'),
+                         ('머리\n15·10', lambda: a.hmargin(15, 10), 1, '머리말 여백', 'dark', {'fg': '#ff6b6b'}),
+                         ('머리\n8·17', lambda: a.hmargin(8, 17), 1, '머리말 여백', 'dark', {'fg': '#ff6b6b'}),
+                         ('머리\n3·22', lambda: a.hmargin(3, 22), 1, '머리말 여백', 'dark', {'fg': '#ff6b6b'}),
+                         ('머리말\n지우기', a.hremove, 1, '머리말 지우기', 'light', {'fg': '#c0392b'}),
+                         ('탈출', a.hexit, 1, '머리말 탈출', 'dark'),
+                         ('편리\n쪽 ▶', lambda: self.show('편리'), 1, None, 'light')])
 
     def p_block(self, f):
         a = self.a
@@ -372,7 +426,9 @@ class Compact:
         r = self.head(f, r, '선택한 글 계산·분석')
         dates = ['공문 날짜', '날짜 2026-01-01', '날짜 2026년 1월 1일', '날짜 요일 빼기', "날짜 '26. 1. 1."]
         r = self.rows(f, r, [
-            ('증감\n분석', run('증감 분석'), 1, '증감 분석'), ('산출\n근거', run('산출근거'), 1, '산출근거'),
+            ('증감\n문장 ▾', lambda: self.popup([('30명→40명으로 33% 증가(10명 ↑)  — 정수', run('증감 문장 정수')),
+                                                 ('68.7kg→73.1kg으로 6.4% 증가(4.4kg ↑)  — 소수', run('증감 문장 소수')),
+                                                 ('2.5명 → 3.5명(1명, 40.0% 증가)  — 괄호식', run('증감 분석'))]), 1, '증감 문장 정수'), ('산출\n근거', run('산출근거'), 1, '산출근거'),
             ('음수\n→△', run('음수 → △'), 1, '음수 → △'), ('▲▼', run('증감 ▲▼'), 1, '증감 ▲▼'),
             ('%\n분석', run('퍼센트 분석'), 1, '퍼센트 분석'), ('직제순', run('직제순 정렬'), 1, '직제순 정렬'),
             ('글 → 표', run('글 → 표'), 2), ('PDF\n정리', run('PDF 정리'), 1, 'PDF 정리'),

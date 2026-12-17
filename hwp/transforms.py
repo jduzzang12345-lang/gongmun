@@ -1283,3 +1283,57 @@ def mail_merge(template, data):
         val = dict(zip(head, cells + [''] * len(head)))
         out.append(re.sub(r'\{([^{}]+)\}', lambda m: val.get(m.group(1).strip(), m.group(0)), template))
     return out
+
+
+# ---------- 증감 문장: 30명 > 40명 → 30명→40명으로 33% 증가(10명 ↑) ----------
+_RO = {'%': '로', '%p': '로', 'kg': '으로', '㎏': '으로', 'g': '으로', 't': '으로', '톤': '으로', 'm': '로', 'km': '로',
+       '㎞': '로', '㎡': '로', 'ha': '로', 'L': '로'}
+
+
+def josa_ro(word):
+    """뒤에 붙을 '으로/로'"""
+    w = word.strip()
+    for u, j in _RO.items():
+        if w.endswith(u) and not re.search(r'[가-힣]$', w):
+            return j
+    c = w[-1:] if w else ''
+    if '가' <= c <= '힣':
+        b = (ord(c) - 0xAC00) % 28
+        return '로' if b in (0, 8) else '으로'
+    if c.isdigit():
+        return '으로' if c in '36' else '로'
+    return '로'
+
+
+def delta_sentence(s, dec=0):
+    """dec=0 정수 %, 1 소수 첫째 자리. 단위가 % 면 %p 도 함께"""
+    def rep(m):
+        a, u1, b, u2 = m.groups()
+        u = u1 or u2 or ''
+        A, B = float(a.replace(',', '')), float(b.replace(',', ''))
+        d = max(_dec(a), _dec(b))
+        D = B - A
+        num = lambda x: ('-' if x < 0 else '') + comma('%.*f' % (d, abs(x)))
+        tail = '%s%s' % (num(B), u)
+        head = '%s%s→%s%s' % (num(A), u, tail, josa_ro(tail))
+        if not D:
+            return head + ' 변동 없음'
+        dr, ar = ('증가', '↑') if D > 0 else ('감소', '↓')
+        pct = ' %s%% %s' % (comma('%.*f' % (dec, abs(D / A * 100))), dr) if A else ' ' + dr
+        if u in ('%', '%p'):
+            dd = comma('%.*f' % (dec, abs(D)))
+            return '%s%s(%s%%p %s)' % (head, pct, dd, ar)
+        return '%s%s(%s%s %s)' % (head, pct, comma('%.*f' % (d, abs(D))), u, ar)
+    return DELTA_RE.sub(rep, s)
+
+
+TOOLS['증감 문장 정수'] = (lambda s: delta_sentence(s, 0), '30명 > 40명 → 30명→40명으로 33% 증가(10명 ↑) · %는 %p', None)
+TOOLS['증감 문장 소수'] = (lambda s: delta_sentence(s, 1), '68.7kg > 73.1kg → 68.7kg→73.1kg으로 6.4% 증가(4.4kg ↑)', None)
+
+
+def photo_caption(path):
+    """'1번사진(교육 현장).png' → '교육 현장' / 괄호 없으면 파일 이름"""
+    import os
+    stem = os.path.splitext(os.path.basename(path))[0]
+    m = re.findall(r'\(([^()]*)\)', stem)
+    return m[-1].strip() if m else re.sub(r'^\d+\s*[.\-_ ]?\s*', '', stem).strip() or stem

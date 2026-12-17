@@ -1039,3 +1039,207 @@ class _Extra:
 for _k, _v in list(vars(_Extra).items()):
     if callable(_v):
         setattr(Hwp, _k, _v)
+
+
+# ---------------- 사진 표 · 머리말 보고자 ----------------
+def pic_size(path):
+    """그림 파일의 (가로, 세로) 픽셀 — PNG·JPEG·GIF·BMP, 모르면 None"""
+    import struct
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(26)
+            if head[:8] == b'\x89PNG\r\n\x1a\n':
+                return struct.unpack('>II', head[16:24])
+            if head[:6] in (b'GIF87a', b'GIF89a'):
+                return struct.unpack('<HH', head[6:10])
+            if head[:2] == b'BM':
+                w, h = struct.unpack('<ii', head[18:26])
+                return w, abs(h)
+            if head[:2] == b'\xff\xd8':
+                f.seek(2)
+                while True:
+                    b = f.read(1)
+                    while b and b != b'\xff':
+                        b = f.read(1)
+                    while b == b'\xff':
+                        b = f.read(1)
+                    if not b:
+                        return None
+                    m = b[0]
+                    if m in (0xD8, 0x01) or 0xD0 <= m <= 0xD7:
+                        continue
+                    ln = struct.unpack('>H', f.read(2))[0]
+                    if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
+                        f.read(1)
+                        h, w = struct.unpack('>HH', f.read(4))
+                        return w, h
+                    f.seek(ln - 2, 1)
+    except Exception:
+        return None
+    return None
+
+
+PHOTO_H = {'소': 40, '중': 55, '대': 75}           # 사진 칸 높이(mm)
+PHOTO_LINE = {'위아래 진하게': '공문식', '점선': '점선 안쪽', '투명': '없음', '격자': '격자'}
+BODY_W = 165                                        # 본문 폭(mm) 어림
+
+
+def photo_fit(path, box_w, box_h):
+    s = pic_size(path)
+    if not s or not s[0] or not s[1]:
+        return box_w, box_h
+    r = s[0] / float(s[1])
+    w, h = box_w, box_w / r
+    if h > box_h:
+        h, w = box_h, box_h * r
+    return round(w, 1), round(h, 1)
+
+
+class _More:
+    def photo_table(self, items, cols=2, caption=True, line='위아래 진하게', size='중', had_block=False):
+        """items: [(그림 경로, 설명)] → 사진 cols장씩 + (설명 줄) 표"""
+        h = self.ok()
+        if had_block:
+            h.HAction.Run('Delete')
+        n = len(items)
+        prow = (n + cols - 1) // cols
+        nr = prow * (2 if caption else 1)
+        p = h.HParameterSet.HTableCreation
+        h.HAction.GetDefault('TableCreate', p.HSet)
+        p.Rows, p.Cols = nr, cols
+        p.WidthType = 2
+        p.HeightType = 0
+        _try(setattr, p.TableProperties, 'TreatAsChar', 1)
+        if not h.HAction.Execute('TableCreate', p.HSet):
+            raise RuntimeError('표를 만들 수 없는 위치입니다')
+        box_w, box_h = BODY_W / cols - 4, PHOTO_H.get(size, 55)
+        order = []
+        for r in range(prow):
+            row = items[r * cols:(r + 1) * cols]
+            order += [('pic', row[c] if c < len(row) else None) for c in range(cols)]
+            if caption:
+                order += [('cap', row[c] if c < len(row) else None) for c in range(cols)]
+        for i, (kind, it) in enumerate(order):
+            _try(self._align, True)
+            if it:
+                if kind == 'pic':
+                    w, hh = photo_fit(it[0], box_w, box_h)
+                    if not h.InsertPicture(it[0], True, 1, False, False, 0, w, hh):
+                        self._insert('(그림을 넣지 못함)')
+                    _try(h.HAction.Run, 'Cancel')
+                elif it[1]:
+                    _try(self._char, '맑은 고딕', 10, False)
+                    self._insert(it[1])
+            if i < len(order) - 1:
+                h.HAction.Run('TableRightCell')
+        _try(lambda: (self._in_table_block(True), h.HAction.Run('TableVAlignCenter'), h.HAction.Run('Cancel')))
+        _try(self.table_border, PHOTO_LINE.get(line, '공문식'), True)
+        _try(h.HAction.Run, 'Cancel')
+        self._leave()
+        return n
+
+    # ----- 머리말 -----
+    def header_edit(self):
+        """머리말 편집으로 들어가기 (없으면 만들기)"""
+        h = self.ok()
+        p = h.HParameterSet.HHeaderFooter
+        h.HAction.GetDefault('HeaderFooter', p.HSet)
+        for k, v in (('Type', 0), ('HeaderFooterCtrlType', 0), ('ApplyPageType', 0), ('HeaderFooterStyle', 0)):
+            _try(setattr, p, k, v)
+            _try(p.HSet.SetItem, k, v)
+        if not h.HAction.Execute('HeaderFooter', p.HSet):
+            raise RuntimeError('머리말을 열지 못했습니다')
+
+    def _header_clear(self):
+        h = self.hwp
+        for a in ('MoveListBegin', 'MoveSelListEnd', 'Delete'):
+            _try(h.HAction.Run, a)
+
+    def header_exit(self):
+        h = self.ok()
+        _try(h.HAction.Run, 'Cancel')
+        _try(h.HAction.Run, 'CloseEx')
+
+    def header_text(self, text, box=False):
+        """머리말 오른쪽에 한 줄 (box면 네모 칸)"""
+        h = self.ok()
+        self.header_edit()
+        self._header_clear()
+        if box:
+            self._header_table([[text]])
+        else:
+            ps = h.HParameterSet.HParaShape
+            h.HAction.GetDefault('ParagraphShape', ps.HSet)
+            ps.AlignType = 2   # 오른쪽
+            h.HAction.Execute('ParagraphShape', ps.HSet)
+            _try(self._char, '맑은 고딕', 11, True)
+            self._insert(text)
+        self.header_exit()
+
+    def _header_table(self, rows, merge_first=False):
+        h = self.hwp
+        ps = h.HParameterSet.HParaShape
+        h.HAction.GetDefault('ParagraphShape', ps.HSet)
+        ps.AlignType = 2
+        h.HAction.Execute('ParagraphShape', ps.HSet)
+        nr, nc = len(rows), max(len(r) for r in rows)
+        p = h.HParameterSet.HTableCreation
+        h.HAction.GetDefault('TableCreate', p.HSet)
+        p.Rows, p.Cols = nr, nc
+        p.WidthType = 0   # 내용에 맞춤
+        p.HeightType = 0
+        _try(setattr, p.TableProperties, 'TreatAsChar', 1)
+        if not h.HAction.Execute('TableCreate', p.HSet):
+            raise RuntimeError('머리말에 표를 만들지 못했습니다')
+        cells = [c for r in rows for c in (r + [''] * (nc - len(r)))]
+        for i, c in enumerate(cells):
+            _try(self._char, '맑은 고딕', 10, False)
+            if c:
+                self._insert(c)
+            if i < len(cells) - 1:
+                h.HAction.Run('TableRightCell')
+        _try(self.table_border, '격자', True)
+        _try(lambda: (self._in_table_block(True), h.HAction.Run('TableVAlignCenter'), h.HAction.Run('Cancel')))
+        if merge_first and nr > 1:
+            for _ in range(nr - 1):
+                h.HAction.Run('TableUpperCell')
+            h.HAction.Run('TableColBegin')
+            _try(h.HAction.Run, 'TableCellBlock')
+            for _ in range(nr - 1):
+                _try(h.HAction.Run, 'TableCellBlockExtend')
+                _try(h.HAction.Run, 'TableLowerCell')
+            _try(h.HAction.Run, 'TableMergeCell')
+            _try(h.HAction.Run, 'Cancel')
+        _try(self.cell_align, 'center', True)
+        _try(h.HAction.Run, 'Cancel')
+        self._leave()
+
+    def header_table(self, rows, merge_first=False):
+        self.ok()
+        self.header_edit()
+        self._header_clear()
+        self._header_table(rows, merge_first)
+        self.header_exit()
+
+    def header_remove(self):
+        self.ok()
+        self.header_edit()
+        self._header_clear()
+        self.header_exit()
+
+    def header_margin(self, top, head):
+        """위쪽 여백·머리말 길이(mm)만 바꾸기"""
+        h = self.ok()
+        sd = h.HParameterSet.HSecDef
+        h.HAction.GetDefault('PageSetup', sd.HSet)
+        sd.PageDef.TopMargin = h.MiliToHwpUnit(top)
+        sd.PageDef.HeaderLen = h.MiliToHwpUnit(head)
+        _try(sd.HSet.SetItem, 'ApplyClass', 24)
+        _try(sd.HSet.SetItem, 'ApplyTo', 3)
+        if not h.HAction.Execute('PageSetup', sd.HSet):
+            raise RuntimeError('여백을 바꾸지 못했습니다')
+
+
+for _k, _v in list(vars(_More).items()):
+    if callable(_v):
+        setattr(Hwp, _k, _v)

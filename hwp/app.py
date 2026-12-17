@@ -74,6 +74,21 @@ HOTKEYS = [('1', '□'), ('2', '○'), ('3', '-'), ('4', '※'), ('5', '*'), ('T
            ('R', '참고'), ('E', '끝.'), ('D', '공문 날짜'), ('M', '금액 한글화'), ('A', 'AI → 개조식'), ('Q', '선택 정리')]
 
 HELP = {
+    '사진 표': '사진 여러 장을 한 줄에 1~4장씩 표로 (크기 소·중·대, 선 위아래 진하게·점선·투명, 설명 = 파일 이름 괄호 안 글)',
+    '사진 2장': '지난 설정으로 한 줄에 2장 (설명 칸 포함)',
+    '사진 3장': '지난 설정으로 한 줄에 3장 (설명 칸 포함)',
+    '머리말 한 줄': '머리말 오른쪽에 네모 칸: 부서 / 직위 이름(전화)',
+    '머리말 날짜': '머리말 오른쪽에: 12. 17. 부서 직위 이름',
+    '머리말 붙임': '머리말 오른쪽에 <붙임 1>',
+    '머리말 날짜 2줄': '머리말에 날짜 | 국장(전화) / 과장(전화) 표',
+    '머리말 2줄': '머리말에 보고자 2줄 표',
+    '머리말 3줄': '머리말에 보고자 3줄 표',
+    '보고자 줄': '머리말에 들어갈 사람·전화 고치기 (한 번 적으면 저장)',
+    '머리말 여백': '위쪽 여백 / 머리말 길이(mm)를 한 번에',
+    '머리말 지우기': '머리말 내용 지우기',
+    '머리말 탈출': '머리말 편집에서 본문으로',
+    '증감 문장 정수': '30명 > 40명 → 30명→40명으로 33% 증가(10명 ↑) · %는 %p',
+    '증감 문장 소수': '68.7kg > 73.1kg → 68.7kg→73.1kg으로 6.4% 증가(4.4kg ↑)',
     '엑셀 창': '엑셀 버튼판을 따로 띄웁니다 (엑셀 옆에 두고 쓰기). 엑셀이 없으면 새로 엽니다',
     '엑셀 항목': '맑은 고딕 11 진하게 + 가운데 + 노란 배경 (표 머리줄)',
     '엑셀 예시': '맑은 고딕 11 기울임 하늘색 (예시 글자)',
@@ -1810,6 +1825,116 @@ class App:
                 self.guard(lambda: (self.hwp.insert_at_cursor(s.replace('\n', '\r\n')), self.say('메모를 넣었습니다')))
         self.btn(bar, '한글 선택 글 → 메모', grab).pack(side='left', fill='x', expand=True)
         self.btn(bar, '메모 → 커서 자리', put, True).pack(side='left', fill='x', expand=True, padx=(4, 0))
+
+    # ---------- 사진 표 ----------
+    def _photo_opt(self):
+        o = {'cols': 2, 'cap': True, 'line': '위아래 진하게', 'size': '중'}
+        o.update(self.conf.get('photo') or {})
+        return o
+
+    def photo_make(self, **kw):
+        o = self._photo_opt()
+        o.update(kw)
+        ps = filedialog.askopenfilenames(parent=self.root, title='사진 고르기 (여러 장)',
+                                         filetypes=[('그림', '*.png *.jpg *.jpeg *.gif *.bmp'), ('모든 파일', '*.*')])
+        if not ps:
+            return
+        items = [(p, T.photo_caption(p)) for p in ps]
+
+        def f():
+            had = bool(self._sel_safe())
+            n = self.hwp.photo_table(items, int(o['cols']), bool(o['cap']), o['line'], o['size'], had)
+            self.say('사진 %d장 표를 만들었습니다 (%d단·%s·%s).%s\n되돌리려면 ↶' % (
+                n, int(o['cols']), o['line'], o['size'], ' 설명은 파일 이름 괄호 안 글' if o['cap'] else ''))
+        self.guard(f)
+
+    def photo_window(self):
+        o = self._photo_opt()
+        w = self._win('사진 표 만들기', '330x330')
+        g = tk.Frame(w, bg='white', padx=8, pady=6)
+        g.pack(fill='both', expand=True)
+        cols, cap = tk.IntVar(value=o['cols']), tk.BooleanVar(value=o['cap'])
+        line, size = tk.StringVar(value=o['line']), tk.StringVar(value=o['size'])
+        tk.Label(g, text='한 줄에', bg='white', font=FONT).grid(row=0, column=0, sticky='w')
+        for i, n in enumerate((1, 2, 3, 4)):
+            tk.Radiobutton(g, text='%d장' % n, value=n, variable=cols, bg='white', font=FONT).grid(row=0, column=1 + i)
+        tk.Label(g, text='크기', bg='white', font=FONT).grid(row=1, column=0, sticky='w')
+        for i, n in enumerate(('소', '중', '대')):
+            tk.Radiobutton(g, text=n, value=n, variable=size, bg='white', font=FONT).grid(row=1, column=1 + i)
+        tk.Label(g, text='선', bg='white', font=FONT).grid(row=2, column=0, sticky='w')
+        ttk.Combobox(g, textvariable=line, values=list(hwp_bridge.PHOTO_LINE), state='readonly', width=14).grid(
+            row=2, column=1, columnspan=4, sticky='w', pady=3)
+        tk.Checkbutton(g, text='설명 칸 (파일 이름의 괄호 안 글이 들어감)', variable=cap, bg='white', font=FONT).grid(
+            row=3, column=0, columnspan=5, sticky='w')
+        tk.Label(g, text='예) 1번사진(교육 현장).jpg → "교육 현장"\n괄호가 없으면 파일 이름이 들어갑니다.',
+                 bg='white', fg='#777', font=FONT, justify='left').grid(row=4, column=0, columnspan=5, sticky='w', pady=4)
+
+        def go():
+            self.conf['photo'] = {'cols': cols.get(), 'cap': cap.get(), 'line': line.get(), 'size': size.get()}
+            save_conf(self.conf)
+            w.destroy()
+            self.photo_make()
+        self.btn(g, '① 한글에서 넣을 곳 클릭 → ② 사진 고르기', go, True).grid(row=5, column=0, columnspan=5, sticky='ew', pady=6)
+
+    # ---------- 머리말 보고자 ----------
+    def _rpt_lines(self):
+        ls = self.conf.get('rpt_lines')
+        if ls:
+            return ls
+        who = (self.conf.get('who') or '○○과 ○○○').split()
+        dept, name = (who[0], ' '.join(who[1:]) or '○○○') if len(who) > 1 else (who[0], '○○○')
+        return ['%s장  ○○○(000-000-0000)' % dept,
+                '%s 주무관  %s(000-000-0000)' % (dept, name), '%s 담당  ○○○(000-000-0000)' % dept]
+
+    def rpt_edit(self):
+        w = self._win('보고자 줄 (머리말에 들어갈 사람)', '420x300')
+        tk.Label(w, text='한 줄에 한 사람: "부서 직위  이름(전화)" — 두 칸 띄우면 칸이 나뉩니다\n위에서부터 1·2·3줄을 씁니다',
+                 bg='white', font=FONT, justify='left').pack(anchor='w', padx=6)
+        t = self._text(w, '\n'.join(self._rpt_lines()), 6)
+
+        def save():
+            self.conf['rpt_lines'] = [l for l in t.get('1.0', 'end').split('\n') if l.strip()]
+            save_conf(self.conf)
+            self.say('보고자 줄 %d개를 저장했습니다.' % len(self.conf['rpt_lines']))
+            w.destroy()
+        self.btn(w, '저장', save, True).pack(fill='x', padx=6, pady=6)
+
+    def hdr(self, kind):
+        import datetime as _d
+        ls = self._rpt_lines()
+        cells = lambda l: [c for c in re.split(r'\t|\s{2,}', l.strip()) if c] or ['']
+        d = _d.date.today()
+        ds = '%d. %d. %d.(%s)' % (d.year, d.month, d.day, '월화수목금토일'[d.weekday()])
+
+        def f():
+            h = self.hwp
+            if kind == 'line':
+                h.header_text(' / '.join(cells(ls[min(1, len(ls) - 1)])), box=True)
+            elif kind == 'date':
+                h.header_text('%d. %d. %s' % (d.month, d.day, ' '.join(cells(ls[min(1, len(ls) - 1)]))))
+            elif kind == 'att':
+                n = simpledialog.askstring('붙임 번호', '몇 번 붙임인가요? (예: 1)', initialvalue='1', parent=self.root)
+                if n is None:
+                    return
+                h.header_text('<붙임 %s>' % n.strip() if n.strip() else '<붙임>')
+            elif kind == 'date2':
+                h.header_table([[ds] + cells(ls[0]), [''] + cells(ls[min(1, len(ls) - 1)])], merge_first=True)
+            else:
+                k = 2 if kind == 'two' else 3
+                h.header_table([cells(l) for l in (ls * 3)[:k]])
+            self.say('머리말에 보고자를 넣었습니다. 사람·전화는 [보고자 줄 고치기]에서.\n머리말이 안 보이면 [쪽 윤곽] 보기로 확인하세요.')
+        self.guard(f)
+
+    def hmargin(self, top, head):
+        self.guard(lambda: (self.hwp.header_margin(top, head),
+                            self.say('위쪽 여백 %smm · 머리말 %smm 로 바꿨습니다.' % (top, head))))
+
+    def hremove(self):
+        if messagebox.askokcancel('머리말 지우기', '이 구역의 머리말 내용을 지웁니다. 계속할까요?', parent=self.root):
+            self.guard(lambda: (self.hwp.header_remove(), self.say('머리말을 지웠습니다. 되돌리려면 ↶')))
+
+    def hexit(self):
+        self.guard(lambda: (self.hwp.header_exit(), self.say('본문으로 나왔습니다.')))
 
     def template(self, name):
         def f():
