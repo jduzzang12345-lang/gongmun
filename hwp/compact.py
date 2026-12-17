@@ -445,6 +445,8 @@ class Compact:
     def p_table(self, f):
         a = self.a
         r = self.head(f, 0, '표 모양 (표 전체 / 선택 칸)')
+        self.tile(f, r, 0, '표정리 All In One ★', a.table_aio, 6, 'green', key='표정리 All In One')
+        r += 1
         self.whole_l = self.tile(f, r, 0, '', self.toggle_whole, 6, 'light', key='표 전체')
         self._whole_show()
         r += 1

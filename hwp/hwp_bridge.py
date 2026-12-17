@@ -1331,6 +1331,85 @@ class _More:
         return fixed, failed, seen
 
 
+    # ----- 표정리 All In One: 엑셀에서 붙여 온 표를 공문식으로 한 번에 -----
+    def _body_w(self):
+        h = self.hwp
+        try:
+            sd = h.HParameterSet.HSecDef
+            h.HAction.GetDefault('PageSetup', sd.HSet)
+            d = sd.PageDef
+            w = int(d.PaperWidth) - int(d.LeftMargin) - int(d.RightMargin) - int(d.GutterLen)
+            if w > h.MiliToHwpUnit(50):
+                return w
+        except Exception:
+            pass
+        return h.MiliToHwpUnit(BODY_W)
+
+    def table_aio(self, face='맑은 고딕'):
+        """커서가 있는 표: 칸 글 앞뒤·겹친 공백 정리, 배경·글자색·형광 지움, 맑은 고딕·가운데·세로 가운데,
+        공문식 테두리 + 첫 줄 하늘색·진하게, 표 너비를 본문 폭에 맞춤. 돌려줌: (줄, 칸, 고친 칸)"""
+        h = self.ok()
+        self._in_table_block(True)
+        cells = self.block_cells()
+        nrow = len(cells)
+        ncol = max((len(r) for r in cells), default=0)
+        if not nrow or not ncol:
+            raise RuntimeError('커서를 표 안에 두고 눌러 주세요.')
+        fixed = 0
+        for row in cells:
+            for lid, t in row:
+                c = '\n'.join(x for x in (re.sub(r'[ \t\u00a0\u3000]+', ' ', y).strip() for y in t.split('\n')) if x)
+                if c != t:
+                    h.SetPos(lid, 0, 0)
+                    h.HAction.Run('MoveListBegin')
+                    h.HAction.Run('MoveSelListEnd')
+                    h.HAction.Run('Delete')
+                    if c:
+                        self._insert(c.replace('\n', '\r\n'))
+                    fixed += 1
+        first = cells[0][0][0]
+        h.SetPos(first, 0, 0)
+        self._in_table_block(True)
+        p = h.HParameterSet.HCellBorderFill
+        h.HAction.GetDefault('CellBorderFill', p.HSet)
+        self._set(p.FillAttr, 'type', h.BrushType('NullBrush'))
+        self._set(p.FillAttr, 'WindowsBrush', 0)
+        h.HAction.Execute('CellBorderFill', p.HSet)
+        cs = h.HParameterSet.HCharShape
+        h.HAction.GetDefault('CharShape', cs.HSet)
+        for k in ('Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User'):
+            _try(setattr, cs, 'FaceName' + k, face)
+            _try(setattr, cs, 'FontType' + k, 1)
+            _try(setattr, cs, 'Spacing' + k, 0)
+            _try(setattr, cs, 'Ratio' + k, 100)
+        for k, v in (('Bold', 0), ('Italic', 0), ('UnderlineType', 0), ('StrikeOutType', 0),
+                     ('TextColor', 0), ('ShadeColor', 0xFFFFFFFF)):
+            _try(setattr, cs, k, v)
+        h.HAction.Execute('CharShape', cs.HSet)
+        ps = h.HParameterSet.HParaShape
+        h.HAction.GetDefault('ParagraphShape', ps.HSet)
+        for k, v in (('AlignType', 3), ('Indentation', 0), ('LeftMargin', 0), ('RightMargin', 0),
+                     ('PrevSpacing', 0), ('NextSpacing', 0)):
+            _try(setattr, ps, k, v)
+        h.HAction.Execute('ParagraphShape', ps.HSet)
+        h.HAction.Run('TableVAlignCenter')
+        h.HAction.Run('Cancel')
+        h.SetPos(first, 0, 0)
+        _try(self.table_border, '공문식', True)
+        h.SetPos(first, 0, 0)
+        _try(self._head_row, ncol, True)
+        if all(len(r) == ncol for r in cells):
+            h.SetPos(first, 0, 0)
+            try:
+                self._in_table_block(True)
+                self._cell_w(self._body_w() // ncol - h.MiliToHwpUnit(0.5))
+            except Exception:
+                pass
+            h.HAction.Run('Cancel')
+        h.SetPos(first, 0, 0)
+        return nrow, ncol, fixed
+
+
 for _k, _v in list(vars(_More).items()):
     if callable(_v):
         setattr(Hwp, _k, _v)

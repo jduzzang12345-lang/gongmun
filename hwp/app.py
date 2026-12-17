@@ -142,6 +142,7 @@ HELP = {
     '자간 −1': '글자 사이를 1% 좁게 (줄이 한 글자 넘칠 때)',
     '자간 +1': '글자 사이를 1% 넓게',
     '자간 0': '자간을 0으로 되돌리기',
+    '표정리 All In One': '커서가 있는 표를 한 번에: 이상한 공백·배경색·형광 지움 → 맑은 고딕·가운데·진한 첫 줄(하늘색) → 공문식 테두리 → 너비를 본문 폭에 맞춤',
     '자간 사냥': '마지막 줄에 몇 글자만 넘어간 문단을 찾아 자간을 1%씩 줄여 한 줄 당기기. 드래그하면 그 안만, 아니면 문서 전체',
     '사냥 설정': '자간 사냥 기준: 몇 글자 이하 꼬리줄을, 자간 몇 %까지 줄여 당길지',
     '어절 정리 해제': '[어절 정리]를 풀기: 글자 단위 줄바꿈 + 자간 0',
@@ -499,6 +500,10 @@ class App:
         for c in range(4):
             g.columnconfigure(c, weight=1)
 
+        g = self.section(f, '표정리 All In One (커서를 표 안에)')
+        self.btn(g, '표정리 All In One — 엑셀에서 붙인 표를 공문식으로', self.table_aio, True, help_key='표정리 All In One').grid(row=0, column=0, sticky='nsew', padx=1, pady=1)
+        g.columnconfigure(0, weight=1)
+
         g = self.section(f, '칸 배경색 (선택한 칸, 없으면 지금 칸)')
         for i, (n, rgb) in enumerate(FILLS + [('없음', None)]):
             hexc = '#%02x%02x%02x' % rgb if rgb else 'white'
@@ -762,6 +767,13 @@ class App:
         def f():
             v = self.hwp.spacing(d)
             self.say('자간 %d%% 로 했습니다\n되돌리려면 ↶' % v)
+        self.guard(f)
+
+    def table_aio(self):
+        def f():
+            r, c, n = self.hwp.table_aio()
+            self.say('표정리 All In One: %d줄×%d칸 표를 공문식으로 정리했습니다%s\n(공백·색 지움, 맑은 고딕·가운데, 첫 줄 하늘색, 너비 본문에 맞춤)\n되돌리려면 ↶'
+                     % (r, c, ' (공백 고친 칸 %d)' % n if n else ''))
         self.guard(f)
 
     def hunt(self, whole=None):
