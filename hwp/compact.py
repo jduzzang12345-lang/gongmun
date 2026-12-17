@@ -153,9 +153,11 @@ class Compact:
                 ('↶', lambda: app.do_act('Undo', '되돌렸습니다'), '↶ 되돌리기'),
                 ('↷', lambda: app.do_act('Redo', '다시 실행했습니다'), '↷ 다시'),
                 ('선택정리', lambda: app.run('선택 정리'), '선택 정리'),
-                ('표 밖', lambda: app.do_act('CloseEx', '밖으로 나왔습니다'), '표 밖으로')]):
-            self.tile(q, 0, i, t, cmd, style='green' if i == 2 else 'light', key=key, font=FBIG if i < 2 else F1)
-        for c in range(4):
+                ('표 밖', lambda: app.do_act('CloseEx', '밖으로 나왔습니다'), '표 밖으로'),
+                ('단축\n키', app.shortcuts, '단축키')]):
+            self.tile(q, 0, i, t, cmd, style='green' if i == 2 else ('dark' if i == 4 else 'light'), key=key,
+                      font=FBIG if i < 2 else (F2 if i == 4 else F1))
+        for c in range(5):
             q.columnconfigure(c, weight=1, uniform='q')
 
         self.body = tk.Frame(self.frame, bg='white')
@@ -322,7 +324,8 @@ class Compact:
         self.tile(f, 0, 5, '글머리\n지움', run('글머리 지우기'), style='light', key='글머리 지우기')
         r = self.rows(f, 1, [
             ('제목', run('제목'), 2, None, 'green'), ('Ⅰ 소제목', run('Ⅰ 소제목'), 2), ('글상자', run('글상자'), 2, None, 'green'),
-            ('참고', run('참고'), 2), ('붙임', run('붙임'), 2), ('끝.', run('끝.'), 2),
+            ('참고', run('참고'), 2, None, 'green'), ('붙임', run('붙임 상자'), 2, '붙임 상자', 'green'), ('끝.', run('끝.'), 2),
+            ('붙임\n목록', run('붙임'), 2, '붙임', 'light'),
             ('보고자', run('보고자'), 2), ('서식맞춤', run('서식 맞추기'), 2, '서식 맞추기'), ('로고', a.logo, 1, '로고 넣기'),
             ('로고\n바꾸기', a.logo_change, 1, '로고 바꾸기', 'light'),
             ('( )', run('( ) 괄호'), 1, '( ) 괄호'), ('「 」', run('「 」')), ('『 』', run('『 』')),

@@ -37,6 +37,22 @@ SHRINK = {'보통 (긴 변 1600픽셀)': (1600, 80), '많이 (긴 변 1200픽셀
 FILLS = [('하늘', (219, 229, 241)), ('파랑', (197, 217, 241)), ('회색', (229, 229, 229)), ('연회색', (242, 242, 242)),
          ('연두', (230, 245, 200)), ('노랑', (255, 242, 204)), ('살구', (251, 229, 214)), ('분홍', (252, 228, 228)),
          ('연보라', (232, 224, 245)), ('흰색', (255, 255, 255))]
+SHORTCUTS = [
+    ('한글', [('Alt+C', '모양 복사'), ('Alt+L', '글자 모양'), ('Alt+T', '문단 모양'), ('Ctrl+Shift+L / C / R', '왼쪽 / 가운데 / 오른쪽 정렬'),
+             ('Alt+Shift+N / W', '자간 좁게 / 넓게'), ('Alt+Shift+J / K', '장평 좁게 / 넓게'),
+             ('Alt+Shift+A / Z', '줄 간격 좁게 / 넓게'), ('Alt+Shift+E / R', '글자 크게 / 작게'),
+             ('Ctrl+B / I / U', '진하게 / 기울임 / 밑줄'), ('Ctrl+Enter', '쪽 나누기 (표 안: 줄 추가)'),
+             ('Ctrl+N, T', '표 만들기'), ('Ctrl+N, I', '그림 넣기'), ('Ctrl+F / Ctrl+H', '찾기 / 찾아 바꾸기'),
+             ('Alt+G', '쪽 찾아가기'), ('F7', '편집 용지'), ('F9', '한자 바꾸기'), ('Ctrl+F10', '문자표')]),
+    ('표 안 (F5로 칸 고른 뒤)', [('M / S', '칸 합치기 / 나누기'), ('W / H', '너비 / 높이 같게'), ('L / C', '테두리 / 배경'),
+                          ('Ctrl+방향키', '칸 크기 조절'), ('Shift+방향키', '칸 범위 늘리기'), ('Alt+Insert / Alt+Delete', '줄·칸 추가 / 지우기')]),
+    ('엑셀', [('Ctrl+1', '셀 서식'), ('Alt+Enter', '셀 안 줄바꿈'), ('F4', '반복 / 절대참조'), ('Ctrl+;', '오늘 날짜'),
+            ('Ctrl+PageUp / Down', '앞 / 뒤 시트'), ('F12', '다른 이름으로 저장')]),
+    ('윈도우', [('윈도우+E', '탐색기'), ('윈도우+D', '바탕화면'), ('윈도우+Shift+S', '화면 캡처'), ('윈도우+V', '클립보드 기록'),
+              ('윈도우+L', '화면 잠금'), ('윈도우+← / →', '창 왼쪽 / 오른쪽 반')]),
+]
+
+BOXN = ('제목', '글상자', '참고', '붙임 상자')
 MARKS = [('노랑', (255, 242, 0)), ('주황', (255, 192, 128)), ('연두', (180, 240, 120)), ('하늘', (150, 220, 255)),
          ('분홍', (255, 170, 210))]
 
@@ -48,6 +64,7 @@ HOTKEYS = [('1', '□'), ('2', '○'), ('3', '-'), ('4', '※'), ('5', '*'), ('T
 
 HELP = {
     '제목': '선택한 줄을 테두리·배경이 있는 제목 상자(표)로',
+    '붙임 상자': '남색 [붙임] 칸 + 위아래 선 제목 (빈 줄에서 누르면 "제목" 자리표시로)',
     '로고 넣기': '등록한 기관 로고 그림을 커서 자리에 (처음 한 번은 그림 파일을 고릅니다)',
     '로고 바꾸기': '로고 그림 파일을 다시 고르기',
     '키워드 서식 넣기': '"네모: 내용" "참고: 제목" "소제목: 개요" "표: 칸 : 칸" 줄들을 □○- · 참고 · 번호 상자 · 표로 한 번에',
@@ -59,7 +76,8 @@ HELP = {
     '반으로 가르기': '지금 칸을 세로로 두 칸으로 나누기',
     '합치고 진하게': '드래그한 칸들을 합치고 바깥 테두리를 진하게 (조직도 상자)',
     '글상자': '선택한 줄을 위아래 굵은 선 회색 상자(표)로. 여러 줄은 한 상자에',
-    '참고': '선택한 줄 앞에 [참고] 칸을 붙여 참고자료 머리로',
+    '참고': '남색 [참고] 칸 + 위아래 선 제목 (빈 줄에서 누르면 "제목" 자리표시로)',
+    '단축키': '한글·엑셀·윈도우 단축키와 이 프로그램 단축키를 한눈에 (한글 문서로 뽑기 가능)',
     '보고자': '오른쪽 정렬로 "작성일 + 부서·이름" 한 줄 넣기 (처음에 한 번 입력)',
     '서식 맞추기': '선택한 줄의 □ ○ - ※ 에 맞춰 글꼴·크기·내어쓰기 다시 적용',
     '끝.': '선택한 글 끝에 두 칸 띄우고 "끝."',
@@ -1407,6 +1425,48 @@ class App:
             return self.logo()
         self.say('로고를 바꿨습니다: ' + os.path.basename(path) + '\n[로고]를 누르면 커서 자리에 들어갑니다.')
 
+    def box_put(self, name, ls, had, trailing):
+        h = self.hwp
+        if name == '제목':
+            h.title_box(' '.join(ls), had, trailing)
+        elif name == '글상자':
+            h.text_box(ls, had, trailing)
+        else:
+            h.ref_box(' '.join(ls), '붙임' if name == '붙임 상자' else '참고', had, trailing)
+        self.say('%s 서식을 넣었습니다. %s되돌리려면 ↶' % (name, '' if had else '"제목"을 고쳐 쓰세요. '))
+
+    def shortcuts(self):
+        own = [('Ctrl+Alt+' + k, n) for k, n in HOTKEYS]
+        groups = [('공문 도우미 (켜 두면 한글에서 바로)', own)] + SHORTCUTS
+        w = tk.Toplevel(self.root)
+        w.title('단축키 모음')
+        w.attributes('-topmost', True)
+        w.configure(bg='white')
+        tk.Label(w, text='단축키 모음', bg=GREEN, fg='white', font=FONT_BIG, pady=4).pack(fill='x')
+        body = tk.Frame(w, bg='white', padx=8, pady=6)
+        body.pack(fill='both', expand=True)
+        for gi, (title, items) in enumerate(groups):
+            col = tk.Frame(body, bg='white')
+            col.grid(row=0 if gi < 3 else 1, column=gi % 3, sticky='nw', padx=6, pady=4)
+            tk.Label(col, text='<%s>' % title, bg='white', fg=GREEN, font=FONT_B, anchor='w').pack(fill='x')
+            for k, n in items:
+                tk.Label(col, text='%s : %s' % (k, n), bg='white', fg=INK, font=FONT, anchor='w').pack(fill='x')
+        tk.Label(w, text='※ 한글 버전에 따라 조금 다를 수 있습니다', bg='white', fg='#777', font=FONT).pack()
+
+        def to_doc():
+            lines = ['단축키 모음', '']
+            for title, items in groups:
+                lines.append('□ ' + title)
+                lines += [' ○ %s : %s' % (k, n) for k, n in items]
+                lines.append('')
+
+            def f():
+                self.hwp.new_doc()
+                self.hwp.insert_at_cursor('\r\n'.join(lines))
+                self.say('새 문서에 단축키 모음을 넣었습니다. 인쇄해서 붙여 두세요.')
+            self.guard(f)
+        self.btn(w, '한글 새 문서로 뽑기 (인쇄용)', to_doc, True).pack(fill='x', padx=8, pady=6)
+
     def put_char(self, c):
         self.guard(lambda: (self.hwp.insert_at_cursor(c), self.say('넣었습니다: ' + c)))
 
@@ -1446,6 +1506,9 @@ class App:
             h.select_paragraph()
             text = h.selected_text()
             if not text.strip():
+                if name in BOXN:  # 빈 줄이면 '제목' 자리표시로 바로 넣기
+                    h.ok().HAction.Run('Cancel')
+                    return self.box_put(name, ['제목'], False, False)
                 return self.say('바꿀 글이 없습니다. 한글에서 글을 드래그해 주세요.', True)
 
         if name == '글 → 표':
@@ -1467,17 +1530,11 @@ class App:
 
         body = text.rstrip('\n')
         tail = text[len(body):]
-        if name in ('제목', '글상자', '참고'):
+        if name in BOXN:
             ls = [T.clean(l) for l in body.split('\n') if l.strip()]
             if not ls:
                 return self.say('바꿀 글이 없습니다.', True)
-            if name == '제목':
-                h.title_box(' '.join(ls), True, bool(tail))
-            elif name == '글상자':
-                h.text_box(ls, True, bool(tail))
-            else:
-                h.ref_box(' '.join(ls), '참고', True, bool(tail))
-            return self.say('%s 서식을 넣었습니다. 되돌리려면 ↶' % name)
+            return self.box_put(name, ls, True, bool(tail))
         if name == '서식 맞추기':
             res = body
         elif name == '끝.':

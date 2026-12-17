@@ -26,8 +26,8 @@ class Hwp:
         self.hwp = None
 
     # ---------- 연결 ----------
-    def connect(self):
-        """실행 중인 한글을 찾아 연결. 없으면 HwpError."""
+    def connect(self, launch=True):
+        """실행 중인 한글을 찾아 연결. 없으면 한글을 새로 켭니다(launch=False면 HwpError)."""
         pythoncom.CoInitialize()
         ctx = pythoncom.CreateBindCtx(0)
         rot = pythoncom.GetRunningObjectTable()
@@ -41,7 +41,19 @@ class Hwp:
                 self.hwp = win32.Dispatch(obj.QueryInterface(pythoncom.IID_IDispatch))
                 return True
         self.hwp = None
-        raise HwpError('열려 있는 한글 문서를 찾지 못했습니다. 한글을 먼저 켜 주세요.')
+        if launch:
+            try:
+                h = win32.Dispatch('HWPFrame.HwpObject')
+                try:
+                    h.XHwpWindows.Item(0).Visible = True
+                except Exception:
+                    pass
+                self.hwp = h
+                self.launched = True
+                return True
+            except Exception:
+                pass
+        raise HwpError('한글을 찾지 못했습니다. 한글을 먼저 켜 주세요.')
 
     def ok(self):
         if self.hwp is None:
@@ -185,7 +197,7 @@ class _Boxes:
         if not h.HAction.Execute('TableCreate', p.HSet):
             raise RuntimeError('표를 만들 수 없는 위치입니다')
 
-    def _cell(self, fill=None, top=0.12, bottom=0.12, left=0.12, right=0.12):
+    def _cell(self, fill=None, top=0.12, bottom=0.12, left=0.12, right=0.12, color=(0, 0, 0)):
         """현재 칸의 테두리(mm, 0이면 없음)와 배경색"""
         h = self.hwp
         h.HAction.Run('TableCellBlock')
@@ -195,7 +207,7 @@ class _Boxes:
             self._set(p, 'BorderType' + side, h.HwpLineType('Solid' if w else 'None'))
             if w:
                 self._set(p, 'BorderWidth' + side, h.HwpLineWidth('%smm' % w))
-                self._set(p, 'BorderColor' + side, h.RGBColor(0, 0, 0))
+                self._set(p, 'BorderColor' + side, h.RGBColor(*color))
         if fill:
             f = p.FillAttr
             self._set(f, 'type', h.BrushType('NullBrush|WinBrush'))
@@ -261,25 +273,26 @@ class _Boxes:
             self.hwp.HAction.Run('BreakPara')
 
     def ref_box(self, text, label='참고', had_block=True, trailing=False, dark=False):
-        """참고 머리: [참고] 작은 테두리 칸 + 굵은 제목. dark=True면 남색 칸에 흰 글(번호 소제목)"""
+        """참고·붙임 머리: 남색 칸(흰 글) + 위아래 남색 선 제목 칸.
+        dark=True(번호 소제목)면 번호 칸 + 밑줄 제목"""
         self.ok()
         self._start(had_block)
+        navy = (31, 56, 100)
+        lw = 10 if dark else 6 + 5 * len(label)
         try:
-            self._table(1, [8 + 5 * len(label)])
-            if dark:
-                _try(lambda: self._cell(fill=(31, 56, 100), top=0.4, bottom=0.4, left=0.4, right=0.4))
-            else:
-                _try(lambda: self._cell(top=0.4, bottom=0.4, left=0.4, right=0.4))
+            self._table(2, [lw, 168 - lw])
+            _try(lambda: self._cell(fill=navy, top=0.4, bottom=0.4, left=0.4, right=0.4, color=navy))
             _try(self._align, True)
-            _try(self._char, '맑은 고딕', 14, True)
-            if dark:
-                _try(lambda: self._cs(TextColor=self.hwp.RGBColor(255, 255, 255)))
-            self._insert(label)
-            self._leave()
             _try(self._char, '맑은 고딕', 15, True)
-            if dark:
-                _try(lambda: self._cs(TextColor=self.hwp.RGBColor(0, 0, 0)))
-            self._insert('  ' + text)
+            _try(lambda: self._cs(TextColor=self.hwp.RGBColor(255, 255, 255)))
+            self._insert(label)
+            self.hwp.HAction.Run('TableRightCell')
+            _try(lambda: self._cell(top=0 if dark else 0.4, bottom=0.4, left=0, right=0, color=navy))
+            _try(self._align, False)
+            _try(self._char, '맑은 고딕', 15, True)
+            _try(lambda: self._cs(TextColor=self.hwp.RGBColor(0, 0, 0)))
+            self._insert(' ' + text)
+            self._leave()
         except Exception:
             _try(self._char, '맑은 고딕', 15, True)
             self._insert('[%s] %s' % (label, text))
