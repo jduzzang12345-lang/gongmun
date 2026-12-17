@@ -1649,6 +1649,83 @@ class _More:
         h.HAction.Run('Cancel')
         h.HAction.Run('MoveDocBegin')
 
+    # ----- 서식 점검: 문서 본문 문단마다 글자모양·문단모양·스타일·쪽모양을 세어 서로 다른 것 찾기 -----
+    def inspect_formats(self, limit=3000):
+        """돌려줌: {항목: {값: [문단 수, 처음 나온 쪽]}} (본문만, 빈 문단 제외)"""
+        h = self.ok()
+        h.HAction.Run('Cancel')
+        h.HAction.Run('MoveDocBegin')
+        lid = h.GetPos()[0]
+        out = {}
+        mm = lambda v: round(int(v) / 283.465)
+
+        def add(k, v, pg):
+            d = out.setdefault(k, {})
+            if v in d:
+                d[v][0] += 1
+            else:
+                d[v] = [1, pg]
+        for _ in range(limit):
+            p = h.GetPos()
+            if p[0] != lid:
+                break
+            h.HAction.Run('MoveParaEnd')
+            empty = h.GetPos()[2] == 0
+            h.HAction.Run('MoveParaBegin')
+            if not empty:
+                k = self._ki()
+                pg = k[0] if k else 0
+                try:
+                    cs = h.HParameterSet.HCharShape
+                    h.HAction.GetDefault('CharShape', cs.HSet)
+                    add('글꼴', str(cs.FaceNameHangul), pg)
+                    add('글자 크기', '%gpt' % (int(cs.Height) / 100), pg)
+                    add('자간', '%d%%' % int(cs.SpacingHangul), pg)
+                    add('장평', '%d%%' % int(cs.RatioHangul), pg)
+                except Exception:
+                    pass
+                try:
+                    ps = h.HParameterSet.HParaShape
+                    h.HAction.GetDefault('ParagraphShape', ps.HSet)
+                    add('줄 간격', '%d%%' % int(ps.LineSpacing) if int(getattr(ps, 'LineSpacingType', 0)) == 0 else '%s(고정)' % ps.LineSpacing, pg)
+                    add('문단 위·아래 간격', '%g/%gpt' % (int(ps.PrevSpacing) / 200, int(ps.NextSpacing) / 200), pg)
+                    add('정렬', {0: '양쪽', 1: '왼쪽', 2: '오른쪽', 3: '가운데', 4: '배분', 5: '나눔'}.get(int(ps.AlignType), str(ps.AlignType)), pg)
+                except Exception:
+                    pass
+                try:
+                    st = h.HParameterSet.HStyle
+                    h.HAction.GetDefault('Style', st.HSet)
+                    add('스타일', (['바탕글', '본문', '개요 1', '개요 2', '개요 3', '개요 4', '개요 5', '개요 6', '개요 7'] + [''] * 99)[int(st.Apply)] or '%d번' % int(st.Apply), pg)
+                except Exception:
+                    pass
+                try:
+                    sd = h.HParameterSet.HSecDef
+                    h.HAction.GetDefault('PageSetup', sd.HSet)
+                    d = sd.PageDef
+                    add('여백(위·아래·왼·오른 mm)', '%d·%d·%d·%d' % (mm(d.TopMargin), mm(d.BottomMargin), mm(d.LeftMargin), mm(d.RightMargin)), pg)
+                    add('용지', '%d×%dmm%s' % (mm(d.PaperWidth), mm(d.PaperHeight), ' 가로' if int(getattr(d, 'Landscape', 0)) else ''), pg)
+                except Exception:
+                    pass
+            before = h.GetPos()[1]
+            h.HAction.Run('MoveNextParaBegin')
+            q = h.GetPos()
+            if q[0] != lid or q[1] <= before:
+                break
+        h.HAction.Run('MoveDocBegin')
+        return out
+
+    def line_spacing_all(self, pct=160):
+        """문서 본문 전체 줄 간격을 pct% 로 (표 안은 그대로 두려면 표 밖에서만 쓰세요)"""
+        h = self.ok()
+        h.HAction.Run('SelectAll')
+        ps = h.HParameterSet.HParaShape
+        h.HAction.GetDefault('ParagraphShape', ps.HSet)
+        _try(setattr, ps, 'LineSpacingType', 0)
+        ps.LineSpacing = pct
+        h.HAction.Execute('ParagraphShape', ps.HSet)
+        h.HAction.Run('Cancel')
+        h.HAction.Run('MoveDocBegin')
+
 for _k, _v in list(vars(_More).items()):
     if callable(_v):
         setattr(Hwp, _k, _v)

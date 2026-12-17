@@ -310,7 +310,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.17-f</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.17-g</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -1327,12 +1327,14 @@ async function ckHwpx(buf){const ents=unzipList(buf);if(ents.some(e=>e.flag&1))t
  for(const m of head.matchAll(/<hh:charPr id="(\d+)"([^>]*)>([\s\S]*?)<\/hh:charPr>/g)){const g=(t,a)=>{const x=m[3].match(new RegExp('<hh:'+t+'\\b[^>]*\\b'+a+'="(-?\\d+)"'));return x?+x[1]:null};
   const h=m[2].match(/height="(\d+)"/);CS[m[1]]={size:h?+h[1]/100:null,sp:g('spacing','hangul')??0,ratio:g('ratio','hangul')??100,face:faces[g('fontRef','hangul')]||null}}
  for(const m of head.matchAll(/<hh:paraPr id="(\d+)"[^>]*>([\s\S]*?)<\/hh:paraPr>/g)){const l=m[2].match(/<hh:lineSpacing type="(\w+)" value="(\d+)"/);PS[m[1]]={line:l&&l[1]==='PERCENT'?+l[2]:null}}
+ const STN={};for(const g of head.matchAll(/<hh:style\b[^>]*>/g)){const id=fAttr(g[0],'id'),nm=fAttr(g[0],'name');if(id!=null&&nm)STN[id]=xun(nm)}const MG=[];
  const secs=ents.filter(e=>/^Contents\/section\d+\.xml$/.test(e.name)).sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));const P=[];
  for(const se of secs){const x=await get(se);const ms=[...x.matchAll(/<hp:p\b[^>]*>/g)];
   ms.forEach((m,k)=>{const a=m.index+m[0].length,nx=k+1<ms.length?ms[k+1].index:x.length,c=x.indexOf('</hp:p>',a),b=c>=0&&c<nx?c:nx,seg=x.slice(a,b);
    const runs=[...seg.matchAll(/<hp:run charPrIDRef="(\d+)"\s*(?:\/>|>([\s\S]*?)<\/hp:run>)/g)].map(r=>[r[1],xun((r[2]||'').replace(/<hp:tab\b[^>]*\/>/g,'\t').replace(/<hp:t>([\s\S]*?)<\/hp:t>|<[^>]+>/g,(q,y)=>y==null?'':y.replace(/<[^>]+>/g,'')))]);
-   P.push(ckPara(runs,CS,PS[fAttr(m[0],'paraPrIDRef')],/<hp:(tbl|pic|container|rect|equation|ole)\b/.test(seg)))})}
- return P}
+   const q=ckPara(runs,CS,PS[fAttr(m[0],'paraPrIDRef')],/<hp:(tbl|pic|container|rect|equation|ole)\b/.test(seg));q.st=STN[fAttr(m[0],'styleIDRef')]||null;P.push(q)})
+  for(const g of x.matchAll(/<hp:margin\b[^>]*>/g)){const a=k=>Math.round(+(fAttr(g[0],k)||0)/283.465);MG.push(`${a('top')}·${a('bottom')}·${a('left')}·${a('right')}`)}}
+ P.meta={margins:MG};return P}
 function ckPara(runs,CS,ps,ctl){const t=runs.map(r=>r[1]).join('');let best=null,bl=-1,sp=null,ratio=null;
  for(const [id,s] of runs){const c=CS[id];if(!c||!s.trim())continue;const n=s.replace(/\s/g,'').length;if(n>bl){bl=n;best=c}
   if(sp==null||c.sp<sp)sp=c.sp;if(ratio==null||c.ratio<ratio)ratio=c.ratio}
@@ -1357,19 +1359,21 @@ async function ckHwp(buf){let get;try{get=cfb(buf)}catch(_){throw new Error('한
  const fh=get('FileHeader');if(!fh)throw new Error('한글(hwp) 파일이 아닙니다');const fl=new DataView(fh.buffer,fh.byteOffset).getUint32(36,true);
  if(fl&2)throw new Error('암호가 걸린 문서입니다');if(fl&4)throw new Error('배포용 문서는 읽을 수 없습니다. 한글에서 HWPX로 저장하거나 PDF로 넣어 주세요');
  const un=async u=>u&&(fl&1)?await inflateLoose(u):u;const di=hRecs(await un(get('DocInfo')));
- const faces=[],CS={},PS={};let fc=0,cc=0,pc=0,nH=null;
+ const faces=[],CS={},PS={},STN=[],MG=[];let fc=0,cc=0,pc=0,nH=null;
  for(const r of di){const v=new DataView(r.d.buffer,r.d.byteOffset,r.d.byteLength);
   if(r.tag===17&&r.d.length>=8)nH=v.getInt32(4,true);
   if(r.tag===19){const n=v.getUint16(1,true);if(nH==null||fc<nH)faces.push(new TextDecoder('utf-16le').decode(r.d.subarray(3,3+2*n)));fc++}
   if(r.tag===21&&r.d.length>=50){CS[cc++]={face:faces[v.getUint16(0,true)]||null,ratio:r.d[14],sp:v.getInt8(21),size:v.getInt32(42,true)/100}}
-  if(r.tag===25&&r.d.length>=28){PS[pc++]={line:(v.getUint32(0,true)&3)===0?v.getInt32(24,true):null}}}
+  if(r.tag===25&&r.d.length>=28){PS[pc++]={line:(v.getUint32(0,true)&3)===0?v.getInt32(24,true):null}}
+  if(r.tag===26&&r.d.length>=2){const n=v.getUint16(0,true);STN.push(new TextDecoder('utf-16le').decode(r.d.subarray(2,2+2*n)))}}
  const P=[];for(let k=0;;k++){const raw=get('Section'+k);if(!raw)break;let cur=null;
   for(const r of hRecs(await un(raw))){const v=new DataView(r.d.buffer,r.d.byteOffset,r.d.byteLength);
-   if(r.tag===66){cur={ps:PS[v.getUint16(8,true)],txt:[],cs:[[0,0]],ctl:false};P.push(cur)}
+   if(r.tag===66){cur={ps:PS[v.getUint16(8,true)],st:r.d.length>10?STN[r.d[10]]:null,txt:[],cs:[[0,0]],ctl:false};P.push(cur)}
+   else if(r.tag===73&&r.d.length>=24){const a=i=>Math.round(v.getUint32(i,true)/283.465);MG.push(`${a(16)}·${a(20)}·${a(8)}·${a(12)}`)}
    else if(r.tag===67&&cur){const n=r.d.length>>1;for(let i=0;i<n;){const c=v.getUint16(2*i,true);
      if(c>=32){cur.txt.push([i,String.fromCharCode(c)]);i++}else if([0,10,13,24,25,26,27,28,29,30,31].includes(c)){if(c===30||c===31)cur.txt.push([i,' ']);else if(c===24)cur.txt.push([i,'-']);i++}else{if(c===9)cur.txt.push([i,'\t']);else cur.ctl=true;i+=8}}}
    else if(r.tag===68&&cur){cur.cs=[];for(let j=0;j+8<=r.d.length;j+=8)cur.cs.push([v.getUint32(j,true),v.getUint32(j+4,true)])}}}
- return P.map(p=>{const runs=p.cs.map(([a,id],j)=>{const b=j+1<p.cs.length?p.cs[j+1][0]:1e9;return [id,(p.txt||[]).filter(([i])=>i>=a&&i<b).map(x=>x[1]).join('')]});return ckPara(runs,CS,p.ps,p.ctl)})}
+ const out=P.map(p=>{const runs=p.cs.map(([a,id],j)=>{const b=j+1<p.cs.length?p.cs[j+1][0]:1e9;return [id,(p.txt||[]).filter(([i])=>i>=a&&i<b).map(x=>x[1]).join('')]});const q=ckPara(runs,CS,p.ps,p.ctl);q.st=p.st||null;return q});out.meta={margins:MG};return out}
 /* pdf (pdf.js를 cdnjs에서 불러 옴) */
 const PDFV='3.11.174',PDFB='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+PDFV+'/';
 const ldScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('PDF 읽기 도구를 불러오지 못했습니다 (인터넷 연결 확인)'));document.head.append(s)});
@@ -1389,6 +1393,7 @@ function ckFixText(P,R){const by={};R.filter(r=>r.fix!=null&&!/순화|괄호/.te
 let CK=null;
 /* ---- 문서 취합 (부서별 문서 → 한 문서, 같은 서식으로 다시 짜기) ---- */
 let GT=[];
+const gtStd=()=>{const e=document.getElementById('gmg');return e?e.value:''};
 const ROMAN=['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'];
 const gtDept=n=>n.replace(/\.[^.]+$/,'').replace(/^\d+[._\-\s]*/,'').replace(/[_\-]+/g,' ').replace(/\s*\(.*?\)\s*/g,' ').trim().slice(0,20)||n;
 function gtBullet(l){return l.replace(/^(\s*)([■◼▣◆❑▪◾☐])\s*/,'$1□ ').replace(/^(\s*)([●◦❍⚪◎ㅇ]|o(?=\s))\s*/,'$1○ ').replace(/^(\s*)([·․∙•▸►–—])\s*/,'$1- ').replace(/^(\s*)-(?=[^\s\d-])/,'$1- ')}
@@ -1410,6 +1415,10 @@ function gtClean(L0,o){const P=L0.map(t=>({t,sp:null}));let t=o.fix?ckFixText(P,
  if(o.sp)L=L.map(l=>{const m=l.match(/^\s*/)[0];return m+l.slice(m.length).replace(/[ \u00a0\u3000]{2,}/g,' ')});
  while(L.length&&!L[0].trim())L.shift();if(o.drop&&L.length)L.shift();while(L.length&&!L[0].trim())L.shift();
  return L.join('\n').replace(/\n{3,}/g,'\n\n').trimEnd()}
+const GTK=[['face','글꼴',v=>v],['size','글자 크기',v=>v+'pt'],['sp','자간',v=>v+'%'],['ratio','장평',v=>v+'%'],['line','줄 간격',v=>v+'%'],['st','스타일',v=>v]];
+function gtProf(g){const pr={};const B=g.P.filter(p=>p.t.trim()&&!p.ctl);for(const [k,n,f] of GTK){const c={};B.forEach(p=>{if(p[k]!=null&&p[k]!=='')c[f(p[k])]=(c[f(p[k])]||0)+1});pr[n]=c}
+ const m=(g.P.meta&&g.P.meta.margins)||[];if(m.length){const c={};m.forEach(x=>c[x]=(c[x]||0)+1);pr['여백']=c}return pr}
+const gtTop=c=>Object.entries(c||{}).sort((a,b)=>b[1]-a[1]);
 function gtMerge(o){let out=o.title?`[제목] ${o.title}\n\n`:'';
  GT.forEach((g,i)=>{const body=gtClean(g.L,o);if(o.head)out+=`${ROMAN[i]||(i+1)+'.'}. ${g.dept}\n`.replace(/(\S)\.\. /,'$1. ');out+=body+'\n\n'});return out.trimEnd()+'\n'}
 /* ---- 기관 양식 (hwpx 한 장을 본보기로 같은 모양의 새 문서 만들기) ---- */
@@ -1633,6 +1642,8 @@ function bizTab(){
  if(s==='gat')body=`<div class="bz2"><div><h4>① 부서에서 받은 문서 고르기 (여러 개 한 번에)</h4><input type="file" id="gfi" multiple accept=".hwpx,.hwp,.pdf,.txt">
   <p class="note">한글(hwpx·hwp)·PDF를 이 기기 안에서만 읽습니다. 부서명은 파일 이름에서 가져오고, 아래에서 고치거나 순서를 바꿀 수 있습니다.</p>
   <div id="glist"></div>
+  <label>여백 기준 <select id="gmg">${[['20·10·20·20','공문 (위20 아래10 좌우20)'],['15·15·20·20','보고서 (위15 아래15 좌우20)'],['10·10·15·15','좁게 (위아래10 좌우15)'],['20·15·30·30','한글 기본 (20 15 30 30)'],['','기준 없음']].map(([v,n])=>`<option value="${v}"${(BZ.gmg??'20·10·20·20')===v?' selected':''}>${n}</option>`).join('')}</select></label>
+  <p class="note">③에서 부서마다 <b>글꼴·글자 크기·자간·장평·줄 간격·스타일·여백</b>을 보여 줍니다. ⚠ = 한 문서 안에서 여러 가지를 썼거나, 다른 부서와 다르거나, 여백이 기준과 다른 것.</p>
   <h4 style="margin-top:10px">② 합치는 방법</h4>
   <label class="wide">취합 문서 제목 <input id="gtt" value="${v('gtt')}" placeholder="예: 2027년 주요업무 추진계획 (과 취합)"></label>
   <label><input type="checkbox" id="gh"${BZ.gh!==0?' checked':''}> 부서마다 소제목(Ⅰ. 부서명)</label>
@@ -1644,7 +1655,7 @@ function bizTab(){
   <div><h4>③ 부서별 검사 결과</h4><div id="gsum" class="ckl"><p class="note">파일을 고르면 부서마다 오타·띄어쓰기·자간·글자 크기 문제를 셉니다.</p></div>
   <div class="note" style="margin-top:8px"><b>왜 틀이 안 깨지나요?</b> 부서 문서를 그대로 복사해 붙이면 부서마다 다른 글꼴·자간·문단 모양이 섞입니다. 여기서는 <b>글만</b> 모아서 이 앱의 공문 서식(□ ○ - 크기·간격)으로 다시 짭니다.<br>
   <b>다음 순서</b> ① [합쳐서 편집 칸으로] → ② 아래 편집 칸에서 확인 → ③ [서식 복사] → 한글 새 문서에 Ctrl+V → ④ 버튼판 [자간 사냥]으로 꼬리 줄 정리<br>
-  · 표·사진은 글로만 옮겨집니다. 표가 많은 문서는 한글 버튼판의 <b>[문서 취합]</b>(파일 그대로 이어 붙이기)을 쓰세요.<br>· 다음부터는 <b>[기관 양식]</b>에 취합 양식을 등록해 부서에 먼저 나눠 주면 훨씬 덜 깨집니다.</div></div></div>`;
+  · 여백은 한글 새 문서에서 정합니다: 버튼판 [여백 기준 맞추기] 또는 한글 [쪽 → 편집 용지(F7)]에서 위 기준 숫자로.<br>· 표는 표로 다시 만들어지고(hwpx), 사진은 빠집니다. 표가 많은 문서는 한글 버튼판의 <b>[문서 취합]</b>(파일 그대로 이어 붙이기)을 쓰세요.<br>· 다음부터는 <b>[기관 양식]</b>에 취합 양식을 등록해 부서에 먼저 나눠 주면 훨씬 덜 깨집니다.</div></div></div>`;
  if(s==='shrink')body=`<div class="bz2"><div><h4>줄일 파일 고르기 (여러 개 가능)</h4><input type="file" id="sfi" multiple accept=".hwpx,.docx,.pptx,.xlsx,.jpg,.jpeg,.png,.hwp">
   <div class="xb"><label>사진 크기 <select id="ssz">${[['1600','보통 (긴 변 1600픽셀)'],['1200','많이 (긴 변 1200픽셀)'],['2400','조금 (긴 변 2400픽셀)']].map(([v,n])=>`<option value="${v}"${(BZ.ssz||'1600')===v?' selected':''}>${n}</option>`).join('')}</select></label></div>
   <p class="note">문서 속 사진을 줄여서 첨부 용량 제한에 맞춥니다. 사진이 문서에 보이는 크기는 그대로이고, 글·표는 바뀌지 않습니다.<br>
@@ -1732,14 +1743,19 @@ function bizTab(){
  if(s==='gat'){const opt=()=>({title:$('#gtt').value.trim(),head:$('#gh').checked,fix:$('#gfx').checked,bul:$('#gbu').checked,sp:$('#gsp').checked,drop:$('#gdr').checked});
   const so=()=>{BZ.gtt=$('#gtt').value;BZ.gh=$('#gh').checked?1:0;BZ.gfx=$('#gfx').checked?1:0;BZ.gbu=$('#gbu').checked?1:0;BZ.gsp=$('#gsp').checked?1:0;BZ.gdr=$('#gdr').checked?1:0;bzSave()};
   ['gtt','gh','gfx','gbu','gsp','gdr'].forEach(k=>$('#'+k).onchange=so);
+  $('#gmg').onchange=()=>{BZ.gmg=$('#gmg').value;bzSave();draw()};
   const draw=()=>{const L=$('#glist'),S=$('#gsum');
    L.innerHTML=GT.length?'<table class="mini" style="width:100%"><tr><th>순서</th><th>부서명</th><th></th></tr>'+GT.map((g,i)=>`<tr><td>${i+1}</td><td><input data-gd="${i}" value="${esc(g.dept)}" style="width:100%"></td><td style="white-space:nowrap"><button class="sm" data-gu="${i}">▲</button><button class="sm" data-gx="${i}">✕</button></td></tr>`).join('')+'</table>':'';
    L.querySelectorAll('[data-gd]').forEach(x=>x.oninput=()=>{GT[+x.dataset.gd].dept=x.value});
    L.querySelectorAll('[data-gu]').forEach(x=>x.onclick=()=>{const i=+x.dataset.gu;if(i>0){[GT[i-1],GT[i]]=[GT[i],GT[i-1]];draw()}});
    L.querySelectorAll('[data-gx]').forEach(x=>x.onclick=()=>{GT.splice(+x.dataset.gx,1);draw()});
+   const std0={};for(const [,n] of GTK){const c={};GT.filter(g=>!g.err).forEach(g=>{const t=gtTop(gtProf(g)[n]);if(t.length)c[t[0][0]]=(c[t[0][0]]||0)+1});const t=gtTop(c);if(t.length>1||GT.length>1)std0[n]=t.length?t[0][0]:null}
    S.innerHTML=GT.length?GT.map(g=>{if(g.err)return `<div class="cki"><b>${esc(g.dept)}</b> <span style="color:#c0392b">${esc(g.err)}</span></div>`;
     const c={};g.R.forEach(r=>c[r.cat]=(c[r.cat]||0)+1);const fx=g.R.filter(r=>r.fix!=null).length;
-    return `<div class="cki"><b>${esc(g.dept)}</b> <small>${esc(g.name)} · ${g.P.filter(p=>p.t.trim()).length}문단</small><br>${g.R.length?Object.entries(c).map(([k,n])=>`<span class="ckc">${esc(k)} ${n}</span>`).join(' ')+` <small>(자동 고침 ${fx}건)</small>`:'<small>찾은 문제 없음</small>'}</div>`}).join(''):'<p class="note">파일을 고르면 부서마다 오타·띄어쓰기·자간·글자 크기 문제를 셉니다.</p>'};
+    const pr=gtProf(g),std=gtStd(),fm=Object.entries(pr).map(([k,c])=>{const t=gtTop(c);if(!t.length)return '';const main=t[0][0],other=t.length>1;
+      const bad=k==='여백'?(std&&t.some(([v])=>v!==std)):(std0[k]&&main!==std0[k]);
+      return `<div style="font-size:.86em${bad||other?';color:#b3541e':''}">${other||bad?'⚠':'✔'} ${k}: ${t.slice(0,4).map(([v,n])=>esc(v)+(t.length>1?` (${n})`:'')).join(', ')}${k==='여백'?' <small>위·아래·왼·오른 mm</small>':''}${bad?(k==='여백'?' ← 기준과 다름':' ← 다른 부서와 다름'):''}</div>`}).join('');
+    return `<div class="cki"><b>${esc(g.dept)}</b> <small>${esc(g.name)} · ${g.P.filter(p=>p.t.trim()).length}문단</small><br>${g.R.length?Object.entries(c).map(([k,n])=>`<span class="ckc">${esc(k)} ${n}</span>`).join(' ')+` <small>(자동 고침 ${fx}건)</small>`:'<small>찾은 문제 없음</small>'}${fm}</div>`}).join(''):'<p class="note">파일을 고르면 부서마다 오타·띄어쓰기·자간·글자 크기 문제를 셉니다.</p>'};
   $('#gfi').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;$('#gsum').innerHTML='<p class="note">읽는 중…</p>';
    for(const f of fs){try{const P=await ckFile(f);let L=null;if(/\.hwpx$/i.test(f.name))try{L=await gtHwpx(await f.arrayBuffer())}catch(_){}GT.push({name:f.name,dept:gtDept(f.name),P,R:ckRun(P),L:L||P.map(p=>p.t)})}catch(er){GT.push({name:f.name,dept:gtDept(f.name),P:[],R:[],err:er.message||String(er)})}}
    e.target.value='';draw();toast(fs.length+'개 문서를 읽었습니다')};

@@ -186,6 +186,8 @@ HELP = {
     '뒤에 붙이기': '선택한 칸마다 뒤에 같은 글을 붙입니다 (예: 명, 원)',
     '칸 안 바꾸기': '선택한 칸 안에서만 글을 찾아 바꿉니다',
     '캡션 넣기': '커서가 있는 표에 캡션(표 번호·제목 자리)을 답니다',
+    '서식 점검': '문서 전체 문단의 글꼴·크기·자간·장평·줄 간격·스타일·여백을 세어 서로 다른 것을 알려 줍니다',
+    '여백 기준': '여백 기준 하나를 골라 문서 전체(모든 구역)를 그 여백으로 맞춥니다',
     '문서 취합': '부서에서 받은 한글 파일 여러 개를 새 문서 하나로 합칩니다 (용지·여백 통일, 부서 소제목, 새 쪽, 자간 정리)',
     '조직도 그리기': '투명 격자표에 칸을 드래그해 합치고 선·다리·색을 입혀 복잡한 조직도를 직접 그립니다',
     '단위 넣기': '표 위 빈 줄에 (단위: 원) 같은 글을 오른쪽 정렬로 넣습니다',
@@ -1775,6 +1777,13 @@ class App:
         tk.Entry(r, textvariable=tv, font=FONT, relief='solid', bd=1).pack(side='left', fill='x', expand=True, padx=4)
         opts = [('head', '부서마다 소제목 (Ⅰ. 부서명)', 1), ('page', '부서마다 새 쪽에서 시작 (빡빡하지 않게)', 1),
                 ('unify', '자간·장평 기본으로 되돌리기 (부서마다 다르게 줄인 간격)', 0), ('hunt', '마지막에 자간 사냥 (꼬리 줄 당기기)', 1)]
+        mr = tk.Frame(w, bg='white')
+        mr.pack(fill='x', padx=6, pady=(4, 0))
+        tk.Label(mr, text='여백 기준', bg='white', fg=INK, font=FONT).pack(side='left')
+        mkeys, mv = self.margin_pick(w)
+        mv.set(c.get('margin', mkeys[0]))
+        ttk.Combobox(mr, textvariable=mv, values=mkeys + ['바꾸지 않음'], state='readonly', font=FONT).pack(side='left', fill='x', expand=True, padx=4)
+        opts += [('line', '본문 줄 간격 160%로 맞추기', 0), ('check', '다 합친 뒤 서식 점검 (글자·문단·스타일·쪽모양)', 1)]
         vs = {}
         for k, t, d in opts:
             vs[k] = tk.IntVar(value=c.get(k, d))
@@ -1784,7 +1793,11 @@ class App:
             if not items:
                 return self.say('먼저 [파일 추가]로 부서 파일을 고르세요.', True)
             o = {k: v.get() for k, v in vs.items()}
-            c.update(o, title=tv.get().strip())
+            mk = mv.get()
+            mvals = None if mk == '바꾸지 않음' else self.margin_values(mk)
+            if mk != '바꾸지 않음' and not mvals:
+                return
+            c.update(o, title=tv.get().strip(), margin=mk)
             save_conf(self.conf)
             its = list(items)
 
@@ -1792,6 +1805,12 @@ class App:
                 h = self.hwp
                 n, bad = h.merge_docs(its, c['title'], bool(o['head']), bool(o['page']))
                 msg = '문서 취합: %d개 파일을 새 문서 하나로 합쳤습니다.' % n
+                if mvals:
+                    _try_call(h.page_setup, *mvals)
+                    msg += '\n여백: 위%g 아래%g 왼%g 오른%g mm (문서 전체)' % tuple(mvals[:4])
+                if o.get('line'):
+                    _try_call(h.line_spacing_all, 160)
+                    msg += '\n줄 간격 160%로 맞췄습니다.'
                 if o['unify']:
                     _try_call(h.unify_spacing)
                     msg += '\n자간·장평을 기본으로 되돌렸습니다.'
@@ -1805,10 +1824,92 @@ class App:
                 if bad:
                     msg += '\n못 넣은 파일: ' + ', '.join(bad)
                 self.say(msg + '\n다음: [문서 검사]로 오타·띄어쓰기를 확인하고 저장하세요.', bool(bad))
+                if o.get('check'):
+                    rep = _try_call(h.inspect_formats)
+                    if rep:
+                        self.inspect_win(rep)
             self.guard(f)
         self.btn(w, '새 문서로 합치기', go, True).pack(fill='x', padx=6, pady=6)
         tk.Label(w, text='※ 원본 파일은 바뀌지 않습니다. 용지·여백은 새 문서 기준으로 맞춰집니다.\n※ 표·사진은 그대로 들어옵니다.',
                  bg='white', fg='#5d7a70', font=FONT, justify='left').pack(anchor='w', padx=6, pady=(0, 6))
+
+    FMT_ORDER = ['용지', '여백(위·아래·왼·오른 mm)', '스타일', '글꼴', '글자 크기', '자간', '장평', '줄 간격', '문단 위·아래 간격', '정렬']
+
+    def format_text(self, rep):
+        lines = []
+        for k in self.FMT_ORDER:
+            d = rep.get(k)
+            if not d:
+                continue
+            items = sorted(d.items(), key=lambda x: -x[1][0])
+            mark = '✔' if len(items) == 1 else '⚠ %d가지' % len(items)
+            lines.append('[%s] %s' % (k, mark))
+            for v, (n, pg) in items[:8]:
+                lines.append('   %s : %d문단%s' % (v, n, (' (처음 %d쪽)' % pg) if pg and len(items) > 1 else ''))
+        if not lines:
+            return '본문 문단을 읽지 못했습니다.'
+        tips = ['', '※ ⚠ 가 붙은 항목이 부서마다 다르게 쓴 서식입니다. 적은 쪽(처음 나온 쪽)을 찾아 고치세요.',
+                '※ 제목·소제목·표는 본문과 크기·글꼴이 다른 게 정상입니다.',
+                '※ 여백이 여러 가지면 [여백 기준 맞추기], 자간이 여러 가지면 [자간0]·[자간 사냥]을 쓰세요.']
+        return '\n'.join(lines + tips)
+
+    def inspect_win(self, rep=None):
+        def f():
+            r = rep if rep is not None else self.hwp.inspect_formats()
+            w = self._win('서식 점검 (글자·문단·스타일·쪽모양)')
+            t = self._text(w, self.format_text(r), 22)
+            t.pack(fill='both', expand=True, padx=6, pady=4)
+            g = tk.Frame(w, bg='white')
+            g.pack(fill='x', padx=6, pady=(0, 6))
+            self.btn(g, '여백 기준 맞추기', self.margin_win, True).pack(side='left', fill='x', expand=True, padx=1)
+            self.btn(g, '결과 복사', lambda: (self.root.clipboard_clear(), self.root.clipboard_append(t.get('1.0', 'end')), self.say('복사했습니다'))).pack(side='left', fill='x', expand=True, padx=1)
+            self.say('서식 점검을 마쳤습니다. ⚠ 표시가 서로 다른 서식입니다.')
+        self.guard(f)
+
+    def margin_pick(self, parent):
+        """여백 기준 고르기 → (위, 아래, 왼, 오른, 머리말, 꼬리말) mm 또는 None"""
+        keys = list(PAPER) + ['직접 입력…']
+        v = tk.StringVar(value=self.conf.get('margin_key', keys[0]))
+        return keys, v
+
+    def margin_values(self, key):
+        if key in PAPER:
+            return PAPER[key]
+        t = simpledialog.askstring('여백 직접 입력', '위 아래 왼쪽 오른쪽 머리말 꼬리말 (mm, 띄어 쓰기)',
+                                   initialvalue=self.conf.get('margin_custom', '20 10 20 20 10 10'), parent=self.root)
+        if not t:
+            return None
+        try:
+            v = [float(x) for x in t.replace(',', ' ').split()]
+            if len(v) == 4:
+                v += [10, 10]
+            assert len(v) == 6
+        except Exception:
+            self.say('숫자 6개(또는 4개)를 띄어 써 주세요. 예: 20 10 20 20 10 10', True)
+            return None
+        self.conf['margin_custom'] = t
+        save_conf(self.conf)
+        return tuple(v)
+
+    def margin_win(self):
+        w = self._win('여백 기준 맞추기 (문서 전체)')
+        keys, v = self.margin_pick(w)
+        tk.Label(w, text='하나의 기준을 고르면 문서 전체(모든 구역)를 그 여백으로 맞춥니다.', bg='white', fg=INK, font=FONT).pack(anchor='w', padx=6, pady=4)
+        ttk.Combobox(w, textvariable=v, values=keys, state='readonly', font=FONT).pack(fill='x', padx=6)
+
+        def go():
+            vals = self.margin_values(v.get())
+            if not vals:
+                return
+            self.conf['margin_key'] = v.get()
+            save_conf(self.conf)
+
+            def f():
+                self.hwp.page_setup(*vals)
+                self.say('여백을 위%g 아래%g 왼%g 오른%g mm 로 맞췄습니다 (문서 전체)' % vals[:4])
+            self.guard(f)
+            w.destroy()
+        self.btn(w, '맞추기', go, True).pack(fill='x', padx=6, pady=6)
 
     def unit_line(self):
         t = simpledialog.askstring('단위 넣기', '표 위 빈 줄에 커서를 두고 단위를 적으세요', initialvalue=self.conf.get('unit', '(단위: 원)'), parent=self.root)
