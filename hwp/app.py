@@ -82,6 +82,8 @@ HELP = {
     '순서도': '계획 수립 ▶ 의견 수렴 ▶ … 추진 절차 표를 커서 자리에',
     '행사계획표': '행사명·일시·장소·대상·내용·예산 표를 커서 자리에',
     '보고자 칸': '보고자·과장·팀장·담당 결재 칸 표를 커서 자리에',
+    '조직도': '들여쓴 조직 목록을 드래그하고 누르면 조직도 표로 (맨 위 남색, 부서 하늘색, 팀은 아래로)',
+    '조직도 예시': '커서 자리에 조직 목록 예시를 넣기 (드래그해서 [조직도]로 연습)',
     '로고 넣기': '등록한 기관 로고 그림을 커서 자리에 (처음 한 번은 그림 파일을 고릅니다)',
     '로고 바꾸기': '로고 그림 파일을 다시 고르기',
     '키워드 서식 넣기': '"네모: 내용" "참고: 제목" "소제목: 개요" "표: 칸 : 칸" 줄들을 □○- · 참고 · 번호 상자 · 표로 한 번에',
@@ -1483,6 +1485,26 @@ class App:
                 self.say('새 문서에 단축키 모음을 넣었습니다. 인쇄해서 붙여 두세요.')
             self.guard(f)
         self.btn(w, '한글 새 문서로 뽑기 (인쇄용)', to_doc, True).pack(fill='x', padx=8, pady=6)
+
+    def org(self):
+        def f():
+            h = self.hwp
+            t = h.selected_text()
+            if not t.strip():
+                return self.say('조직 목록을 드래그해 주세요. 예:\n○○시청\n  기획조정실\n    기획팀\n  행정지원과\n    총무팀\n(아래 단계는 두 칸 들여쓰기) · [조직도 예시]로 연습', True)
+            res = T.org_parse(t)
+            if not res:
+                return self.say('조직을 읽지 못했습니다.', True)
+            top, cols = res
+            h.org_table(T.org_rows(top, cols), True)
+            self.say('조직도 표를 만들었습니다 (부서 %d개). 칸 글은 한글에서 고치세요.\n되돌리려면 ↶' % len(cols))
+        self.guard(f)
+
+    ORG_EXAMPLE = '○○시청\n  기획조정실\n    기획팀\n    예산팀\n  행정지원과\n    총무팀\n    인사팀\n  정보화담당관\n    정보기획팀\n'
+
+    def org_example(self):
+        self.guard(lambda: (self.hwp.insert_at_cursor(self.ORG_EXAMPLE),
+                            self.say('예시를 넣었습니다. 이 줄들을 드래그하고 [조직도]를 누르세요.')))
 
     def preset(self, name):
         def f():

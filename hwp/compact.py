@@ -346,7 +346,8 @@ class Compact:
         self.rows(f, r, [('표지', a.cover, 2, '표지', 'green')] +
                   [(n.replace('행사계획표', '행사\n계획표').replace('보고자 칸', '보고자\n칸'), (lambda n=n: a.preset(n)), 1, n, 'light')
                    for n in ['진행표', '일정표', '순서도', '행사계획표']] +
-                  [('보고자 칸', lambda: a.preset('보고자 칸'), 2, '보고자 칸', 'light')])
+                  [('보고자 칸', lambda: a.preset('보고자 칸'), 2, '보고자 칸', 'light'),
+                   ('조직도', a.org, 2, '조직도', 'green'), ('조직도\n예시', a.org_example, 2, '조직도 예시', 'light')])
 
     def p_table(self, f):
         a = self.a
@@ -485,6 +486,7 @@ class Compact:
         r = self.head(f, r, '연습·양식·용량')
         self.rows(f, r, [
             ('실습 예제 문서', a.practice, 6, '실습 예제', 'green'),
+            ('조직도', a.org, 3, '조직도', 'green'), ('조직도 예시', a.org_example, 3, '조직도 예시', 'light'),
             ('양식 등록', a.form_register, 3, None, 'light'), ('→ 양식 문서', a.form_make, 3, '선택한 글 → 양식 문서', 'light'),
             ('용량 줄이기', a.shrink_current, 3, '지금 문서 줄이기', 'light'),
             ('파일 골라', a.shrink_pick, 3, '용량 줄이기', 'light'),

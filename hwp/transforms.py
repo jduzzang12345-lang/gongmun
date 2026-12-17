@@ -812,3 +812,40 @@ TOOLS['맨앞 어절 빼기'] = (map_lines(drop_first), '줄마다 맨 앞 낱�
 TOOLS['맨뒤 어절 빼기'] = (map_lines(drop_last), '줄마다 맨 뒤 낱말 하나 지우기', None)
 TOOLS['무작위 정렬'] = (shuffle_lines, '줄 순서를 섞기 (추첨·조 편성)', None)
 TOOLS['키워드 → 개조식'] = (kw_text, '"네모: 내용" "동그라미: 내용" → □ ○ - (한글에서는 [키워드 서식])', 'auto')
+
+
+# ---------- 조직도: 들여쓴 목록 → (맨 위, [(부서, [팀…])]) ----------
+def org_parse(s):
+    """두 칸(또는 탭) 들여쓰기로 단계. 셋째 단계 아래는 '팀(가, 나)' 처럼 괄호로 붙임"""
+    root = {'t': '', 'k': []}
+    st = [(root, -1)]
+    for l in s.split('\n'):
+        if not l.strip():
+            continue
+        d = len(l.replace('\t', '  ')) - len(l.replace('\t', '  ').lstrip())
+        d //= 2
+        n = {'t': strip(l.strip().lstrip('-*·•').strip()), 'k': []}
+        while len(st) > 1 and st[-1][1] >= d:
+            st.pop()
+        st[-1][0]['k'].append(n)
+        st.append((n, d))
+    if not root['k']:
+        return None
+    top = root['k'][0]
+    if not top['k'] and len(root['k']) > 1:  # 들여쓰기 없이 여러 줄이면 첫 줄 아래 모두
+        top = {'t': root['k'][0]['t'], 'k': root['k'][1:]}
+
+    def flat(n):
+        return n['t'] + (' (' + ', '.join(flat(x) for x in n['k']) + ')' if n['k'] else '')
+    return top['t'], [(k['t'], [flat(g) for g in k['k']]) for k in top['k']]
+
+
+def org_rows(top, cols):
+    n = max(1, len(cols))
+    depth = max([len(g) for _, g in cols] + [0])
+    rows = [[top] + [''] * (n - 1)]
+    if cols:
+        rows.append([k for k, _ in cols])
+        for r in range(depth):
+            rows.append([g[r] if r < len(g) else '' for _, g in cols])
+    return rows

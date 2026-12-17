@@ -934,6 +934,68 @@ class _Extra:
         _try(self._char, '휴먼명조', 15, False)
         h.HAction.Run('BreakPage')
 
+    def _row_block(self, n):
+        h = self.hwp
+        h.HAction.Run('TableColBegin')
+        h.HAction.Run('TableCellBlock')
+        h.HAction.Run('TableCellBlockExtend')
+        for _ in range(n - 1):
+            h.HAction.Run('TableRightCell')
+
+    def _fill_block(self, rgb):
+        h = self.hwp
+        p = h.HParameterSet.HCellBorderFill
+        h.HAction.GetDefault('CellBorderFill', p.HSet)
+        f = p.FillAttr
+        self._set(f, 'type', h.BrushType('NullBrush|WinBrush'))
+        self._set(f, 'WinBrushFaceColor', h.RGBColor(*rgb))
+        self._set(f, 'WinBrushFaceStyle', h.HatchStyle('None'))
+        self._set(f, 'WindowsBrush', 1)
+        h.HAction.Execute('CellBorderFill', p.HSet)
+
+    def org_table(self, rows, had_block=True):
+        """조직도 표: 맨 위 줄은 합쳐서 남색·흰 글, 둘째 줄(부서) 하늘색, 아래는 팀. 모두 가운데."""
+        h = self.ok()
+        n = len(rows[0])
+        self.text_to_table(rows, had_block)
+        # 표 전체 가운데·세로 가운데
+        _try(lambda: (self._in_table_block(True), h.HAction.Run('TableVAlignCenter'), h.HAction.Run('Cancel')))
+        _try(self.cell_align, 'center', True)
+        h.HAction.Run('Cancel')
+        # 첫 칸으로
+        for _ in range(len(rows)):
+            h.HAction.Run('TableUpperCell')
+        h.HAction.Run('TableColBegin')
+        # 맨 위 줄: 합치기 + 남색 + 흰 글
+        if n > 1:
+            _try(self._row_block, n)
+            _try(h.HAction.Run, 'TableMergeCell')
+            h.HAction.Run('Cancel')
+        _try(lambda: self._cell(fill=(31, 56, 100), top=0.4, bottom=0.4, left=0.4, right=0.4, color=(31, 56, 100)))
+        h.HAction.Run('TableCellBlock')
+        _try(lambda: self._cs(TextColor=h.RGBColor(255, 255, 255), Bold=1, size_delta=2))
+        h.HAction.Run('Cancel')
+        # 둘째 줄: 부서
+        if len(rows) > 1:
+            h.HAction.Run('TableLowerCell')
+            _try(self._row_block, n)
+            _try(self._fill_block, (219, 229, 241))
+            _try(lambda: self._cs(Bold=1, TextColor=h.RGBColor(0, 0, 0)))
+            h.HAction.Run('Cancel')
+            if len(rows) > 2:  # 셋째 줄부터는 보통 글·흰 배경
+                h.HAction.Run('TableLowerCell')
+                h.HAction.Run('TableColBegin')
+                h.HAction.Run('TableCellBlock')
+                h.HAction.Run('TableCellBlockExtend')
+                for _ in range(len(rows) - 3):
+                    h.HAction.Run('TableLowerCell')
+                for _ in range(n - 1):
+                    h.HAction.Run('TableRightCell')
+                _try(self._fill_block, (255, 255, 255))
+                _try(lambda: self._cs(Bold=0, TextColor=h.RGBColor(0, 0, 0)))
+                h.HAction.Run('Cancel')
+        self._leave()
+
     def text_to_table(self, rows, had_block=True):
         """글(줄·칸 목록)을 지운 자리에 공문식 표로 넣기"""
         h = self.ok()
