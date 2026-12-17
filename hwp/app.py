@@ -48,6 +48,8 @@ HOTKEYS = [('1', '□'), ('2', '○'), ('3', '-'), ('4', '※'), ('5', '*'), ('T
 
 HELP = {
     '제목': '선택한 줄을 테두리·배경이 있는 제목 상자(표)로',
+    '로고 넣기': '등록한 기관 로고 그림을 커서 자리에 (처음 한 번은 그림 파일을 고릅니다)',
+    '로고 바꾸기': '로고 그림 파일을 다시 고르기',
     '키워드 서식 넣기': '"네모: 내용" "참고: 제목" "소제목: 개요" "표: 칸 : 칸" 줄들을 □○- · 참고 · 번호 상자 · 표로 한 번에',
     '키워드 예제': '커서 자리에 키워드 예제 줄을 넣기 (드래그해서 [키워드 서식 넣기]로 연습)',
     '자간 −1': '글자 사이를 1% 좁게 (줄이 한 글자 넘칠 때)',
@@ -1387,6 +1389,23 @@ class App:
             save_conf(self.conf)
             self.say('간단 버튼판으로 바꿨습니다. 버튼에 마우스를 올리면 설명이 나옵니다.' if mode == 'compact'
                      else '자세한 화면입니다. 위의 [간단]을 누르면 버튼판으로 돌아갑니다.')
+
+    def logo(self):
+        path = self.conf.get('logo')
+        if not path or not os.path.exists(path):
+            return self.logo_change(insert=True)
+        self.guard(lambda: (self.hwp.insert_picture(path), self.say('로고를 넣었습니다. 크기는 그림 모서리를 끌어 맞추세요.')))
+
+    def logo_change(self, insert=False):
+        path = filedialog.askopenfilename(parent=self.root, title='기관 로고 그림 고르기',
+                                          filetypes=[('그림', '*.png *.jpg *.jpeg *.gif *.bmp'), ('모든 파일', '*.*')])
+        if not path:
+            return
+        self.conf['logo'] = path
+        save_conf(self.conf)
+        if insert:
+            return self.logo()
+        self.say('로고를 바꿨습니다: ' + os.path.basename(path) + '\n[로고]를 누르면 커서 자리에 들어갑니다.')
 
     def put_char(self, c):
         self.guard(lambda: (self.hwp.insert_at_cursor(c), self.say('넣었습니다: ' + c)))

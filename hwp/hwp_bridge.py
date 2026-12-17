@@ -140,6 +140,13 @@ class Hwp:
             if i < len(lines) - 1 or trailing:
                 h.HAction.Run('BreakPara')
 
+    def insert_picture(self, path):
+        """커서 자리에 그림(로고) 넣기 — 문서 안에 포함, 원래 크기"""
+        h = self.ok()
+        if not h.InsertPicture(path, True, 0):
+            raise RuntimeError('그림을 넣지 못했습니다: ' + path)
+        _try(h.HAction.Run, 'Cancel')
+
     def insert_at_cursor(self, text):
         self.ok()
         self._insert(text)

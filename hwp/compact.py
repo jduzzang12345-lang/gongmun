@@ -13,13 +13,112 @@ INK = '#1d2b28'
 GREEN = '#00463c'
 LIME = '#e6f5c8'
 LINE = '#9aa5a2'
+CORAL = '#e0533d'
 F1 = ('맑은 고딕', 9, 'bold')
 F2 = ('맑은 고딕', 8, 'bold')
 FBIG = ('맑은 고딕', 12, 'bold')
 
 # 아래쪽 탭 고르기: (이름, 그림 글자)
-PAGES = [('블록', '가'), ('문서', '□'), ('표', '▦'), ('표세부', '⊞'), ('글자', 'Aa'),
-         ('문자', '※'), ('업무', '✎'), ('엑셀', 'X'), ('AI', '✦'), ('자세히', '☰')]
+PAGES = [('표', '▦'), ('표세부', '⊞'), ('블록', '가'), ('글자', 'Aa'), ('문자', '※'),
+         ('문서', '□'), ('업무', '✎'), ('엑셀', 'X'), ('AI', '✦'), ('자세히', '☰')]
+
+
+# ---------- 그림 단추 그리기 (w, h = 단추 크기) ----------
+def _frame(w, h):
+    return w * .2, h * .2, w * .8, h * .8
+
+
+def draw_border(spec):
+    """표 모양 미리보기: (위, 아래, 왼, 오른, 안가로, 안세로) — None 그대로(회색), 0 없음, 음수 점선, 'D' 두 줄"""
+    def d(cv, w, h):
+        x0, y0, x1, y1 = _frame(w, h)
+        xs = [x0 + (x1 - x0) * k / 3 for k in (1, 2)]
+        ys = [y0 + (y1 - y0) * k / 3 for k in (1, 2)]
+        segs = [(spec[0], [(x0, y0, x1, y0)]), (spec[1], [(x0, y1, x1, y1)]), (spec[2], [(x0, y0, x0, y1)]),
+                (spec[3], [(x1, y0, x1, y1)]), (spec[4], [(x0, y, x1, y) for y in ys]),
+                (spec[5], [(x, y0, x, y1) for x in xs])]
+        for v, ls in segs:
+            for (a, b, c, e) in ls:
+                if v is None:
+                    cv.create_line(a, b, c, e, fill='#c3cac8')
+                elif v == 0:
+                    cv.create_line(a, b, c, e, fill='#e3e7e6', dash=(1, 3))
+                elif v == 'D':
+                    o = 2 if b == e else 0
+                    p = 2 if a == c else 0
+                    cv.create_line(a - p, b - o, c - p, e - o, fill=INK)
+                    cv.create_line(a + p, b + o, c + p, e + o, fill=INK)
+                else:
+                    cv.create_line(a, b, c, e, fill=INK, width=1 if abs(v) < .3 else (2 if abs(v) < .6 else 3),
+                                   dash=(2, 2) if v < 0 else None)
+    return d
+
+
+def draw_valign(where):
+    def d(cv, w, h):
+        x0, y0, x1, y1 = _frame(w, h)
+        cv.create_rectangle(x0, y0, x1, y1, outline=INK)
+        y = {'top': y0 + 4, 'center': (y0 + y1) / 2, 'bottom': y1 - 4}[where]
+        cv.create_line(x0 + 4, y, x1 - 4, y, fill=GREEN, width=3)
+    return d
+
+
+def draw_align(where):
+    def d(cv, w, h):
+        x0, y0, x1, y1 = w * .18, h * .22, w * .82, h * .78
+        for i, k in enumerate((1, .6, 1, .7)):
+            ln = (x1 - x0) * (1 if where == 'justify' else k)
+            y = y0 + (y1 - y0) * i / 3
+            a = {'left': x0, 'right': x1 - ln, 'center': (x0 + x1 - ln) / 2, 'justify': x0}[where]
+            cv.create_line(a, y, a + ln, y, fill=INK, width=2)
+    return d
+
+
+def draw_box(rgb, width):
+    def d(cv, w, h):
+        x0, y0, x1, y1 = _frame(w, h)
+        cv.create_rectangle(x0, y0, x1, y1, outline=hexc(rgb), width=2 if width < .6 else 3)
+    return d
+
+
+def draw_table_op(kind):
+    """줄·칸 더하기·지우기, 합치기·나누기 그림"""
+    def d(cv, w, h):
+        x0, y0, x1, y1 = _frame(w, h)
+        xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
+        hl = {'row_up': (x0, y0, x1, ym), 'row_dn': (x0, ym, x1, y1), 'col_l': (x0, y0, xm, y1),
+              'col_r': (xm, y0, x1, y1), 'row_del': (x0, ym, x1, y1), 'col_del': (xm, y0, x1, y1)}.get(kind)
+        if hl:
+            cv.create_rectangle(*hl, fill='#cfe8a8' if 'del' not in kind else '#ffd0c8', outline='')
+        if kind == 'merge':
+            cv.create_rectangle(x0, y0, x1, y1, fill='#cfe8a8', outline=INK)
+            cv.create_text(xm, ym, text='합', font=F2, fill=INK)
+            return
+        cv.create_rectangle(x0, y0, x1, y1, outline=INK)
+        if kind in ('split', 'half'):
+            cv.create_line(xm, y0, xm, y1, fill=CORAL, width=2, dash=(3, 2))
+            if kind == 'split':
+                cv.create_line(x0, ym, x1, ym, fill=CORAL, width=2, dash=(3, 2))
+            return
+        if kind in ('same_w', 'same_h'):
+            if kind == 'same_w':
+                for k in (1, 2):
+                    x = x0 + (x1 - x0) * k / 3
+                    cv.create_line(x, y0, x, y1, fill=INK)
+                cv.create_text(xm, y1 + 5, text='↔', font=F2, fill=GREEN)
+            else:
+                for k in (1, 2):
+                    y = y0 + (y1 - y0) * k / 3
+                    cv.create_line(x0, y, x1, y, fill=INK)
+                cv.create_text(x1 + 5, ym, text='↕', font=F2, fill=GREEN)
+            return
+        cv.create_line(xm, y0, xm, y1, fill=INK)
+        cv.create_line(x0, ym, x1, ym, fill=INK)
+        mark = '×' if 'del' in kind else '+'
+        cx, cy = {'row_up': (xm, y0 + (ym - y0) / 2), 'row_dn': (xm, ym + (y1 - ym) / 2), 'col_l': (x0 + (xm - x0) / 2, ym),
+                  'col_r': (xm + (x1 - xm) / 2, ym), 'row_del': (xm, ym + (y1 - ym) / 2), 'col_del': (xm + (x1 - xm) / 2, ym)}[kind]
+        cv.create_text(cx, cy, text=mark, font=('맑은 고딕', 10, 'bold'), fill=CORAL if mark == '×' else GREEN)
+    return d
 
 BORDER_SHORT = {'격자': '격자', '바깥 굵게': '바깥\n굵게', '공문식': '공문식', '위아래만': '위아래',
                 '가로선만': '가로선', '점선 안쪽': '점선', '없음': '선\n없음', '겉 진하게 속 연하게': '겉진\n속연',
@@ -82,7 +181,7 @@ class Compact:
                                        'AI': 'ai'}[n])(f)
                 self.pages[n] = f
         self.cur = None
-        self.show(app.conf.get('page', '블록') if app.conf.get('page') in self.pages else '블록')
+        self.show(app.conf.get('page', '표') if app.conf.get('page') in self.pages else '표')
 
     # ---------- 공통 ----------
     def show(self, name):
@@ -126,6 +225,38 @@ class Compact:
         l.bind('<Leave>', leave)
         l.bind('<Button-1>', click)
         return l
+
+    def itile(self, g, r, c, draw, cmd, key, span=1):
+        """그림 단추"""
+        cv = tk.Canvas(g, height=30, width=10, bg='white', highlightthickness=1, highlightbackground=LINE,
+                       cursor='hand2', bd=0)
+        cv.grid(row=r, column=c, columnspan=span, sticky='nsew', padx=1, pady=1)
+
+        def paint(e=None):
+            cv.delete('all')
+            draw(cv, cv.winfo_width(), cv.winfo_height())
+        d = self.a.desc(key)
+
+        def enter(e):
+            cv.configure(bg=LIME, highlightbackground=GREEN)
+            self.a.say('%s: %s' % (key, d) if d else key, hover=True)
+
+        def click(e):
+            cv.configure(bg='#c9e79a')
+            cv.after(120, lambda: cv.configure(bg=LIME))
+            cmd()
+        cv.bind('<Configure>', paint)
+        cv.bind('<Enter>', enter)
+        cv.bind('<Leave>', lambda e: cv.configure(bg='white', highlightbackground=LINE))
+        cv.bind('<Button-1>', click)
+        return cv
+
+    def icons(self, f, r, items, cols=None):
+        """items: [(그림, 동작, key)] 를 6칸씩. 돌려줌: 다음 줄"""
+        cols = cols or self.COLS
+        for i, (dr, cmd, key) in enumerate(items):
+            self.itile(f, r + i // cols, i % cols, dr, cmd, key)
+        return r + (len(items) + cols - 1) // cols
 
     def rows(self, f, start, items, style='dark'):
         """items: [(글, 동작, 칸수, key, style|None)] 를 6칸씩 채워 넣기. 돌려줌: 다음 줄 번호"""
@@ -173,7 +304,8 @@ class Compact:
             ('섞기', run('무작위 정렬'), 2, '무작위 정렬'),
         ])
         for i, (n, rgb) in enumerate(MARKS):
-            self.tile(f, r, i, '형광', lambda rgb=rgb, n=n: a.mark(rgb, n), bg=hexc(rgb), fg=INK, key='형광 ' + n)
+            self.tile(f, r, i, '가', lambda rgb=rgb, n=n: a.mark(rgb, n), bg=hexc(rgb), fg=INK, key='형광 ' + n,
+                      font=('맑은 고딕', 11, 'bold'))
         self.tile(f, r, 5, '형광\n지움', lambda: a.mark(None, '지우기'), style='light', key='형광 지우기')
         r = self.rows(f, r + 1, [
             ('빈줄\n삭제', run('빈 줄 없애기'), 1, '빈 줄 없애기'), ('중복\n삭제', run('중복 줄 제거'), 1, '중복 줄 제거'),
@@ -191,14 +323,15 @@ class Compact:
         r = self.rows(f, 1, [
             ('제목', run('제목'), 2, None, 'green'), ('Ⅰ 소제목', run('Ⅰ 소제목'), 2), ('글상자', run('글상자'), 2, None, 'green'),
             ('참고', run('참고'), 2), ('붙임', run('붙임'), 2), ('끝.', run('끝.'), 2),
-            ('보고자', run('보고자'), 2), ('서식맞춤', run('서식 맞추기'), 2, '서식 맞추기'), ('특수문자', a.special, 2),
+            ('보고자', run('보고자'), 2), ('서식맞춤', run('서식 맞추기'), 2, '서식 맞추기'), ('로고', a.logo, 1, '로고 넣기'),
+            ('로고\n바꾸기', a.logo_change, 1, '로고 바꾸기', 'light'),
             ('( )', run('( ) 괄호'), 1, '( ) 괄호'), ('「 」', run('「 」')), ('『 』', run('『 』')),
             ('작은\n괄호', lambda: a.emph('small'), 1, '작은 괄호'), ('굵은\n괄호', lambda: a.emph('bold'), 1, '굵은 괄호'),
             ('노랑\n강조', lambda: a.emph('mark'), 1, '노랑 강조', None, {'bg': '#fff2a8', 'fg': INK}),
         ])
         r = self.head(f, r, '선택한 글 계산·분석')
         dates = ['공문 날짜', '날짜 2026-01-01', '날짜 2026년 1월 1일', '날짜 요일 빼기', "날짜 '26. 1. 1."]
-        self.rows(f, r, [
+        r = self.rows(f, r, [
             ('증감\n분석', run('증감 분석'), 1, '증감 분석'), ('산출\n근거', run('산출근거'), 1, '산출근거'),
             ('음수\n→△', run('음수 → △'), 1, '음수 → △'), ('▲▼', run('증감 ▲▼'), 1, '증감 ▲▼'),
             ('%\n분석', run('퍼센트 분석'), 1, '퍼센트 분석'), ('직제순', run('직제순 정렬'), 1, '직제순 정렬'),
@@ -206,6 +339,9 @@ class Compact:
             ('개수\n세기', run('개수 세기'), 1, '개수 세기'),
             ('날짜 ▾', lambda: self.popup([(n, run(n)) for n in dates]), 2, '날짜 형식'),
         ])
+        r = self.head(f, r, '자주 쓰는 기호 (누르면 커서 자리에)')
+        for k, ch in enumerate('※∼·ㆍ→「」『』○◦▶△▲'):
+            self.tile(f, r + k // 6, k % 6, ch, lambda c=ch: a.put_char(c), style='light', font=('맑은 고딕', 11), key='문자 ' + ch)
 
     def p_table(self, f):
         a = self.a
@@ -213,21 +349,27 @@ class Compact:
         self.whole_l = self.tile(f, r, 0, '', self.toggle_whole, 6, 'light', key='표 전체')
         self._whole_show()
         r += 1
-        items = [(BORDER_SHORT.get(k, k), (lambda k=k: a.tbl('table_border', k, '테두리: ' + k, a.whole.get())), 1, k, 'light')
-                 for k in BORDERS]
-        r = self.rows(f, r, items)
+        r = self.icons(f, r, [(draw_border(v), (lambda k=k: a.tbl('table_border', k, '테두리: ' + k, a.whole.get())), k)
+                              for k, v in BORDERS.items()])
         r = self.head(f, r, '칸 계산 (표에서 ↘ 드래그)')
         items = [(s, (lambda n=n: a.cell_op(n)), 1, n, 'green' if n in ('곱', '합계 ↓') else 'light') for n, s in CELL_SHORT]
         items.append(('증감\n▾', lambda: self.popup([('%s   %s' % (n, d), (lambda n=n: a.cell_op('표 증감', n)))
                                                     for n, d in C.DELTA_MODES.items()]), 1, '표 증감', 'light'))
         r = self.rows(f, r, items)
         r = self.head(f, r, '칸 글')
+        r = self.icons(f, r, [
+            (draw_valign('top'), lambda: a.tbl('cell_valign', 'top', '세로 정렬: 위', False), '상단'),
+            (draw_valign('center'), lambda: a.tbl('cell_valign', 'center', '세로 정렬: 가운데', False), '중단'),
+            (draw_valign('bottom'), lambda: a.tbl('cell_valign', 'bottom', '세로 정렬: 아래', False), '하단'),
+            (draw_align('left'), lambda: a.tbl('cell_align', 'left', '칸 글자: 왼쪽', False), '칸 왼쪽'),
+            (draw_align('center'), lambda: a.tbl('cell_align', 'center', '칸 글자: 가운데', False), '칸 가운데'),
+            (draw_align('right'), lambda: a.tbl('cell_align', 'right', '칸 글자: 오른쪽', False), '칸 오른쪽')])
         self.rows(f, r, [
-            ('상단', lambda: a.tbl('cell_valign', 'top', '세로 정렬: 위', False)),
-            ('중단', lambda: a.tbl('cell_valign', 'center', '세로 정렬: 가운데', False)),
-            ('하단', lambda: a.tbl('cell_valign', 'bottom', '세로 정렬: 아래', False)),
             ('한줄', lambda: a.one_line(False)), ('한줄\n취소', lambda: a.one_line(True), 1, '한줄 취소'),
             ('캡션', lambda: a.hw('caption', '캡션을 넣었습니다. 캡션 글을 고쳐 쓰세요.'), 1, '캡션 넣기'),
+            ('굵게', lambda: a.tbl('cell_font', True, '칸 글자: 굵게', False)),
+            ('보통', lambda: a.tbl('cell_font', False, '칸 글자: 보통', False)),
+            ('표밖', lambda: a.do_act('CloseEx', '밖으로 나왔습니다'), 1, '표 밖으로'),
             ('앞붙임', lambda: a.cell_op('앞에 붙이기'), 2, '앞에 붙이기'),
             ('뒤붙임', lambda: a.cell_op('뒤에 붙이기'), 2, '뒤에 붙이기'),
             ('칸 바꾸기', lambda: a.cell_op('칸 안 바꾸기'), 2, '칸 안 바꾸기'),
@@ -247,31 +389,24 @@ class Compact:
         r = self.head(f, r, '칸 배경 (선택한 칸)')
         fills = [(n, rgb) for n, rgb in a.FILLS] + [('없음', None)]
         for i, (n, rgb) in enumerate(fills):
-            self.tile(f, r + i // 6, i % 6, n, lambda rgb=rgb, n=n: a.tbl('cell_fill', rgb, '배경색: ' + n, False),
-                      style='light', bg=hexc(rgb) if rgb else 'white', fg=INK, key='배경 ' + n)
+            self.tile(f, r + i // 6, i % 6, '가' if rgb else '없음', lambda rgb=rgb, n=n: a.tbl('cell_fill', rgb, '배경색: ' + n, False),
+                      style='light', bg=hexc(rgb) if rgb else 'white', fg=INK, key='배경 ' + n, font=('맑은 고딕', 11, 'bold') if rgb else F2)
         r += (len(fills) + 5) // 6
-        r = self.head(f, r, '칸 글자 · 테두리 박스')
-        r = self.rows(f, r, [
-            ('왼쪽', lambda: a.tbl('cell_align', 'left', '칸 글자: 왼쪽', False)),
-            ('가운데', lambda: a.tbl('cell_align', 'center', '칸 글자: 가운데', False)),
-            ('오른쪽', lambda: a.tbl('cell_align', 'right', '칸 글자: 오른쪽', False)),
-            ('굵게', lambda: a.tbl('cell_font', True, '칸 글자: 굵게', False)),
-            ('보통', lambda: a.tbl('cell_font', False, '칸 글자: 보통', False)),
-            ('흰\n배경', lambda: a.tbl('cell_fill', (255, 255, 255), '배경색: 흰색', False), 1, '배경 흰색'),
-        ] + [(n, (lambda rgb=rgb, w=w, n=n: a.box(rgb, w, n)), 1, '테두리 박스 ' + n, 'light', {'fg': hexc(rgb)})
-             for n, rgb, w in [('□검정', (0, 0, 0), 0.4), ('□파랑', (0, 51, 204), 0.4), ('□빨강', (204, 0, 0), 0.4),
-                               ('□굵게', (0, 0, 0), 0.7)]]
-          + [('합치고\n진하게', lambda: a.hw('merge_box', '칸을 합치고 바깥 테두리를 진하게 했습니다'), 2, '합치고 진하게')],
-            style='light')
+        r = self.head(f, r, '테두리 박스 (선택한 칸 묶음 바깥)')
+        r = self.icons(f, r, [(draw_box(rgb, w), (lambda rgb=rgb, w=w, n=n: a.box(rgb, w, n)), '테두리 박스 ' + n)
+                              for n, rgb, w in [('검정', (0, 0, 0), 0.4), ('파랑', (0, 51, 204), 0.4), ('빨강', (204, 0, 0), 0.4),
+                                                ('검정 굵게', (0, 0, 0), 0.7), ('파랑 굵게', (0, 51, 204), 0.7),
+                                                ('빨강 굵게', (204, 0, 0), 0.7)]])
         r = self.head(f, r, '줄·칸')
-        acts = [('위\n줄+', 'TableInsertUpperRow', '위에 줄'), ('아래\n줄+', 'TableInsertLowerRow', '아래 줄'),
-                ('왼\n칸+', 'TableInsertLeftColumn', '왼쪽 칸'), ('오른\n칸+', 'TableInsertRightColumn', '오른쪽 칸'),
-                ('줄\n삭제', 'TableDeleteRow', '줄 지우기'), ('칸\n삭제', 'TableDeleteColumn', '칸 지우기'),
-                ('합치기', 'TableMergeCell', '칸 합치기'), ('나누기', 'TableSplitCell', '칸 나누기'),
-                ('너비\n같게', 'TableDistributeCellWidth', '너비 같게'), ('높이\n같게', 'TableDistributeCellHeight', '높이 같게')]
-        items = [(t, (lambda ac=ac, k=k: a.do_act(ac, k + ' 했습니다', table=True)), 1, k) for t, ac, k in acts]
-        items += [('반으로\n가르기', lambda: a.hw('split_cells', '칸을 세로로 반 갈랐습니다'), 2, '반으로 가르기')]
-        r = self.rows(f, r, items, style='light')
+        acts = [('row_up', 'TableInsertUpperRow', '위에 줄'), ('row_dn', 'TableInsertLowerRow', '아래 줄'),
+                ('col_l', 'TableInsertLeftColumn', '왼쪽 칸'), ('col_r', 'TableInsertRightColumn', '오른쪽 칸'),
+                ('row_del', 'TableDeleteRow', '줄 지우기'), ('col_del', 'TableDeleteColumn', '칸 지우기'),
+                ('merge', 'TableMergeCell', '칸 합치기'), ('split', 'TableSplitCell', '칸 나누기'),
+                ('same_w', 'TableDistributeCellWidth', '너비 같게'), ('same_h', 'TableDistributeCellHeight', '높이 같게')]
+        items = [(draw_table_op(d), (lambda ac=ac, k=k: a.do_act(ac, k + ' 했습니다', table=True)), k) for d, ac, k in acts]
+        items += [(draw_table_op('half'), lambda: a.hw('split_cells', '칸을 세로로 반 갈랐습니다'), '반으로 가르기'),
+                  (draw_box((0, 0, 0), 0.7), lambda: a.hw('merge_box', '칸을 합치고 바깥 테두리를 진하게 했습니다'), '합치고 진하게')]
+        r = self.icons(f, r, items)
         r = self.head(f, r, '용지 여백 (문서 전체)')
         self.rows(f, r, [(k.split(' ')[0], (lambda k=k: self.paper(k)), 3 if i < 2 else 3, '용지 ' + k, 'light')
                          for i, k in enumerate(PAPER)])
@@ -311,11 +446,10 @@ class Compact:
             ('「 」', lambda: a.run('「 」')),
         ])
         r = self.head(f, r, '문단 (커서가 있는 문단·드래그한 곳)')
+        r = self.icons(f, r, [(draw_align(w), act(ac, t + ' 정렬'), '문단 ' + t) for w, ac, t in
+                              [('left', 'ParagraphShapeAlignLeft', '왼쪽'), ('center', 'ParagraphShapeAlignCenter', '가운데'),
+                               ('right', 'ParagraphShapeAlignRight', '오른쪽'), ('justify', 'ParagraphShapeAlignJustify', '양쪽')]], cols=4)
         r = self.rows(f, r, [
-            ('왼쪽', act('ParagraphShapeAlignLeft', '왼쪽 정렬'), 1, '문단 왼쪽'),
-            ('가운데', act('ParagraphShapeAlignCenter', '가운데 정렬'), 1, '문단 가운데'),
-            ('오른쪽', act('ParagraphShapeAlignRight', '오른쪽 정렬'), 1, '문단 오른쪽'),
-            ('양쪽', act('ParagraphShapeAlignJustify', '양쪽 정렬'), 1, '문단 양쪽'),
             ('줄간격\n+', act('ParagraphShapeIncreaseLineSpacing', '줄 간격을 넓혔습니다'), 1, '줄간격 넓게'),
             ('줄간격\n−', act('ParagraphShapeDecreaseLineSpacing', '줄 간격을 좁혔습니다'), 1, '줄간격 좁게'),
             ('내어\n쓰기', lambda: a.do_act('ParagraphShapeIndentAtCaret', '여기서 내어쓰기를 했습니다'), 1, '여기서 내어쓰기'),
@@ -326,7 +460,8 @@ class Compact:
         ])
         r = self.head(f, r, '형광')
         for i, (n, rgb) in enumerate(MARKS):
-            self.tile(f, r, i, n, lambda rgb=rgb, n=n: a.mark(rgb, n), bg=hexc(rgb), fg=INK, key='형광 ' + n)
+            self.tile(f, r, i, '가', lambda rgb=rgb, n=n: a.mark(rgb, n), bg=hexc(rgb), fg=INK, key='형광 ' + n,
+                      font=('맑은 고딕', 11, 'bold'))
         self.tile(f, r, 5, '지움', lambda: a.mark(None, '지우기'), style='light', key='형광 지우기')
 
     def p_sym(self, f):
