@@ -1,5 +1,5 @@
 // 공문 도우미 오프라인 저장. 파일을 고치면 아래 버전 숫자를 올리세요.
-const C = 'gongmun-v30';
+const C = 'gongmun-v31';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;
   if (r.mode === 'navigate') {
     // 화면: 인터넷이 되면 새 버전, 안 되면 저장본
-    e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(C).then(c => c.put('index.html', cp)); return res; })
+    e.respondWith(fetch(r.url, { cache: 'no-cache', credentials: 'same-origin' }).then(res => { const cp = res.clone(); caches.open(C).then(c => c.put('index.html', cp)); return res; })
       .catch(() => caches.match('index.html')));
     return;
   }
