@@ -612,6 +612,14 @@ class App:
         f = tk.Frame(nb, bg='white', padx=4)
         nb.add(f, text='업무')
 
+        g = self.section(f, '문서 취합·서식 점검 (새 기능)')
+        for i, (t, fn, k) in enumerate([('부서 문서 취합', self.gather_window, '문서 취합'), ('서식 점검', lambda: self.inspect_win(), '서식 점검'),
+                                        ('여백 기준 맞추기', self.margin_win, '여백 기준'), ('조직도 그리기 판', self.org_draw_win, '조직도 그리기'),
+                                        ('단위 넣기 (단위: 원)', self.unit_line, '단위 넣기')]):
+            self.btn(g, t, fn, i == 0, help_key=k).grid(row=i // 2, column=i % 2, sticky='nsew', padx=1, pady=1)
+        for c in range(2):
+            g.columnconfigure(c, weight=1)
+
         g = self.section(f, '초안 뼈대 (커서 자리에 □ ○ 목차)')
         for i, k in enumerate(list(T.DOCS) + ['협조 공문']):
             self.btn(g, k, lambda k=k: self.draft(k), i == 0, help_key='초안 뼈대').grid(
@@ -627,7 +635,8 @@ class App:
                   strong={'증감 분석', '산출근거'})
         mb = tk.Menubutton(g, text='날짜 형식 바꾸기 ▾', font=FONT, bg='white', relief='solid', bd=1, cursor='hand2')
         m = tk.Menu(mb, tearoff=0, font=FONT)
-        for n in ['공문 날짜', '날짜 2026-01-01', '날짜 2026년 1월 1일', '날짜 요일 빼기', "날짜 '26. 1. 1."]:
+        for n in ['공문 날짜', '날짜 2026-01-01', '날짜 2026.01.01.', '날짜 2026. 01. 01.', '날짜 요일 빼기', '날짜 2026/01/01',
+                  '날짜 2026-01-01(목)', '날짜 2026. 1. 1.(목)', "날짜 '26. 1. 1.", '날짜 2026년 1월 1일', '날짜 2026년 1월 1일 목요일']:
             m.add_command(label='%s   %s' % (n, T.TOOLS[n][1]), command=lambda n=n: self.run(n))
         mb['menu'] = m
         mb.grid(row=3, column=0, columnspan=2, sticky='nsew', padx=1, pady=1)

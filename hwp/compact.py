@@ -366,7 +366,7 @@ class Compact:
     def pg_chk(self, f):
         a = self.a
         g = self.sub(f, title='검사·맞춤')
-        self.rows(g, 0, [('부서 문서 취합 (여러 파일 → 한 문서)', a.gather_window, 6, '문서 취합', 'dark', {'bg': '#00463c', 'fg': 'white'}),
+        self.rows(g, 0, [('★ 부서 문서 취합', a.gather_window, 6, '문서 취합', 'dark', {'bg': '#00463c', 'fg': 'white'}),
                          ('서식 점검\n(글자·문단·쪽)', lambda: a.inspect_win(), 3, '서식 점검', 'green'), ('여백 기준\n맞추기', a.margin_win, 3, '여백 기준', 'green'),
                          ('자간 사냥 (꼬리 줄 당기기)', lambda: a.hunt(), 4, '자간 사냥', 'green'), ('사냥\n설정', a.hunt_opt, 2, '사냥 설정', 'light'),
                          ('오타·자간 문서 검사 (웹에서 파일 넣기)', a.open_web, 6, '문서 검사', 'light')])
@@ -388,6 +388,7 @@ class Compact:
         run = lambda n: (lambda: a.run(n))
         g = self.sub(f, title='업무 도구')
         self.rows(g, 0, [
+            ('★ 부서 문서 취합', a.gather_window, 4, '문서 취합', 'dark', {'bg': '#00463c', 'fg': 'white'}), ('서식\n점검', lambda: a.inspect_win(), 2, '서식 점검', 'green'),
             ('날짜\n계산기', a.date_calc, 2, '날짜 계산기', 'green'), ('회신문\n만들기', a.reply, 2, '회신문', 'green'),
             ('메일\n머지', a.merge_window, 2, '메일 머지', 'green'), ('메모장', a.memo, 2, '메모장', 'light'),
             ('직제순\n정렬', run('직제순 정렬'), 2, '직제순 정렬', 'light'), ('%\n분석', run('퍼센트 분석'), 2, '퍼센트 분석', 'light'),
