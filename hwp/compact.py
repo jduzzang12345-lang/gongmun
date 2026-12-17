@@ -342,9 +342,11 @@ class Compact:
             ('개수\n세기', run('개수 세기'), 1, '개수 세기'),
             ('날짜 ▾', lambda: self.popup([(n, run(n)) for n in dates]), 2, '날짜 형식'),
         ])
-        r = self.head(f, r, '자주 쓰는 기호 (누르면 커서 자리에)')
-        for k, ch in enumerate('※∼·ㆍ→「」『』○◦▶△▲'):
-            self.tile(f, r + k // 6, k % 6, ch, lambda c=ch: a.put_char(c), style='light', font=('맑은 고딕', 11), key='문자 ' + ch)
+        r = self.head(f, r, '표지·표 서식 원클릭 (커서 자리에)')
+        self.rows(f, r, [('표지', a.cover, 2, '표지', 'green')] +
+                  [(n.replace('행사계획표', '행사\n계획표').replace('보고자 칸', '보고자\n칸'), (lambda n=n: a.preset(n)), 1, n, 'light')
+                   for n in ['진행표', '일정표', '순서도', '행사계획표']] +
+                  [('보고자 칸', lambda: a.preset('보고자 칸'), 2, '보고자 칸', 'light')])
 
     def p_table(self, f):
         a = self.a

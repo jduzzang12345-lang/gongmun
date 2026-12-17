@@ -218,6 +218,37 @@ class _Boxes:
         h.HAction.Execute('CellBorderFill', p.HSet)
         h.HAction.Run('Cancel')
 
+    def _cell_w(self, unit=None):
+        """지금 칸의 너비를 읽거나(unit=None) 바꾸기 (HWP 단위)"""
+        h = self.hwp
+        p = h.HParameterSet.HShapeObject
+        h.HAction.GetDefault('TablePropertyDialog', p.HSet)
+        if unit is None:
+            return int(p.ShapeTableCell.Width)
+        p.HSet.SetItem('ShapeType', 3)
+        p.HSet.SetItem('ShapeCellSize', 1)
+        p.ShapeTableCell.Width = int(unit)
+        h.HAction.Execute('TablePropertyDialog', p.HSet)
+
+    def _col_widths(self, mm):
+        """한 줄짜리 표의 칸 너비를 mm로 (None 칸은 남은 너비). 커서는 첫 칸에 있어야 하고, 끝나면 첫 칸으로 돌아옵니다."""
+        h = self.hwp
+        n = len(mm)
+        cur = []
+        for i in range(n):
+            cur.append(self._cell_w())
+            if i < n - 1:
+                h.HAction.Run('TableRightCell')
+        total = sum(cur)
+        fixed = [h.MiliToHwpUnit(m) if m else None for m in mm]
+        rest = max(h.MiliToHwpUnit(10), total - sum(f for f in fixed if f)) // max(1, fixed.count(None))
+        h.HAction.Run('TableColBegin')
+        for i in range(n):
+            self._cell_w(fixed[i] or rest)
+            if i < n - 1:
+                h.HAction.Run('TableRightCell')
+        h.HAction.Run('TableColBegin')
+
     def _align(self, center):
         h = self.hwp
         ps = h.HParameterSet.HParaShape
@@ -278,9 +309,10 @@ class _Boxes:
         self.ok()
         self._start(had_block)
         navy = (31, 56, 100)
-        lw = 10 if dark else 6 + 5 * len(label)
+        lw = 12 if dark else 10 + 5 * len(label)
         try:
-            self._table(2, [lw, 168 - lw])
+            self._table(2)
+            _try(self._col_widths, [lw, None])
             _try(lambda: self._cell(fill=navy, top=0.4, bottom=0.4, left=0.4, right=0.4, color=navy))
             _try(self._align, True)
             _try(self._char, '맑은 고딕', 15, True)
@@ -843,6 +875,27 @@ class _Extra:
                 self.text_to_table(v, False)
                 self._leave()
                 h.HAction.Run('BreakPara')
+
+    def cover(self, title='제목', dept='○○과', had_block=False):
+        """표지: 위쪽 여백 + 큰 제목 상자 + 날짜·부서 (가운데)"""
+        h = self.ok()
+        self._start(had_block)
+        for _ in range(6):
+            h.HAction.Run('BreakPara')
+        self.title_box(title, False, True)
+        for _ in range(8):
+            h.HAction.Run('BreakPara')
+        _try(self._align, True)
+        _try(self._char, '맑은 고딕', 16, True)
+        import datetime
+        d = datetime.date.today()
+        self._insert('%d. %d.' % (d.year, d.month))
+        h.HAction.Run('BreakPara')
+        self._insert(dept)
+        h.HAction.Run('BreakPara')
+        _try(self._align, False)
+        _try(self._char, '휴먼명조', 15, False)
+        h.HAction.Run('BreakPage')
 
     def text_to_table(self, rows, had_block=True):
         """글(줄·칸 목록)을 지운 자리에 공문식 표로 넣기"""
