@@ -157,6 +157,45 @@ footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--mute
  .mbar{display:flex}body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
  .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}footer{padding-bottom:16px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+
+/* ---- 버튼판 (한글 팔레트와 같은 모양) ---- */
+header{padding-block:16px 14px}
+.ptitle{display:none}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:8px;overflow:visible;background:var(--bg)}
+.tabs button{border-radius:6px;padding:4px 2px;min-height:44px;font:600 11.5px/1.2 "Noto Sans KR",sans-serif;color:var(--mute);background:rgba(127,127,127,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.tabs button i{font-style:normal;font-size:17px;line-height:1}
+.tabs button[aria-selected=true]{background:var(--deep);color:#fff}
+body:not(.wide) #tg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+body:not(.wide) #tg .tool{justify-content:center;text-align:center;font:700 12.5px/1.15 "Noto Sans KR",sans-serif;color:#fff;background:#1d2b28;border:0;border-radius:4px;padding:4px 2px;min-height:38px;gap:0}
+body:not(.wide) #tg .tool b{font-size:inherit}
+body:not(.wide) #tg .tool.big{font-size:19px}
+body:not(.wide) #tg .tool.w2{grid-column:span 2}
+body:not(.wide) #tg .tool.k{background:#00463c}
+body:not(.wide) #tg .tool:hover{background:#e6f5c8;color:#1d2b28}
+body:not(.wide) #tg .tool.on{outline:3px solid var(--coral)}
+#tg .sep{grid-column:1/-1;font:700 11.5px "Noto Sans KR",sans-serif;color:var(--deep);margin:6px 0 0}
+#tg .sep:first-child{margin-top:0}
+body:not(.wide) .opt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 6px;font-size:13px}
+body:not(.wide) .opt input,body:not(.wide) .opt select,body:not(.wide) .opt textarea{width:100%!important;min-width:0}
+body:not(.wide) .opt .note{grid-column:2}
+.hint{background:#e6f5c8;color:#1d2b28;border-radius:6px;padding:6px 8px;font-size:13px;min-height:3.2em}
+.hint b{color:#00463c}
+@media(min-width:1100px){
+ body:not(.wide){padding-right:292px}
+ body:not(.wide) .tools{position:fixed;top:0;right:0;bottom:0;width:284px;padding:0;background:var(--bg);border-left:3px solid var(--deep);z-index:30;box-shadow:-4px 0 14px rgba(0,0,0,.08)}
+ body:not(.wide) .tools .in{height:100%;max-width:none;padding:0 8px 8px;display:flex;flex-direction:column;gap:6px}
+ body:not(.wide) .ptitle{display:flex;align-items:baseline;gap:8px;background:var(--deep);color:#fff;margin:0 -8px;padding:9px 10px;font-size:12px}
+ body:not(.wide) .ptitle b{font-size:16px}
+ body:not(.wide) .ptitle span{color:#cfe3da}
+ body:not(.wide) #tg{flex:1 1 auto;overflow-y:auto;align-content:start;padding-right:2px}
+ body:not(.wide) .hint{margin:0}
+}
+body.wide .tools .in{display:flex;flex-direction:column}
+body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0,110px))}
+@media(max-width:760px){
+ body:not(.wide) #tg{max-height:46vh;overflow-y:auto;flex-wrap:wrap}
+ body:not(.wide) #tg .tool{flex:initial}
+}
 </style>
 </head>
 <body>
@@ -169,15 +208,16 @@ footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--mute
    </div>
    <div id="app"></div>
   </div>
-  <div class="tabs" role="tablist" id="tabs"></div>
- </div>
+  </div>
 </header>
 
 <section class="band tools">
  <div class="in">
+  <div class="ptitle"><b>버튼판</b><span>글을 드래그하고 누르세요</span></div>
   <div class="grid" id="tg"></div>
   <div class="opt" id="opt"></div>
   <p class="hint" id="hint">버튼에 마우스를 올리면 예시가 보입니다.</p>
+  <div class="tabs" role="tablist" id="tabs"></div>
  </div>
 </section>
 
@@ -465,7 +505,20 @@ function apply(t){
  snap();ed.setRangeText(res,a,b,'select');if(t.post){const sa=ed.selectionStart,sb=ed.selectionEnd;ed.value=t.post(ed.value);ed.setSelectionRange(sa,sb)}changed();toast('적용했습니다 · 되돌리기 Ctrl+Z')}
 
 /* ---- tabs & buttons ---- */
-T.unshift({tab:'사용법',items:[]});T.push({tab:'엑셀 표',xl:1,items:[]});T.push({tab:'업무 도구',biz:1,items:[]});
+{const g=n=>T.find(t=>t.tab===n).items,sep=l=>({sep:l,l:''});
+ const doc={tab:'서식',items:g('글머리·서식')};
+ const blk={tab:'블록',items:[sep('숫자·날짜'),...g('숫자·날짜'),sep('줄 정리'),...g('줄 정리'),sep('순번·정렬'),...g('순번·정렬'),sep('붙이기·교체'),...g('붙이기·교체')]};
+ T.splice(0,T.length,{tab:'사용법',items:[]},blk,doc,{tab:'엑셀 표',xl:1,items:[]},{tab:'업무 도구',biz:1,items:[]})}
+const TI={'사용법':'?','블록':'가','서식':'□','엑셀 표':'▦','업무 도구':'✎'},TN={'엑셀 표':'엑셀','업무 도구':'업무'};
+const SH={'참고 □':'참고','□ 큰 항목':'□','○ 주요내용':'○','- 세부내용':'-','※ 참고':'※','* 주석':'*','글머리 지우기':'글머리\n지움','( ) 괄호':'( )','「 」 낫표':'「 」','AI 답변 → 개조식':'AI→개조식','Ⅰ 소제목':'Ⅰ 소제목',
+ '금액 한글화':'금액한글','공문 날짜':'공문날짜','콤마 넣기':'콤마','콤마 빼기':'콤마빼기','증감 분석':'증감분석','산출근거 계산':'산출근거','음수 → △':'음수→△','증감 ▲▼':'▲▼','금액 비율 분배':'금액비율','숫자 일괄 계산':'일괄계산',
+ '날짜 2026-01-01':'2026-\n01-01','날짜 2026년 1월 1일':'2026년\n1월1일','날짜 요일 빼기':'요일빼기',"날짜 '26. 1. 1.":"'26.1.1.",'다음 주간':'다음주','다음 월간':'다음달','합계 넣기':'합계',
+ '엔터 정리':'엔터정리','여백 정리':'여백정리','PDF 정리 한방':'PDF정리','개수 세기':'개수세기','빈 줄 없애기':'빈줄삭제','중복 줄 제거':'중복삭제','맨 앞 1글자 제거':'앞 1자\n빼기','맨앞 어절 빼기':'맨앞제거','맨뒤 어절 빼기':'맨뒤제거','맨 뒤 1글자 제거':'뒤 1자\n빼기','한 줄로 합치기':'한줄로','쉼표 → 줄바꿈':'쉼표→\n줄',
+ '짧은 차순':'짧은차순','무작위 정렬':'섞기','숫자 큰 순':'큰수순','앞뒤 붙임':'앞뒤붙임','다중 교체':'다중교체','개조식 어미':'개조식\n어미','키워드 서식':'키워드서식'};
+const plainL=l=>l.replace(/<[^>]+>/g,'').trim();
+const tileH=(t,i)=>{if(t.sep)return `<div class="sep">${t.sep}</div>`;const p=plainL(t.l),s=SH[p]??p,len=s.replace(/\n/g,'').length,big=/^[□○\-※*]$|^\(?[0-9가①]+[.)]?\)?$/.test(s)&&len<=4&&!/\n/.test(s);
+ return `<button class="tool${t.k?' k':''}${len>5&&!/\n/.test(s)?' w2':''}${big&&len<=2?' big':''}${t.o&&t.o===curO?' on':''}" data-i="${i}" title="${p}: ${esc(t.h)}">${esc(s).replace(/\n/g,'<br>')}</button>`};
+let curO=null;
 const tool=n=>T.flatMap(g=>g.items).find(t=>t.l.replace(/<[^>]+>/g,'').includes(n));
 const pick=(x,n)=>{const i=ed.value.indexOf(x);if(i<0){toast('먼저 1·2단계를 눌러 주세요');return false}foc();ed.setSelectionRange(i,i+(n??x.length));return true};
 const none=()=>{foc();ed.setSelectionRange(0,0)};
@@ -480,17 +533,18 @@ const S=[
  {t:'서식째 복사',d:'한글이나 워드를 열고 Ctrl+V 하면 글꼴·크기가 맞춰진 채 들어갑니다.',r:()=>$('#cph').click()},
 ];
 const done=new Set();
-let cur=0;try{const v=localStorage.getItem('gm.tab2');if(v!==null)cur=+v||0}catch(_){}
+let cur=1;try{const v=localStorage.getItem('gm.tab3');if(v!==null)cur=+v||0}catch(_){}
 function renderTabs(){
- $('#tabs').innerHTML=T.map((g,i)=>`<button role="tab" id="tab${i}" aria-selected="${i===cur}">${g.tab}</button>`).join('');
+ $('#tabs').innerHTML=T.map((g,i)=>`<button role="tab" id="tab${i}" aria-selected="${i===cur}"><i>${TI[g.tab]||'·'}</i>${TN[g.tab]||g.tab}</button>`).join('');
+ document.body.classList.toggle('wide',!!(T[cur].biz||T[cur].xl||cur===0));
  if(T[cur].biz){$('#opt').innerHTML='';bizTab();$('#hint').textContent='초안 만들기, 직제순 정렬, 퍼센트 분석, 엑셀 취합, 그래프, 사진 표, 용량 줄이기, 기관 양식, 명찰·명패, 조직도를 고르세요. 입력한 내용은 이 기기에 저장됩니다.';return}
  if(T[cur].xl){$('#opt').innerHTML='';xlTab();$('#hint').textContent='엑셀이나 한글 표를 복사(Ctrl+C)해서 왼쪽 칸에 붙여넣으세요(Ctrl+V). 병합된 칸도 그대로 옮겨집니다.';return}
  if(cur===0){$('#opt').innerHTML='';
   $('#tg').innerHTML=`<div class="guide"><p class="lead">기본 순서는 <b>붙여넣기 → 고칠 부분 드래그 → 위 탭의 버튼 → 서식째 복사</b> 입니다. 선택이 없으면 문서 전체에 적용되고, 잘못 눌렀으면 Ctrl+Z 로 되돌립니다. 아래 버튼을 1번부터 차례로 눌러 따라 해 보세요.</p><ol class="steps">`+
    S.map((x,i)=>`<li class="${done.has(i)?'done':''}"><span class="n">${done.has(i)?'✓':i+1}</span><h4>${x.t}</h4><p>${x.d}</p><button class="go" data-s="${i}">${done.has(i)?'다시 해 보기':'해 보기'}</button></li>`).join('')+`</ol></div>`;
   $('#hint').textContent='익숙해지면 글머리·서식, 숫자·날짜 같은 다른 탭에서 버튼을 직접 고르면 됩니다.';return}
- $('#tg').innerHTML=T[cur].items.map((t,i)=>`<button class="tool${t.k?' k':''}" data-i="${i}" title="${t.h}">${t.l}</button>`).join('');
- const os=new Set(T[cur].items.map(t=>t.o).filter(Boolean));
+ $('#tg').innerHTML=T[cur].items.map(tileH).join('');
+ const os=new Set(curO?[curO]:[]);
  $('#opt').innerHTML=(os.has('ps')?`<label for="o-pre">앞</label><input id="o-pre" value="${opt.pre}" placeholder="예: 『" style="width:7em"><label for="o-suf">뒤</label><input id="o-suf" value="${opt.suf}" placeholder="예: 』" style="width:7em">`:'')+
   (os.has('fr')?`<label for="o-find">찾을 말</label><input id="o-find" value="${opt.find}" style="width:9em"><label for="o-rep">바꿀 말</label><input id="o-rep" value="${opt.rep}" style="width:9em">`:'')+
   (os.has('cl')?`<label for="o-op">일괄 계산</label><select id="o-op">${[['/','÷ 나누기'],['*','× 곱하기'],['+','+ 더하기'],['-','− 빼기']].map(([v,n])=>`<option value="${v}"${opt.op===v?' selected':''}>${n}</option>`).join('')}</select><input id="o-val" value="${opt.val}" style="width:6em" inputmode="decimal"><label for="o-dp">소수</label><select id="o-dp">${['0','1','2'].map(v=>`<option${opt.dp===v?' selected':''}>${v}</option>`).join('')}</select><span class="note">자리</span>`:'')+
@@ -498,10 +552,12 @@ function renderTabs(){
   (os.has('mp')?`<label for="o-pairs">다중 교체 목록</label><textarea id="o-pairs" rows="3" style="width:14em;min-height:44px">${opt.pairs}</textarea>`:'');
  for(const [id,k] of [['o-pre','pre'],['o-suf','suf'],['o-find','find'],['o-rep','rep'],['o-pairs','pairs'],['o-op','op'],['o-val','val'],['o-dp','dp'],['o-sp','sp']]){const e=document.getElementById(id);if(e)e.oninput=e.onchange=()=>{opt[k]=e.value;if(k==='sp')try{localStorage.setItem('gm.split',e.value)}catch(_){}}}
  $('#hint').textContent=HINT}
-$('#tabs').onclick=e=>{const b=e.target.closest('[role=tab]');if(!b)return;cur=+b.id.slice(3);try{localStorage.setItem('gm.tab2',cur)}catch(_){}renderTabs()};
+$('#tabs').onclick=e=>{const b=e.target.closest('[role=tab]');if(!b)return;cur=+b.id.slice(3);try{localStorage.setItem('gm.tab3',cur)}catch(_){}renderTabs()};
 $('#tg').addEventListener('mousedown',e=>{if(e.target.closest('.tool'))e.preventDefault()});
-$('#tg').onclick=e=>{const g=e.target.closest('.go');if(g){const i=+g.dataset.s;S[i].r();done.add(i);renderTabs();return}const b=e.target.closest('.tool');if(b)apply(T[cur].items[+b.dataset.i])};
-const showHint=e=>{const b=e.target.closest('.tool');if(!b)return;const t=T[cur].items[+b.dataset.i];$('#hint').innerHTML='';const s=document.createElement('b');s.textContent=b.textContent.trim()+' ';$('#hint').append(s,t.h)};
+$('#tg').onclick=e=>{const g=e.target.closest('.go');if(g){const i=+g.dataset.s;S[i].r();done.add(i);renderTabs();return}const b=e.target.closest('.tool');if(!b)return;const t=T[cur].items[+b.dataset.i];
+ if(t.o&&curO!==t.o){curO=t.o;renderTabs();if(/^(ps|fr|mp)$/.test(t.o)){$('#hint').innerHTML='';const s=document.createElement('b');s.textContent=plainL(t.l)+' ';$('#hint').append(s,'아래 칸을 채우고 버튼을 한 번 더 누르세요.');return}}
+ apply(t)};
+const showHint=e=>{const b=e.target.closest('.tool');if(!b)return;const t=T[cur].items[+b.dataset.i];$('#hint').innerHTML='';const s=document.createElement('b');s.textContent=plainL(t.l)+' ';$('#hint').append(s,t.h)};
 $('#tg').addEventListener('mouseover',showHint);$('#tg').addEventListener('focusin',showHint);
 
 /* ---- preview ---- */
@@ -819,7 +875,7 @@ const rowCells=l=>{let p=splitRow(l).map(c=>c.trim());if(!l.includes('\t')&&!/,(
 const numV=t=>{const s=String(t).replace(/[,\s원%]/g,'').replace(/^[△▲]/,'-');return s!==''&&!isNaN(+s)?+s:NaN};
 const fx=(v,d=1)=>Number.isFinite(v)?comma(v.toFixed(d).replace(/\.0+$/,'')):'-';
 function toXL(tsv,title,unit,extra){X.raw=tsv;X.html=null;X.title=title||'';X.unit=unit||'';Object.assign(X,{sum:0,head:1},extra||{});xsave();
- cur=T.findIndex(g=>g.xl);try{localStorage.setItem('gm.tab2',cur)}catch(_){}renderTabs();toast('엑셀 표 탭으로 보냈습니다. 모양을 고르고 서식째 복사하세요')}
+ cur=T.findIndex(g=>g.xl);try{localStorage.setItem('gm.tab3',cur)}catch(_){}renderTabs();toast('엑셀 표 탭으로 보냈습니다. 모양을 고르고 서식째 복사하세요')}
 /* ── AI 연결 (Claude 화면 안에서만) ── */
 let AI=null,aiCtl=null;
 const AIBASE='너는 한국 공공기관(지방자치단체)의 숙련된 주무관이야. 지어낸 숫자·날짜·사실을 넣지 말고, 모르는 값은 "○○"로 비워 둬. 설명이나 인사말 없이 결과 글만 답해.\n\n';
