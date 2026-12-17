@@ -310,7 +310,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.17-e</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.17-f</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -624,7 +624,7 @@ const plainL=l=>l.replace(/<[^>]+>/g,'').trim();
  const pur={l:'공문 순화',h:'금번→이번, 익일→다음 날, 송부→보냄, 개최코자→개최하고자 등 행정 용어를 쉬운 말로',f:purify};
  const tidy={tab:'글 다듬기',items:[sep('줄 정리'),...g('줄 정리'),pur,sep('붙이기·교체'),...g('붙이기·교체'),sep('순번·정렬'),...g('순번·정렬')]};
  const num={tab:'숫자·날짜',items:[...g('숫자·날짜'),sep('계산기'),{l:'날짜 계산기',h:'며칠 뒤·며칠 전(근무일만도), 두 날짜 사이 일수',act:()=>goBiz('date')}]};
- T.splice(0,T.length,{tab:'가이드',items:[]},frm,doc,tidy,num,{tab:'표·엑셀',xl:1,items:[]},{tab:'검사·파일',biz:1,subs:['chk','photo','shrink','form'],items:[]},{tab:'업무 도구',biz:1,subs:['draft','rank','pct','merge','chart','badge','org','seat','date','reply','mm','memo'],items:[]})}
+ T.splice(0,T.length,{tab:'가이드',items:[]},frm,doc,tidy,num,{tab:'표·엑셀',xl:1,items:[]},{tab:'검사·파일',biz:1,subs:['chk','gat','photo','shrink','form'],items:[]},{tab:'업무 도구',biz:1,subs:['draft','rank','pct','merge','chart','badge','org','seat','date','reply','mm','memo'],items:[]})}
 const TI={'가이드':'?','문서 만들기':'▤','글머리·서식':'□','글 다듬기':'가','숫자·날짜':'1','표·엑셀':'▦','검사·파일':'✓','업무 도구':'✎'},TN={};
 const SH={'참고 □':'참고','□ 큰 항목':'□','○ 주요내용':'○','- 세부내용':'-','※ 참고':'※','* 주석':'*','글머리 지우기':'글머리\n지움','( ) 괄호':'( )','「 」 낫표':'「 」','AI 답변 → 개조식':'AI→개조식','Ⅰ 소제목':'Ⅰ 소제목',
  '금액 한글화':'금액한글','공문 날짜':'공문날짜','콤마 넣기':'콤마','콤마 빼기':'콤마빼기','증감 분석':'증감분석','증감 문장':'증감문장','증감 문장 소수':'증감소수','산출근거 계산':'산출근거','음수 → △':'음수→△','증감 ▲▼':'▲▼','금액 비율 분배':'금액비율','숫자 일괄 계산':'일괄계산',
@@ -654,6 +654,7 @@ const GUIDE=[
  {t:'받은 글을 공문체로 다듬기',tab:'글머리·서식',s:['편집 칸에 글을 붙여넣습니다','[글머리·서식]의 [AI→개조식]·[□]·[○]·[개조식 어미]를 누릅니다','[글 다듬기]의 [공문 순화]·[엔터 정리]로 마무리'],go:()=>goTab('글머리·서식')},
  {t:'숫자·날짜 바꾸기',tab:'숫자·날짜',s:['바꿀 숫자나 날짜를 드래그합니다','[공문날짜]·[금액한글]·[콤마]·[증감문장] 등을 누릅니다','며칠 뒤·근무일 계산은 [날짜 계산기]'],go:()=>goTab('숫자·날짜')},
  {t:'엑셀 표를 한글로 옮기기',tab:'표·엑셀',s:['엑셀에서 표를 복사(Ctrl+C)합니다','[표·엑셀] → [표 만들기] 왼쪽 칸에 붙여넣고 모양을 고릅니다','[서식째 복사] → 한글에서 Ctrl+V'],go:()=>goTab('표·엑셀','xl')},
+ {t:'부서 문서 취합하기 (서무)',tab:'검사·파일',s:['부서에서 받은 한글·PDF 파일을 한 번에 여러 개 고릅니다','부서명·순서를 확인하고 [합쳐서 편집 칸으로]','[서식 복사] → 한글 새 문서에 Ctrl+V → 버튼판 [자간 사냥]'],go:()=>goBiz('gat')},
  {t:'엑셀 자료 정리하기',tab:'표·엑셀',s:['엑셀 범위를 복사해 [엑셀 정리] 칸에 붙여넣습니다','[빈행 삭제]·[날짜 정리]·[순번]·[합계] 등을 누릅니다','[결과 복사] → 엑셀에 다시 붙여넣기'],go:()=>goTab('표·엑셀','xc')},
  {t:'오타·자간 검사',tab:'검사·파일',s:['[검사·파일] → [문서 검사]','한글(hwpx·hwp)이나 PDF 파일을 고릅니다','노랗게 칠해진 곳을 보고 고칩니다 (자동 고침도 있음)'],go:()=>goBiz('chk')},
  {t:'사진 표 · 파일 용량 줄이기',tab:'검사·파일',s:['[검사·파일]에서 [사진 표] 또는 [용량 줄이기]','사진이나 파일을 고릅니다','만들어진 표를 복사하거나 줄인 파일을 저장합니다'],go:()=>goBiz('photo')},
@@ -1197,7 +1198,7 @@ function orgHTML(raw){const o=orgRows(raw);if(!o)return '';const {rows,n}=o,F="f
  rows.slice(1).forEach((r,i)=>{h+=`<tr>${r.map(c=>i===0?td(c,'#dbe5f1','#000000',1,11):td(c,'','#000000',0,11)).join('')}</tr>`});
  return h+'</table>'}
 
-const BZTOOLS=[['chk','문서 검사'],['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['form','기관 양식'],['badge','명찰·명패'],['org','조직도'],['seat','회의실 배치도'],['date','날짜 계산기'],['reply','회신문'],['mm','메일 머지'],['memo','메모장']];
+const BZTOOLS=[['chk','문서 검사'],['gat','문서 취합'],['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['form','기관 양식'],['badge','명찰·명패'],['org','조직도'],['seat','회의실 배치도'],['date','날짜 계산기'],['reply','회신문'],['mm','메일 머지'],['memo','메모장']];
 /* ---- 그래프 ---- */
 const CCOL=['#1f3864','#4f81bd','#9bbb59','#f79646','#8064a2','#4bacc6','#c0504d','#7f7f7f'];
 function chartData(raw,sortDesc){const rows=raw.split('\n').map(l=>l.trim()).filter(Boolean).map(rowCells);if(!rows.length)return null;
@@ -1386,6 +1387,31 @@ function ckRun(P){return [...ckText(P),...ckForm(P)].sort((a,b)=>a.i-b.i||a.idx-
 function ckFixText(P,R){const by={};R.filter(r=>r.fix!=null&&!/순화|괄호/.test(r.cat)).forEach(r=>(by[r.i]=by[r.i]||[]).push(r));
  return P.map((p,i)=>{let t=p.t;const rs=(by[i]||[]).sort((a,b)=>b.idx-a.idx);let last=1e9;for(const r of rs){if(r.idx+r.len>last)continue;t=t.slice(0,r.idx)+r.fix+t.slice(r.idx+r.len);last=r.idx}return t}).join('\n').replace(/\n{3,}/g,'\n\n')}
 let CK=null;
+/* ---- 문서 취합 (부서별 문서 → 한 문서, 같은 서식으로 다시 짜기) ---- */
+let GT=[];
+const ROMAN=['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'];
+const gtDept=n=>n.replace(/\.[^.]+$/,'').replace(/^\d+[._\-\s]*/,'').replace(/[_\-]+/g,' ').replace(/\s*\(.*?\)\s*/g,' ').trim().slice(0,20)||n;
+function gtBullet(l){return l.replace(/^(\s*)([■◼▣◆❑▪◾☐])\s*/,'$1□ ').replace(/^(\s*)([●◦❍⚪◎ㅇ]|o(?=\s))\s*/,'$1○ ').replace(/^(\s*)([·․∙•▸►–—])\s*/,'$1- ').replace(/^(\s*)-(?=[^\s\d-])/,'$1- ')}
+async function gtHwpx(buf){const ents=unzipList(buf);const get=async e=>new TextDecoder().decode(e.method===8?await inflateRaw(e.data):e.data);
+ const secs=ents.filter(e=>/^Contents\/section\d+\.xml$/.test(e.name)).sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));const L=[];
+ for(const se of secs){const x=await get(se);let d=0,para='',cell=[],row=[],rows=[];
+  for(const m of x.matchAll(/<hp:tbl\b|<\/hp:tbl>|<\/hp:p>|<hp:t>([\s\S]*?)<\/hp:t>|<hp:t\/>|<hp:tab\b[^>]*\/>|<\/hp:tc>|<\/hp:tr>/g)){const k=m[0];
+   if(k==='<hp:tbl'||k.startsWith('<hp:tbl')){if(d===0&&para.trim()){L.push(para);para=''}d++;continue}
+   if(k==='</hp:tbl>'){d--;if(d===0){if(rows.length){if(L.length&&L[L.length-1].trim())L.push('');rows.forEach(r=>L.push(r.join('\t')));L.push('')}rows=[];row=[];cell=[]}continue}
+   if(k==='</hp:p>'){if(d===0){L.push(para);para=''}else{cell.push(para.trim());para=''}continue}
+   if(k==='</hp:tc>'){if(d===1){row.push(cell.filter(Boolean).join(' ').replace(/\s+/g,' '));cell=[]}continue}
+   if(k==='</hp:tr>'){if(d===1){rows.push(row);row=[]}continue}
+   if(k.startsWith('<hp:tab'))para+=d?' ':'\t';else if(m[1]!=null)para+=xun(m[1].replace(/<[^>]+>/g,''))}}
+ return L}
+function gtClean(L0,o){const P=L0.map(t=>({t,sp:null}));let t=o.fix?ckFixText(P,ckText(P)):L0.join('\n');
+ let L=t.split('\n').map(l=>l.replace(/[ \t\u00a0\u3000]+$/,''));
+ L=L.filter(l=>!/^\s*[-–―]\s*\d+\s*[-–―]\s*$/.test(l)&&!/^\s*\d+\s*\/\s*\d+\s*$/.test(l));
+ if(o.bul)L=L.map(gtBullet);
+ if(o.sp)L=L.map(l=>{const m=l.match(/^\s*/)[0];return m+l.slice(m.length).replace(/[ \u00a0\u3000]{2,}/g,' ')});
+ while(L.length&&!L[0].trim())L.shift();if(o.drop&&L.length)L.shift();while(L.length&&!L[0].trim())L.shift();
+ return L.join('\n').replace(/\n{3,}/g,'\n\n').trimEnd()}
+function gtMerge(o){let out=o.title?`[제목] ${o.title}\n\n`:'';
+ GT.forEach((g,i)=>{const body=gtClean(g.L,o);if(o.head)out+=`${ROMAN[i]||(i+1)+'.'}. ${g.dept}\n`.replace(/(\S)\.\. /,'$1. ');out+=body+'\n\n'});return out.trimEnd()+'\n'}
 /* ---- 기관 양식 (hwpx 한 장을 본보기로 같은 모양의 새 문서 만들기) ---- */
 const FLV={1:'□■',2:'❍○●◦ㅇ',3:'․·‧∙-–',4:'※*'};
 const FUB=/^(\s*)(□|■|❍|○|●|◦|ㅇ|․|·|‧|∙|-|–|※|\*)\s*/,FLAB=/^([^:：\s][^:：]{0,12}?)\s*[:：]\s+/;
@@ -1604,6 +1630,21 @@ function bizTab(){
   <p class="note">설명은 파일 이름에서 가져옵니다. 이름에 괄호가 있으면 괄호 안 내용만 씁니다 (예: 현장점검(3.15. 본관).jpg → 3.15. 본관). 아래에서 고쳐 쓸 수 있습니다.<br>사진은 가로세로 900픽셀 이하로 줄여서 넣으므로 문서 용량이 작아집니다. 사진은 이 기기 밖으로 나가지 않습니다.</p>
   <div id="pcaps"></div></div>
   <div><h4>미리보기</h4><div class="xp" id="ppv"></div><div class="xb"><button class="sm k" id="pcp">서식째 복사 → 한글</button><button class="sm" id="pclr">사진 비우기</button></div></div></div>`;
+ if(s==='gat')body=`<div class="bz2"><div><h4>① 부서에서 받은 문서 고르기 (여러 개 한 번에)</h4><input type="file" id="gfi" multiple accept=".hwpx,.hwp,.pdf,.txt">
+  <p class="note">한글(hwpx·hwp)·PDF를 이 기기 안에서만 읽습니다. 부서명은 파일 이름에서 가져오고, 아래에서 고치거나 순서를 바꿀 수 있습니다.</p>
+  <div id="glist"></div>
+  <h4 style="margin-top:10px">② 합치는 방법</h4>
+  <label class="wide">취합 문서 제목 <input id="gtt" value="${v('gtt')}" placeholder="예: 2027년 주요업무 추진계획 (과 취합)"></label>
+  <label><input type="checkbox" id="gh"${BZ.gh!==0?' checked':''}> 부서마다 소제목(Ⅰ. 부서명)</label>
+  <label><input type="checkbox" id="gfx"${BZ.gfx!==0?' checked':''}> 오타·띄어쓰기·표기 자동 고침</label>
+  <label><input type="checkbox" id="gbu"${BZ.gbu!==0?' checked':''}> 글머리 기호 맞추기 (■●· → □ ○ -)</label>
+  <label><input type="checkbox" id="gsp"${BZ.gsp!==0?' checked':''}> 겹친 띄어쓰기·쪽 번호 줄 지우기</label>
+  <label><input type="checkbox" id="gdr"${BZ.gdr?' checked':''}> 각 문서 첫 줄(부서 문서 제목) 빼기</label>
+  <div class="xb"><button class="sm k" id="ggo">합쳐서 편집 칸으로</button><button class="sm" id="gcp">합친 글 복사</button><button class="sm" id="grp">부서별 확인 목록 복사</button></div></div>
+  <div><h4>③ 부서별 검사 결과</h4><div id="gsum" class="ckl"><p class="note">파일을 고르면 부서마다 오타·띄어쓰기·자간·글자 크기 문제를 셉니다.</p></div>
+  <div class="note" style="margin-top:8px"><b>왜 틀이 안 깨지나요?</b> 부서 문서를 그대로 복사해 붙이면 부서마다 다른 글꼴·자간·문단 모양이 섞입니다. 여기서는 <b>글만</b> 모아서 이 앱의 공문 서식(□ ○ - 크기·간격)으로 다시 짭니다.<br>
+  <b>다음 순서</b> ① [합쳐서 편집 칸으로] → ② 아래 편집 칸에서 확인 → ③ [서식 복사] → 한글 새 문서에 Ctrl+V → ④ 버튼판 [자간 사냥]으로 꼬리 줄 정리<br>
+  · 표·사진은 글로만 옮겨집니다. 표가 많은 문서는 한글 버튼판의 <b>[문서 취합]</b>(파일 그대로 이어 붙이기)을 쓰세요.<br>· 다음부터는 <b>[기관 양식]</b>에 취합 양식을 등록해 부서에 먼저 나눠 주면 훨씬 덜 깨집니다.</div></div></div>`;
  if(s==='shrink')body=`<div class="bz2"><div><h4>줄일 파일 고르기 (여러 개 가능)</h4><input type="file" id="sfi" multiple accept=".hwpx,.docx,.pptx,.xlsx,.jpg,.jpeg,.png,.hwp">
   <div class="xb"><label>사진 크기 <select id="ssz">${[['1600','보통 (긴 변 1600픽셀)'],['1200','많이 (긴 변 1200픽셀)'],['2400','조금 (긴 변 2400픽셀)']].map(([v,n])=>`<option value="${v}"${(BZ.ssz||'1600')===v?' selected':''}>${n}</option>`).join('')}</select></label></div>
   <p class="note">문서 속 사진을 줄여서 첨부 용량 제한에 맞춥니다. 사진이 문서에 보이는 크기는 그대로이고, 글·표는 바뀌지 않습니다.<br>
@@ -1688,6 +1729,25 @@ function bizTab(){
   $('#pfi').onchange=async e=>{const fs=[...e.target.files];for(const f of fs){const r=await shrink(f);if(r)PH.push({...r,cap:capOf(f.name)})}e.target.value='';draw()};
   $('#pco').onchange=draw;$('#pst').onchange=draw;$('#pclr').onclick=()=>{PH=[];draw()};draw();
   $('#pcp').onclick=async()=>{if(!PH.length)return toast('사진을 먼저 고르세요');if(await richCopy(photoHTML(PH,+$('#pco').value,$('#pst').value),PH.map(p=>p.cap).join('\t')))toast('사진 표를 복사했습니다. 한글에서 Ctrl+V');else toast('복사가 막혔습니다')}}
+ if(s==='gat'){const opt=()=>({title:$('#gtt').value.trim(),head:$('#gh').checked,fix:$('#gfx').checked,bul:$('#gbu').checked,sp:$('#gsp').checked,drop:$('#gdr').checked});
+  const so=()=>{BZ.gtt=$('#gtt').value;BZ.gh=$('#gh').checked?1:0;BZ.gfx=$('#gfx').checked?1:0;BZ.gbu=$('#gbu').checked?1:0;BZ.gsp=$('#gsp').checked?1:0;BZ.gdr=$('#gdr').checked?1:0;bzSave()};
+  ['gtt','gh','gfx','gbu','gsp','gdr'].forEach(k=>$('#'+k).onchange=so);
+  const draw=()=>{const L=$('#glist'),S=$('#gsum');
+   L.innerHTML=GT.length?'<table class="mini" style="width:100%"><tr><th>순서</th><th>부서명</th><th></th></tr>'+GT.map((g,i)=>`<tr><td>${i+1}</td><td><input data-gd="${i}" value="${esc(g.dept)}" style="width:100%"></td><td style="white-space:nowrap"><button class="sm" data-gu="${i}">▲</button><button class="sm" data-gx="${i}">✕</button></td></tr>`).join('')+'</table>':'';
+   L.querySelectorAll('[data-gd]').forEach(x=>x.oninput=()=>{GT[+x.dataset.gd].dept=x.value});
+   L.querySelectorAll('[data-gu]').forEach(x=>x.onclick=()=>{const i=+x.dataset.gu;if(i>0){[GT[i-1],GT[i]]=[GT[i],GT[i-1]];draw()}});
+   L.querySelectorAll('[data-gx]').forEach(x=>x.onclick=()=>{GT.splice(+x.dataset.gx,1);draw()});
+   S.innerHTML=GT.length?GT.map(g=>{if(g.err)return `<div class="cki"><b>${esc(g.dept)}</b> <span style="color:#c0392b">${esc(g.err)}</span></div>`;
+    const c={};g.R.forEach(r=>c[r.cat]=(c[r.cat]||0)+1);const fx=g.R.filter(r=>r.fix!=null).length;
+    return `<div class="cki"><b>${esc(g.dept)}</b> <small>${esc(g.name)} · ${g.P.filter(p=>p.t.trim()).length}문단</small><br>${g.R.length?Object.entries(c).map(([k,n])=>`<span class="ckc">${esc(k)} ${n}</span>`).join(' ')+` <small>(자동 고침 ${fx}건)</small>`:'<small>찾은 문제 없음</small>'}</div>`}).join(''):'<p class="note">파일을 고르면 부서마다 오타·띄어쓰기·자간·글자 크기 문제를 셉니다.</p>'};
+  $('#gfi').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;$('#gsum').innerHTML='<p class="note">읽는 중…</p>';
+   for(const f of fs){try{const P=await ckFile(f);let L=null;if(/\.hwpx$/i.test(f.name))try{L=await gtHwpx(await f.arrayBuffer())}catch(_){}GT.push({name:f.name,dept:gtDept(f.name),P,R:ckRun(P),L:L||P.map(p=>p.t)})}catch(er){GT.push({name:f.name,dept:gtDept(f.name),P:[],R:[],err:er.message||String(er)})}}
+   e.target.value='';draw();toast(fs.length+'개 문서를 읽었습니다')};
+  const ready=()=>{GT=GT.filter(g=>!g.err);if(!GT.length){toast('먼저 부서 문서를 고르세요');return false}return true};
+  $('#ggo').onclick=()=>{if(!ready())return;so();toEditor(gtMerge(opt()))};
+  $('#gcp').onclick=()=>{if(!ready())return;copyText(gtMerge(opt()))};
+  $('#grp').onclick=()=>{if(!ready())return;copyText(GT.map(g=>`■ ${g.dept} (${g.name}) : ${g.R.length}건\n`+g.R.slice(0,80).map(r=>{const p=g.P[r.i];return `  - [${r.cat}] ${r.m}${r.len?' : '+p.t.slice(r.idx,r.idx+r.len)+(r.fix!=null?' → '+r.fix:''):''}`}).join('\n')).join('\n\n'))};
+  draw()}
  if(s==='shrink'){const draw=()=>{const o=$('#sout');if(!SHR.length){o.innerHTML='<p class="note">왼쪽에서 파일을 고르면 바로 줄입니다.</p>';return}
    o.innerHTML='<table class="mini"><tr><th>파일</th><th>전</th><th>후</th><th>사진</th><th></th></tr>'+SHR.map((r,i)=>r.err?`<tr><td>${esc(r.name)}</td><td colspan="4">${esc(r.err)}</td></tr>`:r.busy?`<tr><td>${esc(r.name)}</td><td colspan="4">줄이는 중…</td></tr>`:
     `<tr><td>${esc(r.out)}</td><td>${human(r.before)}</td><td><b>${human(r.blob.size)}</b> (${Math.round((1-r.blob.size/r.before)*100)}%↓)</td><td>${r.n}개</td><td><button class="sm k" data-sv="${i}">저장</button></td></tr>`).join('')+'</table>'+

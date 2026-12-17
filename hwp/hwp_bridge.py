@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """열려 있는 한글(HWP) 창과 연결해 선택한 글을 읽고 바꿉니다. 윈도우 + 한컴오피스 한글 필요."""
+import os
 import re
 import pythoncom
 import win32com.client as win32
@@ -1593,6 +1594,60 @@ class _More:
         h.HAction.Execute('ParagraphShape', ps.HSet)
         _try(lambda: self._char('맑은 고딕', 10, False))
         self._insert(text)
+
+    # ----- 문서 취합: 부서 파일을 새 문서 하나로 (지금 문서 쪽 설정·여백 기준) -----
+    def insert_file(self, path):
+        h = self.ok()
+        p = h.HParameterSet.HInsertFile
+        h.HAction.GetDefault('InsertFile', p.HSet)
+        p.FileName = path
+        _try(setattr, p, 'KeepSection', 0)   # 부서 파일의 용지·여백은 버리고 취합 문서 것으로
+        _try(setattr, p, 'KeepCharshape', 1)
+        _try(setattr, p, 'KeepParashape', 1)
+        _try(setattr, p, 'KeepStyle', 0)
+        if not h.HAction.Execute('InsertFile', p.HSet):
+            raise RuntimeError('파일을 넣지 못했습니다: %s' % os.path.basename(path))
+
+    def merge_docs(self, items, title='', head=True, page_break=True, roman=True):
+        """items: [(파일 경로, 부서명)] → 새 문서에 차례로. 돌려줌: (넣은 수, [못 넣은 파일])"""
+        h = self.ok()
+        self.new_doc()
+        h = self.hwp
+        if title:
+            _try(lambda: self.title_box(title, False, True))
+            h.HAction.Run('MoveDocEnd')
+        done, bad = 0, []
+        nums = 'ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ'
+        for i, (path, dept) in enumerate(items):
+            h.HAction.Run('MoveDocEnd')
+            if done and page_break:
+                h.HAction.Run('BreakPage')
+            if head:
+                n = (nums[i] if roman and i < len(nums) else str(i + 1)) + '. '
+                _try(lambda: self._char('HY헤드라인M', 15, False))
+                self._insert(n + dept)
+                h.HAction.Run('BreakPara')
+                _try(lambda: self._char('휴먼명조', 15, False))
+            try:
+                self.insert_file(path)
+                done += 1
+            except Exception:
+                bad.append(os.path.basename(path))
+        h.HAction.Run('MoveDocBegin')
+        return done, bad
+
+    def unify_spacing(self):
+        """문서 전체 자간 0%, 장평 100% (부서마다 다르게 줄여 둔 글자 간격 되돌리기)"""
+        h = self.ok()
+        h.HAction.Run('SelectAll')
+        cs = h.HParameterSet.HCharShape
+        h.HAction.GetDefault('CharShape', cs.HSet)
+        for k in ('Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User'):
+            _try(setattr, cs, 'Spacing' + k, 0)
+            _try(setattr, cs, 'Ratio' + k, 100)
+        h.HAction.Execute('CharShape', cs.HSet)
+        h.HAction.Run('Cancel')
+        h.HAction.Run('MoveDocBegin')
 
 for _k, _v in list(vars(_More).items()):
     if callable(_v):

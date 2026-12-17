@@ -186,6 +186,7 @@ HELP = {
     '뒤에 붙이기': '선택한 칸마다 뒤에 같은 글을 붙입니다 (예: 명, 원)',
     '칸 안 바꾸기': '선택한 칸 안에서만 글을 찾아 바꿉니다',
     '캡션 넣기': '커서가 있는 표에 캡션(표 번호·제목 자리)을 답니다',
+    '문서 취합': '부서에서 받은 한글 파일 여러 개를 새 문서 하나로 합칩니다 (용지·여백 통일, 부서 소제목, 새 쪽, 자간 정리)',
     '조직도 그리기': '투명 격자표에 칸을 드래그해 합치고 선·다리·색을 입혀 복잡한 조직도를 직접 그립니다',
     '단위 넣기': '표 위 빈 줄에 (단위: 원) 같은 글을 오른쪽 정렬로 넣습니다',
     '가로 비율': '숫자 칸마다 같은 줄 합계 대비 비율을 아래에 (31.1%) 처럼 넣습니다',
@@ -235,6 +236,13 @@ HELP = {
     'AI 붙이기': 'claude.ai 등에서 복사해 온 답(마크다운)을 □ ○ 개조식으로 바꿔 선택 자리에 넣습니다',
     '초안 뼈대': '문서 종류별 목차(□ ○)를 넣기. 글을 선택하고 누르면 그 글이 "주요 내용" 아래로',
 }
+
+
+def _try_call(f, *a):
+    try:
+        return f(*a)
+    except Exception:
+        return None
 
 
 def load_conf():
@@ -1697,6 +1705,110 @@ class App:
         put(sec('④ 칸 배경색'), [(n, call('block_fill', '배경색: ' + n, c)) for n, c in self.ORG_COLORS], cols=5)
         tk.Label(w, text='다리: 위 상자 가운데에서 아래 상자들 가운데까지 한 줄을 드래그 → [┌┐ 다리]',
                  bg='white', fg='#5d7a70', font=FONT, wraplength=330, justify='left').pack(anchor='w', padx=6, pady=(4, 6))
+
+    def gather_window(self):
+        """문서 취합: 부서에서 받은 한글 파일을 새 문서 하나로 (용지·여백은 하나로, 부서마다 소제목·쪽 나누기)"""
+        w = self._win('문서 취합 (부서 파일 → 한 문서)')
+        items = []
+        tk.Label(w, text='① [파일 추가]로 부서 파일을 고르고 (여러 개 한 번에)\n② 순서·부서명 확인 (부서명은 두 번 클릭해 고치기)\n③ [새 문서로 합치기]',
+                 bg='white', fg=INK, font=FONT, justify='left').pack(anchor='w', padx=6, pady=(4, 2))
+        lb = tk.Listbox(w, height=8, font=FONT, relief='solid', bd=1, activestyle='none')
+        lb.pack(fill='both', expand=True, padx=6)
+
+        def show(sel=None):
+            lb.delete(0, 'end')
+            for i, (p, d) in enumerate(items):
+                lb.insert('end', '%d. %s   (%s)' % (i + 1, d, os.path.basename(p)))
+            if sel is not None and items:
+                lb.selection_set(max(0, min(sel, len(items) - 1)))
+
+        def dept_of(p):
+            n = os.path.splitext(os.path.basename(p))[0]
+            n = re.sub(r'^\d+[._\-\s]*', '', n)
+            n = re.sub(r'\s*\(.*?\)\s*', ' ', re.sub(r'[_\-]+', ' ', n)).strip()
+            return n[:20] or os.path.basename(p)
+
+        def add():
+            ps = filedialog.askopenfilenames(parent=w, title='부서 파일 고르기',
+                                             filetypes=[('한글 문서', '*.hwp *.hwpx'), ('모든 파일', '*.*')])
+            for p in ps:
+                items.append((os.path.normpath(p), dept_of(p)))
+            show(len(items) - 1)
+
+        def cur():
+            s = lb.curselection()
+            return s[0] if s else None
+
+        def move(d):
+            i = cur()
+            if i is None or not 0 <= i + d < len(items):
+                return
+            items[i], items[i + d] = items[i + d], items[i]
+            show(i + d)
+
+        def drop():
+            i = cur()
+            if i is not None:
+                items.pop(i)
+                show(i)
+
+        def rename(_=None):
+            i = cur()
+            if i is None:
+                return
+            t = simpledialog.askstring('부서명', '소제목에 쓸 부서명', initialvalue=items[i][1], parent=w)
+            if t:
+                items[i] = (items[i][0], t.strip())
+                show(i)
+        lb.bind('<Double-Button-1>', rename)
+        g = tk.Frame(w, bg='white')
+        g.pack(fill='x', padx=6, pady=2)
+        for i, (t, fn) in enumerate([('파일 추가', add), ('▲ 위로', lambda: move(-1)), ('▼ 아래로', lambda: move(1)),
+                                     ('부서명 고치기', rename), ('빼기', drop)]):
+            self.btn(g, t, fn, i == 0).grid(row=0, column=i, sticky='nsew', padx=1)
+            g.columnconfigure(i, weight=1)
+        c = self.conf.setdefault('gather', {})
+        tv = tk.StringVar(value=c.get('title', ''))
+        r = tk.Frame(w, bg='white')
+        r.pack(fill='x', padx=6, pady=(4, 0))
+        tk.Label(r, text='취합 제목', bg='white', fg=INK, font=FONT).pack(side='left')
+        tk.Entry(r, textvariable=tv, font=FONT, relief='solid', bd=1).pack(side='left', fill='x', expand=True, padx=4)
+        opts = [('head', '부서마다 소제목 (Ⅰ. 부서명)', 1), ('page', '부서마다 새 쪽에서 시작 (빡빡하지 않게)', 1),
+                ('unify', '자간·장평 기본으로 되돌리기 (부서마다 다르게 줄인 간격)', 0), ('hunt', '마지막에 자간 사냥 (꼬리 줄 당기기)', 1)]
+        vs = {}
+        for k, t, d in opts:
+            vs[k] = tk.IntVar(value=c.get(k, d))
+            tk.Checkbutton(w, text=t, variable=vs[k], bg='white', fg=INK, font=FONT, anchor='w').pack(fill='x', padx=6)
+
+        def go():
+            if not items:
+                return self.say('먼저 [파일 추가]로 부서 파일을 고르세요.', True)
+            o = {k: v.get() for k, v in vs.items()}
+            c.update(o, title=tv.get().strip())
+            save_conf(self.conf)
+            its = list(items)
+
+            def f():
+                h = self.hwp
+                n, bad = h.merge_docs(its, c['title'], bool(o['head']), bool(o['page']))
+                msg = '문서 취합: %d개 파일을 새 문서 하나로 합쳤습니다.' % n
+                if o['unify']:
+                    _try_call(h.unify_spacing)
+                    msg += '\n자간·장평을 기본으로 되돌렸습니다.'
+                if o['hunt']:
+                    try:
+                        cc = self.conf.get('hunt', {})
+                        ok, _, _ = h.tail_hunt(int(cc.get('tail', 5)), int(cc.get('limit', -10)), True)
+                        msg += '\n자간 사냥: %d문단 꼬리 줄을 당겼습니다.' % ok
+                    except Exception:
+                        pass
+                if bad:
+                    msg += '\n못 넣은 파일: ' + ', '.join(bad)
+                self.say(msg + '\n다음: [문서 검사]로 오타·띄어쓰기를 확인하고 저장하세요.', bool(bad))
+            self.guard(f)
+        self.btn(w, '새 문서로 합치기', go, True).pack(fill='x', padx=6, pady=6)
+        tk.Label(w, text='※ 원본 파일은 바뀌지 않습니다. 용지·여백은 새 문서 기준으로 맞춰집니다.\n※ 표·사진은 그대로 들어옵니다.',
+                 bg='white', fg='#5d7a70', font=FONT, justify='left').pack(anchor='w', padx=6, pady=(0, 6))
 
     def unit_line(self):
         t = simpledialog.askstring('단위 넣기', '표 위 빈 줄에 커서를 두고 단위를 적으세요', initialvalue=self.conf.get('unit', '(단위: 원)'), parent=self.root)

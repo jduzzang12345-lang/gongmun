@@ -366,7 +366,8 @@ class Compact:
     def pg_chk(self, f):
         a = self.a
         g = self.sub(f, title='검사·맞춤')
-        self.rows(g, 0, [('자간 사냥 (꼬리 줄 당기기)', lambda: a.hunt(), 4, '자간 사냥', 'green'), ('사냥\n설정', a.hunt_opt, 2, '사냥 설정', 'light'),
+        self.rows(g, 0, [('부서 문서 취합 (여러 파일 → 한 문서)', a.gather_window, 6, '문서 취합', 'dark', {'bg': '#00463c', 'fg': 'white'}),
+                         ('자간 사냥 (꼬리 줄 당기기)', lambda: a.hunt(), 4, '자간 사냥', 'green'), ('사냥\n설정', a.hunt_opt, 2, '사냥 설정', 'light'),
                          ('오타·자간 문서 검사 (웹에서 파일 넣기)', a.open_web, 6, '문서 검사', 'light')])
         g = self.sub(f, title='사진 표 (설명 = 파일 이름 괄호 안 글)')
         self.rows(g, 0, [('사진 표\n만들기…', a.photo_window, 2, '사진 표', 'green'),
