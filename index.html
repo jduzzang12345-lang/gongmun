@@ -309,7 +309,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in">작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.17-b</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -1004,7 +1004,7 @@ function xlTab(){
 let saved=null;try{saved=localStorage.getItem('gm.text')}catch(_){}
 ed.value=saved!==null&&saved.trim()?saved:SAMPLE;
 if(cur>=T.length)cur=0;
-renderTabs();changed();delta();
+try{renderTabs()}catch(_){setTimeout(renderTabs)}changed();delta();
 
 /* ---- 폰 아래 버튼 줄 ---- */
 $('#mb-undo').onclick=()=>restore(0,hist,fut);
