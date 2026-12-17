@@ -13,7 +13,8 @@ import transforms as T
 CENTER = -4108
 NONE = -4142
 UP = -4162
-THIN, MEDIUM = 2, -4138
+THIN, MEDIUM, THICK = 2, -4138, 4
+DOT, DOUBLE = -4118, -4119
 EDGES = {'left': 7, 'top': 8, 'bottom': 9, 'right': 10, 'iv': 11, 'ih': 12}
 FONT = '맑은 고딕'
 
@@ -144,12 +145,12 @@ class Xl:
         if kind == '없음':
             return
 
-        def line(k, w=THIN):
+        def line(k, w=THIN, style=1, color=0):
             try:
                 e = b(EDGES[k])
-                e.LineStyle = 1
+                e.LineStyle = style
                 e.Weight = w
-                e.Color = 0
+                e.Color = color
             except Exception:
                 pass  # 한 칸만 선택하면 안쪽 선이 없음
         if kind == '격자':
@@ -169,8 +170,124 @@ class Xl:
             line('top')
             line('bottom')
             line('ih')
+        elif kind == '겉만 굵게':
+            for k in ('left', 'top', 'bottom', 'right'):
+                line(k, MEDIUM)
+        elif kind == '겉만 얇게':
+            for k in ('left', 'top', 'bottom', 'right'):
+                line(k)
+        elif kind == '점선 격자':
+            for k in EDGES:
+                line(k, THIN, DOT)
+        elif kind == '겉 굵게 안 점선':
+            for k in ('left', 'top', 'bottom', 'right'):
+                line(k, MEDIUM)
+            for k in ('iv', 'ih'):
+                line(k, THIN, DOT)
+        elif kind == '아래 이중선':
+            line('bottom', THICK, DOUBLE)
+        elif kind == '투명':   # 인쇄 안 되는 흰 선 (눈금선 가리기)
+            for k in EDGES:
+                line(k, THIN, 1, 0xFFFFFF)
 
     # ---------- 정리·계산 ----------
+    def _map(self, fn):
+        """선택 칸 값마다 fn(값) → 새 값 (None 이면 그대로). 되돌리기 1번 기억"""
+        r = self.sel()
+        v = grid2(r.Formula)
+        self.remember(r)
+        n = 0
+        for i, row in enumerate(v):
+            for j, c in enumerate(row):
+                if isinstance(c, str) and c.startswith('='):
+                    continue
+                x = fn(c)
+                if x is not None and x != c:
+                    v[i][j] = x
+                    n += 1
+        if n:
+            r.Formula = tuple(tuple(x) for x in v)
+        else:
+            self.last = None
+        return n
+
+    def trim(self):
+        return self._map(lambda c: re.sub(r'\s+', ' ', c).strip() if isinstance(c, str) else None)
+
+    def digits(self):
+        def f(c):
+            if not isinstance(c, str):
+                return None
+            d = re.sub(r'[^\d.\-]', '', c)
+            return d if d and d not in ('-', '.') else ''
+        return self._map(f)
+
+    def unit(self, div):
+        def f(c):
+            if isinstance(c, (int, float)) and not isinstance(c, bool):
+                return round(c / div)
+            if isinstance(c, str) and re.fullmatch(r'\s*-?[\d,]+(\.\d+)?\s*', c):
+                return round(float(c.replace(',', '')) / div)
+            return None
+        n = self._map(f)
+        self.sel().NumberFormat = '#,##0'
+        return n
+
+    def numbering(self):
+        """선택한 첫 칸부터 아래로 1, 2, 3 …"""
+        r = self.sel()
+        col = r.Columns(1)
+        self.remember(col)
+        k = col.Rows.Count
+        col.Value = tuple((i + 1,) for i in range(k))
+        return k
+
+    def stat_below(self, kind):
+        """열마다 바로 아래 칸에 합계·평균·중위값 수식"""
+        r = self.sel()
+        ws = r.Worksheet
+        fn = {'합계': 'SUM', '평균': 'AVERAGE', '중위값': 'MEDIAN', '개수': 'COUNTA'}[kind]
+        row = r.Row + r.Rows.Count
+        for j in range(r.Columns.Count):
+            c = r.Column + j
+            top = ws.Cells(r.Row, c).Address(False, False)
+            bot = ws.Cells(row - 1, c).Address(False, False)
+            ws.Cells(row, c).Formula = '=IFERROR(%s(%s:%s),"")' % (fn, top, bot)
+        self.last = None
+        return r.Columns.Count
+
+    def as_text(self):
+        """앞의 0이 안 사라지게 (보이는 대로 입력)"""
+        self.sel().NumberFormat = '@'
+
+    def as_general(self):
+        self.sel().NumberFormat = 'General'
+
+    def unmerge(self):
+        self.sel().UnMerge()
+
+    def strike(self):
+        f = self.sel().Font
+        f.Strikethrough = not f.Strikethrough
+
+    def age_right(self):
+        """생년월일(또는 날짜) 칸 오른쪽에 만 나이"""
+        import datetime as _d
+        r = self.sel()
+        ws = r.Worksheet
+        today = _d.date.today()
+        n = 0
+        for i, row in enumerate(grid2(r.Value)):
+            d = to_date(row[0])
+            if d is None:
+                continue
+            d = d.date() if hasattr(d, 'date') else d
+            age = today.year - d.year - ((today.month, today.day) < (d.month, d.day))
+            ws.Cells(r.Row + i, r.Column + r.Columns.Count).Value = age
+            n += 1
+        self.last = None
+        return n
+
     def delete_blank_rows(self, col):
         """선택 범위에서 col번째 칸(선택 기준)이 빈 줄을 통째로 지운다."""
         r = self.sel()
@@ -225,6 +342,35 @@ class Xl:
         order = rank_order([' '.join(fmt_cell(x) for x in row if x is not None) for row in v])
         r.Formula = tuple(tuple(f[i]) for i in order)
         return len(v)
+
+    def count_sheet(self):
+        """선택 범위 값마다 개수를 새 시트에 (값 | 개수)"""
+        c = self.count()
+        if not c:
+            raise XlError('선택한 칸이 비어 있습니다.')
+        wb = self.sel().Worksheet.Parent
+        ws = wb.Worksheets.Add()
+        ws.Range(ws.Cells(1, 1), ws.Cells(1, 2)).Value = (('값', '개수'),)
+        ws.Range(ws.Cells(2, 1), ws.Cells(len(c) + 1, 2)).Value = tuple((k, n) for k, n in c)
+        ws.Range('A1:B1').Font.Bold = True
+        ws.Columns('A:B').AutoFit()
+        return len(c)
+
+    def order_by_first(self):
+        """1열 = 원하는 순서, 2열부터 = 섞인 자료. 2열 값이 1열 순서가 되도록 2열부터 줄을 다시 놓음"""
+        r = self.sel()
+        if r.Columns.Count < 2:
+            raise XlError('1열(순서)과 2열부터(자료)를 함께 선택해 주세요.')
+        v = grid2(r.Formula)
+        key = lambda x: re.sub(r'\s', '', fmt_cell(x) if x is not None else '')
+        order = [key(row[0]) for row in v if key(row[0])]
+        pos = {k: i for i, k in reversed(list(enumerate(order)))}
+        data = [row[1:] for row in v]
+        idx = sorted(range(len(data)), key=lambda i: (pos.get(key(data[i][0]), len(order) + i)))
+        right = r.Worksheet.Range(r.Cells(1, 2), r.Cells(len(v), r.Columns.Count))
+        self.remember(right)
+        right.Formula = tuple(tuple(data[i]) for i in idx)
+        return sum(1 for d in data if key(d[0]) in pos)
 
     def calc_right(self):
         """'5,000원×10명×2회' 같은 산출근거 칸의 결과를 바로 오른쪽 칸에"""

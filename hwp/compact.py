@@ -20,7 +20,7 @@ FBIG = ('맑은 고딕', 12, 'bold')
 
 # 아래쪽 탭 고르기: (이름, 그림 글자)
 PAGES = [('양식', '▤'), ('표', '▦'), ('표세부', '⊞'), ('블록', '가'), ('글자', 'Aa'),
-         ('문서', '□'), ('문자', '※'), ('업무', '✎'), ('엑셀', 'X'), ('AI', '✦')]
+         ('문서', '□'), ('문자', '※'), ('편리', '✎'), ('엑셀', 'X'), ('AI', '✦')]
 
 
 # ---------- 그림 단추 그리기 (w, h = 단추 크기) ----------
@@ -122,7 +122,9 @@ def draw_table_op(kind):
 
 BORDER_SHORT = {'격자': '격자', '바깥 굵게': '바깥\n굵게', '공문식': '공문식', '위아래만': '위아래',
                 '가로선만': '가로선', '점선 안쪽': '점선', '없음': '선\n없음', '겉 진하게 속 연하게': '겉진\n속연',
-                '샌드위치': '샌드\n위치', '아래 두 줄': '아래\n두줄', '아래 굵게': '아래\n굵게', '안쪽 점선만': '안\n점선'}
+                '샌드위치': '샌드\n위치', '아래 두 줄': '아래\n두줄', '아래 굵게': '아래\n굵게', '안쪽 점선만': '안\n점선',
+                '겉 굵게 안 점선': '겉굵\n안점', '점선 격자': '점선\n격자', '겉만 굵게': '겉만\n굵게', '겉만 얇게': '겉만\n얇게',
+                '아래 이중선': '아래\n이중', '투명': '투명'}
 
 CELL_SHORT = [('순번 채우기', '순번'), ('칸 콤마', '콤마'), ('콤마 빼기', '콤마\n빼기'), ('곱', '곱'),
               ('합계 ↓', '합계↓'), ('역합계 ↑', '↑합'), ('←합', '←합'), ('합→', '합→'), ('평균 ↓', '평균'),
@@ -179,7 +181,7 @@ class Compact:
                 for c in range(self.COLS if n != '문자' else 8):
                     f.columnconfigure(c, weight=1, uniform='c')
                 getattr(self, 'p_' + {'양식': 'form', '블록': 'block', '문서': 'doc', '표': 'table', '표세부': 'detail',
-                                       '글자': 'char', '문자': 'sym', '업무': 'work', '엑셀': 'excel',
+                                       '글자': 'char', '문자': 'sym', '편리': 'work', '엑셀': 'excel',
                                        'AI': 'ai'}[n])(f)
                 self.pages[n] = f
         self.cur = None
@@ -500,7 +502,23 @@ class Compact:
 
     def p_work(self, f):
         a = self.a
-        r = self.head(f, 0, '초안 뼈대 (커서 자리에)')
+        r = self.head(f, 0, 'ChatGPT로 보고서 초안 (요청문 → 답 복사 → G서식 변신)')
+        r = self.rows(f, r, [
+            ('G서식 변신!', a.gpt_paste, 4, 'G서식 변신', 'dark', {'bg': '#111111', 'fg': 'white', 'font': ('맑은 고딕', 12, 'bold')}),
+            ('주의\n사항', a.gpt_warn, 2, 'AI 주의사항', 'dark', {'bg': '#d62c1a', 'fg': 'white'}),
+            ('사업제목\n20개', lambda: a.gpt_window('사업 제목 20개'), 2, '사업 제목 20개', 'dark', {'bg': '#e8711c', 'fg': 'white'}),
+            ('어투\n변환', lambda: a.gpt_window('어투 변환'), 2, '어투 변환', 'dark', {'bg': '#e8711c', 'fg': 'white'}),
+            ('글→\nG서식', lambda: a.gpt_window('G서식 변신'), 2, 'G서식 요청', 'dark', {'bg': '#e8711c', 'fg': 'white'}),
+        ])
+        r = self.rows(f, r, [(k.replace(' 계획', '\n계획').replace('·운영', '운영'), (lambda k=k: a.gpt_window(k)), 2,
+                              k, 'green') for k in T.GPT_PLANS])
+        r = self.head(f, r, '편리 도구')
+        r = self.rows(f, r, [
+            ('날짜\n계산기', a.date_calc, 2, '날짜 계산기', 'light'), ('회신문\n만들기', a.reply, 2, '회신문', 'light'),
+            ('공문\n순화', a.purify, 2, '공문 순화', 'light'), ('메일\n머지', a.merge_window, 2, '메일 머지', 'light'),
+            ('메모장', a.memo, 2, '메모장', 'light'), ('ChatGPT\n프롬프트', lambda: a.gpt_window('5단 계획'), 2, 'ChatGPT 프롬프트', 'light'),
+        ])
+        r = self.head(f, r, '초안 뼈대 (커서 자리에)')
         r = self.rows(f, r, [(k, (lambda k=k: a.draft(k)), 2, '초안 뼈대', 'green' if i == 0 else 'dark')
                              for i, k in enumerate(list(T.DOCS) + ['협조 공문'])])
         r = self.head(f, r, '연습·양식·용량')
@@ -529,11 +547,27 @@ class Compact:
                       style='light', bg=hexc(rgb) if rgb else 'white', fg=INK, key='엑셀 배경 ' + n)
         r += (len(fills) + 5) // 6
         r = self.rows(f, r, [(BORDER_SHORT.get(k, k), (lambda k=k: a.xrun(lambda: a.xl.border(k), '테두리 ' + k)), 1,
-                              '엑셀 테두리 ' + k, 'light') for k in ['격자', '바깥 굵게', '공문식', '가로선만', '없음']])
+                              '엑셀 테두리 ' + k, 'light') for k in ['격자', '바깥 굵게', '겉 굵게 안 점선', '점선 격자', '겉만 굵게', '겉만 얇게',
+                                                         '공문식', '가로선만', '아래 이중선', '투명', '없음']])
         self.rows(f, r, [
             ('날짜\n정리', a.x_dates, 1, '엑셀 날짜'), ('개수\n세기', a.x_count, 1, '엑셀 개수'),
             ('직제순', a.x_rank, 1, '엑셀 직제순'), ('산출\n근거', a.x_calc, 1, '엑셀 산출근거'),
             ('빈줄\n삭제', a.x_blank, 1, '엑셀 빈 줄'), ('취합', a.x_gather, 1, '파일 취합'),
+            ('개수→\n새시트', lambda: a.xrun(lambda: '엑셀: %d가지 값의 개수를 새 시트에 적었습니다.' % a.xl.count_sheet(), None), 1, '엑셀 개수 새 시트'),
+            ('1열\n순서로', lambda: a.xrun(lambda: '엑셀: 1열 순서대로 %d줄을 맞췄습니다. (엑셀 되돌리기 가능)' % a.xl.order_by_first(), None), 1, '엑셀 1열 순서'),
+            ('순번\n넣기', lambda: a.xrun(lambda: '엑셀: 순번 %d개를 넣었습니다.' % a.xl.numbering(), None), 1, '엑셀 순번'),
+            ('공백\n정리', lambda: a.xrun(lambda: '엑셀: %d칸의 공백을 정리했습니다.' % a.xl.trim(), None), 1, '엑셀 공백'),
+            ('숫자만', lambda: a.xrun(lambda: '엑셀: %d칸에서 숫자만 남겼습니다.' % a.xl.digits(), None), 1, '엑셀 숫자만'),
+            ('천원', lambda: a.xrun(lambda: '엑셀: %d칸을 천원 단위로 바꿨습니다.' % a.xl.unit(1000), None), 1, '엑셀 천원'),
+            ('백만원', lambda: a.xrun(lambda: '엑셀: %d칸을 백만원 단위로 바꿨습니다.' % a.xl.unit(10 ** 6), None), 1, '엑셀 백만원'),
+            ('만나이\n→', lambda: a.xrun(lambda: '엑셀: 오른쪽 칸에 만 나이 %d개를 넣었습니다.' % a.xl.age_right(), None), 1, '엑셀 만나이'),
+            ('아래\n합계', lambda: a.xrun(lambda: '엑셀: %d열 아래에 합계 수식을 넣었습니다.' % a.xl.stat_below('합계'), None), 1, '엑셀 아래 합계'),
+            ('아래\n평균', lambda: a.xrun(lambda: '엑셀: %d열 아래에 평균 수식을 넣었습니다.' % a.xl.stat_below('평균'), None), 1, '엑셀 아래 평균'),
+            ('아래\n중위값', lambda: a.xrun(lambda: '엑셀: %d열 아래에 중위값 수식을 넣었습니다.' % a.xl.stat_below('중위값'), None), 1, '엑셀 아래 중위값'),
+            ('앞 0\n그대로', lambda: a.xrun(a.xl.as_text, '보이는 대로 입력(텍스트)'), 1, '엑셀 텍스트'),
+            ('일반\n형식', lambda: a.xrun(a.xl.as_general, '일반 형식'), 1, '엑셀 일반'),
+            ('병합\n해제', lambda: a.xrun(a.xl.unmerge, '병합 해제'), 1, '엑셀 병합 해제'),
+            ('취소선', lambda: a.xrun(a.xl.strike, '취소선'), 1, '엑셀 취소선'),
             ('↶ 엑셀 되돌리기', lambda: a.xrun(lambda: '엑셀: 되돌렸습니다 (%s)' % a.xl.undo(), None), 6, '엑셀 되돌리기', 'light'),
         ])
 

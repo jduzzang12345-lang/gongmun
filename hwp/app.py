@@ -74,6 +74,26 @@ HOTKEYS = [('1', '□'), ('2', '○'), ('3', '-'), ('4', '※'), ('5', '*'), ('T
            ('R', '참고'), ('E', '끝.'), ('D', '공문 날짜'), ('M', '금액 한글화'), ('A', 'AI → 개조식'), ('Q', '선택 정리')]
 
 HELP = {
+    '엑셀 개수 새 시트': '선택 범위의 값(O, X, o …)마다 몇 개인지 새 시트에 표로',
+    '엑셀 1열 순서': '1열에 원하는 순서(직제·시도 순), 2열부터 섞인 자료를 함께 선택 → 2열 값이 1열 순서대로 정렬',
+    '엑셀 순번': '선택한 첫 열에 1, 2, 3 … (되돌리기 가능)',
+    '엑셀 공백': '칸 안의 앞뒤 공백·겹친 공백 정리',
+    '엑셀 숫자만': '칸에서 숫자만 남기기 (010-1234 → 0101234)',
+    '엑셀 천원': '숫자를 1,000으로 나눠 천원 단위로 (되돌리기 가능)',
+    '엑셀 백만원': '숫자를 1,000,000으로 나눠 백만원 단위로',
+    '엑셀 만나이': '생년월일(날짜) 칸을 고르면 오른쪽 칸에 오늘 기준 만 나이',
+    '엑셀 텍스트': '앞의 0이 안 사라지게 보이는 대로 입력 (텍스트 형식)',
+    'G서식 변신': 'ChatGPT 답(제목: 네모: 동그라미: 바: 표: 시간계획표: 목적: …)을 복사해 두고, 한글에서 넣을 곳을 누른 뒤 이 버튼 → 공문 서식으로',
+    'AI 주의사항': '개인정보·비공개 내용은 AI에 넣지 않기 등',
+    '사업 제목 20개': '드래그한 사업 내용으로 ChatGPT에 사업명 20개를 부탁하는 요청문',
+    '어투 변환': '드래그한 글을 공문 어투로 바꿔 달라는 ChatGPT 요청문',
+    'G서식 요청': '아무 글이나 제목:/네모:/동그라미: 서식으로 다시 짜 달라는 ChatGPT 요청문 → 답을 G서식 변신',
+    '날짜 계산기': '며칠 뒤·며칠 전(근무일만도), 두 날짜 사이 일수. 2026·2027 공휴일 포함, 고쳐 쓸 수 있음',
+    '회신문': '받은 공문 글을 드래그 → 문서 끝에 "1. 관련: 기관 문서번호(날짜) 「제목」 2. 위 호와 관련하여…" 회신문 뼈대',
+    '공문 순화': '드래그한 글의 금번→이번, 익일→다음 날, 송부→보냄, 개최코자→개최하고자 등을 쉬운 말로',
+    '메일 머지': '같은 틀에 {이름} {부서} 자리만 명단(엑셀 복사)대로 바꿔 여러 장',
+    '메모장': '자주 쓰는 문구를 적어 두는 메모 (자동 저장, 커서 자리에 넣기)',
+    'ChatGPT 프롬프트': '[입력내용] + 서식 요청문 창 열기',
     '제목': '선택한 줄을 테두리·배경이 있는 제목 상자(표)로',
     '붙임 상자': '남색 [붙임] 칸 + 위아래 선 제목 (빈 줄에서 누르면 "제목" 자리표시로)',
     '표지': '파란 줄 사이 큰 제목 + 날짜 + 맨 아래 로고(등록한 로고, 없으면 기관·부서 이름). 다음 쪽부터 본문. 제목을 드래그하고 누르면 그 글로',
@@ -1508,6 +1528,256 @@ class App:
     def org_example(self):
         self.guard(lambda: (self.hwp.insert_at_cursor(self.ORG_EXAMPLE),
                             self.say('예시를 넣었습니다. 이 줄들을 드래그하고 [조직도]를 누르세요.')))
+
+    # ---------- 편리: ChatGPT 요청문 · G서식 변신 · 날짜 계산 · 회신문 · 메일 머지 · 메모 ----------
+    def _win(self, title, size=None):
+        w = tk.Toplevel(self.root)
+        w.title(title)
+        w.attributes('-topmost', True)
+        w.configure(bg='white')
+        if size:
+            w.geometry(size)
+        tk.Label(w, text=title, bg=GREEN, fg='white', font=FONT_B, pady=3).pack(fill='x')
+        return w
+
+    def _text(self, w, value='', h=12):
+        t = tk.Text(w, height=h, wrap='word', font=FONT, relief='solid', bd=1, undo=True)
+        t.insert('1.0', value)
+        t.pack(fill='both', expand=True, padx=6, pady=4)
+        return t
+
+    def _clip(self, s):
+        self.root.clipboard_clear()
+        self.root.clipboard_append(s)
+
+    def _sel_safe(self):
+        try:
+            return (self.hwp.selected_text() or '').strip()
+        except Exception:
+            return ''
+
+    def gpt_window(self, name):
+        """범피스식: [입력내용] + 서식 요청문 → ChatGPT → 답 복사 → G서식 변신"""
+        memo = self._sel_safe()
+        w = self._win('ChatGPT 요청문 — ' + name, '520x600')
+        tk.Label(w, text='① [입력내용] 아래에 무엇을·언제·어디서·누가를 적기  ② 복사 + ChatGPT 열기\n'
+                         '③ ChatGPT 답을 복사  ④ 한글에서 넣을 곳 클릭 → [받은 답 넣기 (G서식 변신)]',
+                 bg='#fff4d6', fg=INK, font=FONT, justify='left', anchor='w').pack(fill='x', padx=6, pady=(4, 0))
+        tk.Label(w, text='주의: 개인정보·비공개 내용은 넣지 마세요 (외부 AI로 보내집니다)',
+                 bg='white', fg='#c0392b', font=FONT_B, anchor='w').pack(fill='x', padx=6)
+        t = self._text(w, T.gpt_prompt(name, memo), 16)
+        if not memo:
+            i = t.search('(여기에', '1.0', 'end')
+            if i:
+                t.tag_add('sel', i, '%s lineend' % i)
+                t.mark_set('insert', i)
+        t.focus_set()
+        bar = tk.Frame(w, bg='white')
+        bar.pack(fill='x', padx=6, pady=4)
+
+        def go():
+            p = t.get('1.0', 'end').strip()
+            self._clip(p)
+            url, filled = AI.site_url('ChatGPT (무료)', p)
+            webbrowser.open(url)
+            self.say('ChatGPT를 열었습니다.%s\n답이 나오면 복사 → 한글에서 넣을 곳 클릭 → [받은 답 넣기]'
+                     % ('' if filled else ' Ctrl+V 로 붙여 보내세요.'))
+
+        def copy():
+            self._clip(t.get('1.0', 'end').strip())
+            self.say('요청문을 복사했습니다. ChatGPT·Gemini 등에 Ctrl+V')
+        self.btn(bar, '복사 + ChatGPT 열기', go, True).pack(side='left', fill='x', expand=True)
+        self.btn(bar, '복사만', copy).pack(side='left', padx=4)
+        bar2 = tk.Frame(w, bg='white')
+        bar2.pack(fill='x', padx=6, pady=(0, 6))
+        self.btn(bar2, '받은 답 넣기 (G서식 변신)', self.gpt_paste, True).pack(side='left', fill='x', expand=True)
+        if name in T.GPT_PLANS or name in T.TEMPLATES:
+            self.btn(bar2, 'AI 없이 뼈대만', lambda: self.plan(name)).pack(side='left', padx=4)
+
+    def gpt_paste(self):
+        def f():
+            try:
+                ans = self.root.clipboard_get()
+            except tk.TclError:
+                ans = ''
+            ans = T.gpt_answer(ans)
+            if not ans:
+                return self.say('클립보드가 비어 있습니다. ChatGPT 답을 먼저 복사하세요.', True)
+            had = bool(self._sel_safe())
+            blocks = T.kw_blocks(ans, True)
+            self.hwp.kw_apply(blocks, self.formify, T.level_of, had_block=had)
+            self.sec_n = sum(1 for k, _ in blocks if k == 'roman')
+            self.say('ChatGPT 답을 공문 서식으로 넣었습니다 (%d덩이). 숫자·날짜를 꼭 확인하세요.\n되돌리려면 ↶' % len(blocks))
+        self.guard(f)
+
+    def plan(self, name):
+        def f():
+            had = bool(self._sel_safe())
+            blocks = T.kw_blocks(T.GPT_PLANS.get(name) or T.TEMPLATES[name])
+            self.hwp.kw_apply(blocks, self.formify, T.level_of, had_block=had)
+            self.sec_n = sum(1 for k, _ in blocks if k == 'roman')
+            self.say('%s 뼈대를 넣었습니다. 0000과 빈칸을 채우세요.\n되돌리려면 ↶' % name)
+        self.guard(f)
+
+    def gpt_warn(self):
+        messagebox.showinfo('AI 쓸 때 주의사항', '1. 주민등록번호·전화번호·주소 등 개인정보는 넣지 마세요.\n'
+                            '2. 비공개·대외비 문서, 내부 결재 내용은 넣지 마세요.\n'
+                            '3. AI 답의 숫자·날짜·법령·기관명은 반드시 다시 확인하세요.\n'
+                            '4. 기관에서 정한 생성형 AI 활용 지침이 있으면 따르세요.', parent=self.root)
+
+    def purify(self):
+        self.run('공문 순화')
+
+    def _holidays(self):
+        return T.holiday_set(self.conf.get('holidays') or T.HOLIDAYS)
+
+    def date_calc(self):
+        import datetime as _d
+        w = self._win('날짜 계산기', '360x430')
+        g = tk.Frame(w, bg='white', padx=8, pady=6)
+        g.pack(fill='both', expand=True)
+        today = T.dstr(_d.date.today())
+        v1, vn, v2 = tk.StringVar(value=today), tk.StringVar(value='7'), tk.StringVar()
+        work = tk.BooleanVar(value=False)
+        out = tk.StringVar(value='')
+        tk.Label(g, text='기준일', bg='white', font=FONT).grid(row=0, column=0, sticky='w')
+        tk.Entry(g, textvariable=v1, font=FONT, width=20).grid(row=0, column=1, columnspan=2, sticky='ew', pady=2)
+        tk.Label(g, text='며칠', bg='white', font=FONT).grid(row=1, column=0, sticky='w')
+        tk.Entry(g, textvariable=vn, font=FONT, width=6).grid(row=1, column=1, sticky='w', pady=2)
+        tk.Checkbutton(g, text='근무일만 (토·일·공휴일 빼고)', variable=work, bg='white', font=FONT).grid(
+            row=2, column=0, columnspan=3, sticky='w')
+
+        def base():
+            d = T.parse_date(v1.get())
+            if not d:
+                out.set('기준일을 2026. 12. 17. 처럼 적어 주세요')
+            return d
+
+        def shift(sign):
+            d = base()
+            if not d:
+                return
+            try:
+                n = int(vn.get().strip() or 0)
+            except ValueError:
+                return out.set('며칠 칸에 숫자를 적어 주세요')
+            r = T.add_days(d, sign * n, work.get(), self._holidays())
+            out.set('%s %s %d%s → %s' % (T.dstr(d), '+' if sign > 0 else '-', n, '근무일' if work.get() else '일', T.dstr(r)))
+            res[0] = T.dstr(r)
+
+        def between():
+            a, b = base(), T.parse_date(v2.get())
+            if not (a and b):
+                return out.set('두 날짜를 모두 적어 주세요')
+            n, wk = T.days_between(a, b, self._holidays())
+            out.set('%s ~ %s\n%d일 차이 (시작일 빼고) · 근무일 %d일\n양 끝 포함 %d일' % (T.dstr(a), T.dstr(b), n, wk, n + 1))
+            res[0] = '%s ~ %s (%d일)' % (T.dstr(a), T.dstr(b), n + 1)
+        res = ['']
+        self.btn(g, '+ 며칠 뒤', lambda: shift(1), True).grid(row=3, column=0, columnspan=2, sticky='ew', pady=2)
+        self.btn(g, '- 며칠 전', lambda: shift(-1)).grid(row=3, column=2, sticky='ew', pady=2, padx=(4, 0))
+        tk.Label(g, text='끝날', bg='white', font=FONT).grid(row=4, column=0, sticky='w', pady=(8, 0))
+        tk.Entry(g, textvariable=v2, font=FONT, width=20).grid(row=4, column=1, columnspan=2, sticky='ew', pady=(8, 2))
+        self.btn(g, '두 날짜 사이 일수', between).grid(row=5, column=0, columnspan=3, sticky='ew', pady=2)
+        tk.Label(g, textvariable=out, bg='#eef6ea', fg=INK, font=FONT_B, justify='left', anchor='w',
+                 wraplength=320, height=4).grid(row=6, column=0, columnspan=3, sticky='ew', pady=6)
+
+        def put():
+            if res[0]:
+                self.guard(lambda: (self.hwp.insert_at_cursor(res[0]), self.say('넣었습니다: ' + res[0])))
+        self.btn(g, '결과를 커서 자리에 넣기', put, True).grid(row=7, column=0, columnspan=3, sticky='ew')
+        self.btn(g, '공휴일 목록 고치기', self.holiday_edit).grid(row=8, column=0, columnspan=3, sticky='ew', pady=4)
+        tk.Label(g, text='※ 법정 기한은 관계 법령의 셈법(초일 불산입 등)을 확인하세요', bg='white', fg='#777',
+                 font=FONT, wraplength=320, justify='left').grid(row=9, column=0, columnspan=3, sticky='w')
+        g.columnconfigure(1, weight=1)
+
+    def holiday_edit(self):
+        w = self._win('공휴일 목록 (대체공휴일 포함)', '380x360')
+        tk.Label(w, text='2026-01-01 처럼 적습니다. 임시공휴일이 생기면 더해 주세요.', bg='white', font=FONT).pack()
+        t = self._text(w, self.conf.get('holidays') or T.HOLIDAYS, 10)
+
+        def save():
+            self.conf['holidays'] = t.get('1.0', 'end').strip()
+            save_conf(self.conf)
+            self.say('공휴일 %d개를 저장했습니다.' % len(self._holidays()))
+            w.destroy()
+
+        def reset():
+            t.delete('1.0', 'end')
+            t.insert('1.0', T.HOLIDAYS)
+        bar = tk.Frame(w, bg='white')
+        bar.pack(fill='x', padx=6, pady=4)
+        self.btn(bar, '저장', save, True).pack(side='left', fill='x', expand=True)
+        self.btn(bar, '기본값', reset).pack(side='left', padx=4)
+
+    def reply(self):
+        def f():
+            h = self.hwp
+            t = self._sel_safe()
+            if not t:
+                return self.say('받은 공문의 글(문서번호·날짜·제목 부분)을 드래그하고 누르세요.\n'
+                                '그 아래에 회신문 뼈대를 넣습니다.', True)
+            res = T.reply_letter(t)
+            _ok = h.ok()
+            hwp_bridge._try(_ok.HAction.Run, 'Cancel')
+            hwp_bridge._try(_ok.HAction.Run, 'MoveDocEnd')
+            h.insert_at_cursor('\r\n')
+            h.kw_apply(T.kw_blocks(res), self.formify, T.level_of, had_block=False)
+            self.say('문서 끝에 회신문 뼈대를 넣었습니다. ○○○ 자리를 채우세요.\n관련 번호·날짜·제목이 맞는지 꼭 확인!')
+        self.guard(f)
+
+    def merge_window(self):
+        w = self._win('간편 메일 머지 (같은 틀에 이름만 바꿔 여러 장)', '540x560')
+        tk.Label(w, text='① 틀: 바꿀 자리를 {이름} {부서} 처럼 중괄호로', bg='white', fg=GREEN, font=FONT_B,
+                 anchor='w').pack(fill='x', padx=6)
+        t1 = self._text(w, self._sel_safe() or '{부서} {이름} 님께\n\n2027년 업무 협의회에 초대합니다.\n일시: {일시}\n', 7)
+        tk.Label(w, text='② 명단: 엑셀에서 첫 줄(제목줄)째 복사해 붙여넣기', bg='white', fg=GREEN, font=FONT_B,
+                 anchor='w').pack(fill='x', padx=6)
+        t2 = self._text(w, '부서\t이름\t일시\n관광진흥과\t홍길동\t1. 5.(화) 14:00\n총무과\t김철수\t1. 5.(화) 14:00', 7)
+        brk = tk.BooleanVar(value=True)
+        tk.Checkbutton(w, text='한 사람마다 쪽 나누기', variable=brk, bg='white', font=FONT).pack(anchor='w', padx=6)
+
+        def make():
+            outs = T.mail_merge(t1.get('1.0', 'end').rstrip('\n'), t2.get('1.0', 'end'))
+            if not outs:
+                return self.say('명단은 제목줄 + 한 줄 이상이 필요합니다.', True)
+
+            def f():
+                h = self.hwp
+                for i, s in enumerate(outs):
+                    if i:
+                        if brk.get():
+                            hwp_bridge._try(h.ok().HAction.Run, 'BreakPage')
+                        else:
+                            h.insert_at_cursor('\r\n\r\n')
+                    h.insert_at_cursor(s.replace('\n', '\r\n'))
+                self.say('%d장을 만들었습니다. 되돌리려면 ↶' % len(outs))
+            self.guard(f)
+        self.btn(w, '③ 한글에 만들기 (커서 자리부터)', make, True).pack(fill='x', padx=6, pady=6)
+
+    def memo(self):
+        w = self._win('메모장 (자동 저장)', '360x420')
+        t = self._text(w, self.conf.get('memo', ''), 14)
+
+        def keep(_=None):
+            self.conf['memo'] = t.get('1.0', 'end').rstrip('\n')
+            save_conf(self.conf)
+        t.bind('<KeyRelease>', keep)
+        w.protocol('WM_DELETE_WINDOW', lambda: (keep(), w.destroy()))
+        bar = tk.Frame(w, bg='white')
+        bar.pack(fill='x', padx=6, pady=4)
+
+        def grab():
+            s = self._sel_safe()
+            if s:
+                t.insert('end', ('\n' if t.get('1.0', 'end').strip() else '') + s)
+                keep()
+
+        def put():
+            s = t.get('sel.first', 'sel.last') if t.tag_ranges('sel') else t.get('1.0', 'end').rstrip('\n')
+            if s:
+                self.guard(lambda: (self.hwp.insert_at_cursor(s.replace('\n', '\r\n')), self.say('메모를 넣었습니다')))
+        self.btn(bar, '한글 선택 글 → 메모', grab).pack(side='left', fill='x', expand=True)
+        self.btn(bar, '메모 → 커서 자리', put, True).pack(side='left', fill='x', expand=True, padx=(4, 0))
 
     def template(self, name):
         def f():
