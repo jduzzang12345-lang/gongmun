@@ -657,3 +657,56 @@ TOOLS['날짜 요일 빼기'] = (date_as('dot'), '여러 날짜 → 2026. 1. 1.'
 TOOLS["날짜 '26. 1. 1."] = (date_as('short'), "여러 날짜 → '26. 1. 1.(목)", None)
 TOOLS['PDF 정리'] = (pdf_clean, 'PDF 글: 끊긴 줄·이상한 공백·괄호 앞뒤 공백 한 번에', None)
 TOOLS['개수 세기'] = (count_each, '선택한 낱말이 각각 몇 개인지 아래 줄에', None)
+
+
+# ---------- 금액 비율 분배 (재원별: 국·도·시·군 …) ----------
+def parse_ratio(text):
+    """'기 5, 도 3, 군 2' 또는 [('기',5),…] → [(이름, 비율>0)]"""
+    if not isinstance(text, str):
+        return [(n, float(w)) for n, w in text if float(w or 0) > 0]
+    out = []
+    for name, w in re.findall(r'([^\s\d,:=./]+)\s*[:=]?\s*(\d+(?:\.\d+)?)', text):
+        if float(w) > 0:
+            out.append((name, float(w)))
+    return out
+
+
+def split_parts(total, ratios, dp=0):
+    """total 을 비율대로 나눠 합이 total 과 꼭 같게 (나머지는 가장 큰 몫에)"""
+    W = sum(w for _, w in ratios)
+    if not W:
+        return []
+    k = 10 ** dp
+    T_ = round(total * k)
+    parts = [int(T_ * w // W) for _, w in ratios]
+    rest = T_ - sum(parts)
+    big = max(range(len(ratios)), key=lambda i: ratios[i][1])
+    parts[big] += rest
+    return [(n, p / k) for (n, _), p in zip(ratios, parts)]
+
+
+SPLIT_RE = re.compile(r'(\d[\d,]*(?:\.\d+)?)(\s*(?:천만원|백만원|십만원|억원|만원|천원|원|천|백만)?)(\s*\(([^()]*)\))?')
+
+
+def split_amount(s, ratios):
+    """각 줄 첫 금액 뒤에 (기 225,000, 도 135,000, 군 90,000) 붙이기. 다시 누르면 괄호를 새로 씀"""
+    R = parse_ratio(ratios)
+    if not R:
+        return s
+    names = tuple(n for n, _ in R)
+
+    def line(l):
+        m = SPLIT_RE.search(l)
+        if not m:
+            return l
+        old = m.group(4)
+        if old is not None and not old.strip().startswith(names) and not re.match(r'^\s*[가-힣]{1,3}\s+[\d,]', old):
+            keep = m.group(3)
+        else:
+            keep = ''
+        n = m.group(1)
+        dp = len(n.split('.')[1]) if '.' in n else 0
+        parts = split_parts(float(n.replace(',', '')), R, dp)
+        txt = ', '.join('%s %s' % (nm, comma(('%.' + str(dp) + 'f') % v)) for nm, v in parts)
+        return l[:m.start()] + n + m.group(2) + keep + '(' + txt + ')' + l[m.end():]
+    return '\n'.join(line(l) if l.strip() else l for l in s.split('\n'))

@@ -102,6 +102,7 @@ HELP = {
     '한줄': '두 줄로 넘어간 칸 글을 자간·장평을 줄여 한 줄로',
     '한줄 취소': '자간 0·장평 100 으로 되돌리기',
     '실습 예제': '새 한글 문서에 버튼 연습용 표와 글을 만들어 줍니다',
+    '금액 비율': '450,000천원 드래그 → 기 5·도 3·군 2 넣고 분배 → 450,000천원(기 225,000, 도 135,000, 군 90,000)',
     'AI 개조식으로': '선택한 글을 Claude가 □ ○ - 개조식으로 바꿉니다',
     'AI 문장 다듬기': '기호·줄은 그대로 두고 끝맺음을 ~함·~임으로 짧게',
     'AI 맞춤법': '맞춤법·띄어쓰기·공문서 날짜·금액 표기만 바로잡기',
@@ -311,6 +312,8 @@ class App:
         g = self.section(f, '날짜·숫자')
         self.grid(g, ['오늘', '차주', '차차주', ('다음 월간', '다음 달'),
                       '공문 날짜', '금액 한글화', '블록 합계', '만나이'], 4, strong={'공문 날짜', '금액 한글화'})
+        self.btn(g, '금액 비율 분배 (국·도·시 …)', self.split_win, help_key='금액 비율').grid(
+            row=2, column=0, columnspan=4, sticky='nsew', padx=1, pady=1)
 
         g = self.section(f, '강조 (드래그한 글)')
         for i, (t, cmd) in enumerate([('작은 괄호', lambda: self.emph('small')), ('굵은 괄호', lambda: self.emph('bold')),
@@ -480,6 +483,63 @@ class App:
         self.btn(g, '웹 공문 도우미 열기 (그래프·사진 표·명찰·조직도)', lambda: webbrowser.open(WEB), help_key='웹').grid(
             row=0, column=0, sticky='nsew', pady=2)
         g.columnconfigure(0, weight=1)
+
+    # ---------- 금액 비율 분배 ----------
+    def split_win(self):
+        if getattr(self, '_split', None) is not None and self._split.winfo_exists():
+            self._split.lift()
+            return
+        w = self._split = tk.Toplevel(self.root)
+        w.title('금액 비율')
+        w.attributes('-topmost', True)
+        w.configure(bg='white', padx=8, pady=6)
+        w.resizable(False, False)
+        rows = self.conf.get('split', [['국', '0'], ['도', '0'], ['시', '0'], ['군', '0'], ['', '0']])
+        tk.Label(w, text='재원', bg='white', font=FONT_B).grid(row=0, column=0)
+        tk.Label(w, text='비율', bg='white', font=FONT_B).grid(row=0, column=1)
+        self._sv = []
+        for i, (n, r) in enumerate(rows):
+            nv, rv = tk.StringVar(value=n), tk.StringVar(value=r)
+            tk.Entry(w, textvariable=nv, width=6, justify='center', font=FONT_B, bg='#e6e9ff', relief='flat').grid(
+                row=i + 1, column=0, padx=2, pady=2, ipady=3)
+            e = tk.Entry(w, textvariable=rv, width=6, justify='center', font=FONT_B, bg='#e6e9ff', relief='flat')
+            e.grid(row=i + 1, column=1, padx=2, pady=2, ipady=3)
+            e.bind('<FocusIn>', lambda ev: ev.widget.select_range(0, 'end'))
+            e.bind('<Return>', lambda ev: self.split_apply())
+            self._sv.append((nv, rv))
+        self.btn(w, '금액 비율 분배', self.split_apply, True).grid(row=len(rows) + 1, column=0, columnspan=2, sticky='nsew', pady=(6, 0))
+        tk.Label(w, text='금액을 드래그하고 누르세요\n0 은 빠집니다', bg='white', fg='#777', font=FONT).grid(
+            row=len(rows) + 2, column=0, columnspan=2)
+
+    def split_apply(self):
+        rows = [[n.get().strip(), r.get().strip() or '0'] for n, r in self._sv]
+        self.conf['split'] = rows
+        save_conf(self.conf)
+        ratios = []
+        for n, r in rows:
+            try:
+                v = float(r)
+            except ValueError:
+                return self.say('비율에는 숫자만 넣어 주세요: %s' % r, True)
+            if n and v > 0:
+                ratios.append((n, v))
+        if not ratios:
+            return self.say('재원 비율을 하나 이상 넣어 주세요 (예: 도 3, 시 7)', True)
+
+        def f():
+            h = self.hwp
+            text = h.selected_text()
+            had = bool(text.strip())
+            if not had:
+                h.select_paragraph()
+                text = h.selected_text()
+            body = text.rstrip('\n')
+            res = T.split_amount(body, ratios)
+            if res == body:
+                return self.say('금액(숫자)을 찾지 못했습니다. 금액을 드래그해 주세요.', True)
+            h.replace(res + text[len(body):], levels=None, had_block=True)
+            self.say('금액을 %s 비율로 나눴습니다\n되돌리려면 ↶' % ' : '.join('%s %g' % r for r in ratios))
+        self.guard(f)
 
     # ---------- 강조·칸 내용 ----------
     def hw(self, fn, done):

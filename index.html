@@ -315,7 +315,7 @@ function md(s){
  return out.join('\n').replace(/\n{3,}/g,'\n\n')}
 
 /* ---- tools ---- */
-const opt={pre:'',suf:'',find:'',rep:'',pairs:'붙임=첨부\n하였음=함',op:'/',val:'1000',dp:'0'};
+const opt={pre:'',suf:'',find:'',rep:'',pairs:'붙임=첨부\n하였음=함',op:'/',val:'1000',dp:'0',sp:(()=>{try{return localStorage.getItem('gm.split')||'국 0, 도 3, 시 7'}catch(_){return '국 0, 도 3, 시 7'}})()};
 /* ---- 증감·산출근거·날짜 형식·일괄 계산 (정교화) ---- */
 const UNITS='백만원|천만원|천원|만원|억원|원|%p|%|개소|가구|세대|시간|개월|명|개|건|회|곳|일|ha|㎡|㎞|km|kg|㎏|톤|t|세|대|점|배|권|부|척|그루|마리';
 const DRX=new RegExp(`(-?\\d[\\d,]*(?:\\.\\d+)?)\\s*(${UNITS})?\\s*(?:>|→|->|=>|⇒|에서)\\s*(-?\\d[\\d,]*(?:\\.\\d+)?)\\s*(${UNITS})?(?:으?로)?(?!\\s*\\()`,'g');
@@ -343,6 +343,15 @@ const DTX=/(?<![\d'])((?:19|20)\d{2})(?:(\d{2})(\d{2})|\s*[.\-\/년]\s*(\d{1,2})
 function dateConv(k){return s=>s.replace(DTX,(m,y,a,b,c,d)=>{const x=mkDate(y,a||c,b||d);if(!x)return m;
  const Y=x.getFullYear(),M=x.getMonth()+1,D=x.getDate(),p=n=>String(n).padStart(2,'0');
  return k==='iso'?`${Y}-${p(M)}-${p(D)}`:k==='kor'?`${Y}년 ${M}월 ${D}일`:k==='dot'?`${Y}. ${M}. ${D}.`:`'${String(Y).slice(2)}. ${M}. ${D}.(${DAY[x.getDay()]})`})}
+/* 금액 비율 분배: 450,000천원 → 450,000천원(기 225,000, 도 135,000, 군 90,000) */
+function parseRatio(t){const o=[];for(const m of String(t).matchAll(/([^\s\d,:=./]+)\s*[:=]?\s*(\d+(?:\.\d+)?)/g))if(+m[2]>0)o.push([m[1],+m[2]]);return o}
+function splitAmt(s,rt){const R=parseRatio(rt);if(!R.length)return s;const W=R.reduce((a,r)=>a+r[1],0),names=R.map(r=>r[0]);
+ return s.split('\n').map(l=>{if(!l.trim())return l;const m=/(\d[\d,]*(?:\.\d+)?)(\s*(?:천만원|백만원|십만원|억원|만원|천원|원|천|백만)?)(\s*\(([^()]*)\))?/.exec(l);if(!m)return l;
+  const old=m[4];const keep=old!=null&&!names.some(n=>old.trim().startsWith(n))&&!/^\s*[가-힣]{1,3}\s+[\d,]/.test(old)?m[3]:'';
+  const dp=(m[1].split('.')[1]||'').length,k=10**dp,T=Math.round(+m[1].replace(/,/g,'')*k);
+  const parts=R.map(r=>Math.floor(T*r[1]/W));let big=0;R.forEach((r,i)=>{if(r[1]>R[big][1])big=i});parts[big]+=T-parts.reduce((a,b)=>a+b,0);
+  const txt=R.map((r,i)=>r[0]+' '+comma((parts[i]/k).toFixed(dp))).join(', ');
+  return l.slice(0,m.index)+m[1]+m[2]+keep+'('+txt+')'+l.slice(m.index+m[0].length)}).join('\n')}
 function bulk(m){const v=num(m),k=num(opt.val);if(isNaN(v)||isNaN(k))return m;
  const r=opt.op==='/'?(k?v/k:v):opt.op==='*'?v*k:opt.op==='+'?v+k:v-k;const d=+opt.dp||0;
  const t=r.toFixed(d);return Math.abs(r)>=1000||/,/.test(m)?comma(t):t}
@@ -384,6 +393,7 @@ const T=[
   {l:'산출근거 계산',k:1,h:'5,000원 × 10명 × 2회 → 뒤에 "= 100,000원" 을 붙입니다 (× x * ÷ / + 사용, 곱하기·나누기 먼저)',inline:1,f:s=>s.split('\n').map(calcLine).join('\n')},
   {l:'음수 → △',h:'-40 → △40 (공문 감소 표기) · 이미 △면 그대로',inline:1,f:s=>s.replace(/(^|[^\d\w)])[-−](\d[\d,]*(\.\d+)?)/g,'$1△$2')},
   {l:'증감 ▲▼',h:'+230 → ▲230, -40·△40 → ▼40 (부호 있는 숫자만)',inline:1,f:s=>s.replace(/(^|[^\d\w)])([+＋]|[-−△])(\d[\d,]*(\.\d+)?)/g,(m,a,g,n)=>a+(/[+＋]/.test(g)?'▲':'▼')+n)},
+  {l:'금액 비율 분배',h:'금액 뒤에 재원별 몫을 붙입니다: 450,000천원 → 450,000천원(기 225,000, 도 135,000, 군 90,000) · 아래 칸에 재원과 비율',k:1,inline:1,o:'sp',f:s=>splitAmt(s,opt.sp)},
   {l:'숫자 일괄 계산',h:'선택한 모든 숫자에 아래 칸의 계산을 합니다 (예: ÷ 1000, 소수 1자리) · 표도 그대로',inline:1,o:'cl',f:s=>s.replace(/(?<![\d.,])-?\d[\d,]*(\.\d+)?(?![\d,])/g,m=>bulk(m))},
   {l:'날짜 2026-01-01',h:'여러 날짜 형식 → 2026-01-01',inline:1,f:dateConv('iso')},
   {l:'날짜 2026년 1월 1일',h:'여러 날짜 형식 → 2026년 1월 1일',inline:1,f:dateConv('kor')},
@@ -472,8 +482,9 @@ function renderTabs(){
  $('#opt').innerHTML=(os.has('ps')?`<label for="o-pre">앞</label><input id="o-pre" value="${opt.pre}" placeholder="예: 『" style="width:7em"><label for="o-suf">뒤</label><input id="o-suf" value="${opt.suf}" placeholder="예: 』" style="width:7em">`:'')+
   (os.has('fr')?`<label for="o-find">찾을 말</label><input id="o-find" value="${opt.find}" style="width:9em"><label for="o-rep">바꿀 말</label><input id="o-rep" value="${opt.rep}" style="width:9em">`:'')+
   (os.has('cl')?`<label for="o-op">일괄 계산</label><select id="o-op">${[['/','÷ 나누기'],['*','× 곱하기'],['+','+ 더하기'],['-','− 빼기']].map(([v,n])=>`<option value="${v}"${opt.op===v?' selected':''}>${n}</option>`).join('')}</select><input id="o-val" value="${opt.val}" style="width:6em" inputmode="decimal"><label for="o-dp">소수</label><select id="o-dp">${['0','1','2'].map(v=>`<option${opt.dp===v?' selected':''}>${v}</option>`).join('')}</select><span class="note">자리</span>`:'')+
+  (os.has('sp')?`<label for="o-sp">재원 비율</label><input id="o-sp" value="${String(opt.sp).replace(/"/g,"&quot;")}" placeholder="예: 기 5, 도 3, 군 2" style="width:13em"><span class="note">0 은 빠짐</span>`:'')+
   (os.has('mp')?`<label for="o-pairs">다중 교체 목록</label><textarea id="o-pairs" rows="3" style="width:14em;min-height:44px">${opt.pairs}</textarea>`:'');
- for(const [id,k] of [['o-pre','pre'],['o-suf','suf'],['o-find','find'],['o-rep','rep'],['o-pairs','pairs'],['o-op','op'],['o-val','val'],['o-dp','dp']]){const e=document.getElementById(id);if(e)e.oninput=e.onchange=()=>{opt[k]=e.value}}
+ for(const [id,k] of [['o-pre','pre'],['o-suf','suf'],['o-find','find'],['o-rep','rep'],['o-pairs','pairs'],['o-op','op'],['o-val','val'],['o-dp','dp'],['o-sp','sp']]){const e=document.getElementById(id);if(e)e.oninput=e.onchange=()=>{opt[k]=e.value;if(k==='sp')try{localStorage.setItem('gm.split',e.value)}catch(_){}}}
  $('#hint').textContent=HINT}
 $('#tabs').onclick=e=>{const b=e.target.closest('[role=tab]');if(!b)return;cur=+b.id.slice(3);try{localStorage.setItem('gm.tab2',cur)}catch(_){}renderTabs()};
 $('#tg').addEventListener('mousedown',e=>{if(e.target.closest('.tool'))e.preventDefault()});
