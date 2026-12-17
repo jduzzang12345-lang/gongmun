@@ -516,7 +516,7 @@ function kbd(){let d=document.getElementById('kbdd');if(!d){d=document.createEle
 function apply(t){
  foc();
  let a=ed.selectionStart,b=ed.selectionEnd,v=ed.value;
- if(t.ins){snap();const x=t.ins();ed.setRangeText(x,a,b,'end');changed();return toast('넣었습니다')}
+ if(t.ins){snap();const x=t.ins();ed.setRangeText(x,a,b,'end');if(t.post){const q=ed.selectionStart;ed.value=t.post(ed.value);ed.setSelectionRange(q,q)}changed();return toast('넣었습니다')}
  if(t.whole||(a===b&&!t.line)){a=0;b=v.length}
  else if(a===b){a=v.lastIndexOf('\n',a-1)+1;const e=v.indexOf('\n',a);b=e<0?v.length:e}
  else if(!t.inline){a=v.lastIndexOf('\n',a-1)+1;const e=v.indexOf('\n',b-(v[b-1]==='\n'?1:0));b=e<0?v.length:e}
@@ -526,17 +526,21 @@ function apply(t){
  snap();ed.setRangeText(res,a,b,'select');if(t.post){const sa=ed.selectionStart,sb=ed.selectionEnd;ed.value=t.post(ed.value);ed.setSelectionRange(sa,sb)}changed();toast('적용했습니다 · 되돌리기 Ctrl+Z')}
 
 /* ---- tabs & buttons ---- */
+const plainL=l=>l.replace(/<[^>]+>/g,'').trim();
 {const g=n=>T.find(t=>t.tab===n).items,sep=l=>({sep:l,l:''});
  const doc={tab:'서식',items:g('글머리·서식')};
  const blk={tab:'블록',items:[sep('숫자·날짜'),...g('숫자·날짜'),sep('줄 정리'),...g('줄 정리'),sep('순번·정렬'),...g('순번·정렬'),sep('붙이기·교체'),...g('붙이기·교체')]};
- T.splice(0,T.length,{tab:'사용법',items:[]},blk,doc,{tab:'엑셀 표',xl:1,items:[]},{tab:'업무 도구',biz:1,items:[]})}
-const TI={'사용법':'?','블록':'가','서식':'□','엑셀 표':'▦','업무 도구':'✎'},TN={'엑셀 표':'엑셀','업무 도구':'업무'};
+ const TPL={"3단 계획": "제목: 0000 계획(안)\n로마소제목: 추진 배경\n네모: \n동그라미: \n로마소제목: 추진 계획\n네모: \n동그라미: \n바: \n로마소제목: 향후 계획\n네모: ", "5단 계획": "제목: 0000 계획(안)\n로마소제목: 추진 근거 및 배경\n네모: 근거: \n네모: 배경: \n로마소제목: 사업 개요\n동그라미: 기간: \n동그라미: 장소: \n동그라미: 대상: \n동그라미: 내용: \n동그라미: 예산: \n로마소제목: 세부 추진 계획\n네모: \n동그라미: \n바: \n로마소제목: 추진 일정\n표: 구분 : 1월 : 2월 : 3월 : 4월\n표: 계획 수립 : ● :  :  : \n표: 추진 :  : ● : ● : \n표: 결과 보고 :  :  :  : ●\n로마소제목: 행정 사항\n네모: ", "사전 검토": "제목: 0000 사전 검토 보고\n로마소제목: 검토 배경\n네모: \n로마소제목: 주요 내용\n네모: \n동그라미: \n로마소제목: 검토 의견\n네모: \n로마소제목: 조치 계획\n네모: ", "행사 계획": "제목: 0000 행사 계획(안)\n로마소제목: 행사 개요\n동그라미: 일시: 0000. 00. 00.(0) 00:00~00:00\n동그라미: 장소: \n동그라미: 참석: \n동그라미: 내용: \n로마소제목: 세부 진행\n표: 시간 : 내용 : 담당 : 비고\n표: 00:00~00:10 : 개회 및 국민의례 : 사회자 : \n표: 00:10~00:20 : 인사 말씀 :  : \n표: 00:20~00:50 : 주요 행사 :  : \n표: 00:50~01:00 : 폐회 : 사회자 : \n로마소제목: 행정 사항\n네모: 협조 사항: \n네모: 소요 예산: ", "동향 보고": "제목: 0000 동향 보고\n로마소제목: 개요\n네모: \n로마소제목: 주요 동향\n네모: \n동그라미: \n로마소제목: 향후 전망 및 대응\n네모: ", "메모 보고": "제목: 0000 보고\n네모: \n네모: \n네모: \n당구장: ", "보도자료": "표: 보도 일시 : 0000. 00. 00.(0) : 담당 부서 : \n표: 담당자 :  : 연락처 : \n제목: 보도자료 제목\n바: 부제목\n동그라미: \n동그라미: \n동그라미: \n참고: 붙임 자료", "간담회 결과": "제목: 0000 간담회 결과 보고\n로마소제목: 개요\n동그라미: 일시: \n동그라미: 장소: \n동그라미: 참석: \n로마소제목: 주요 건의 사항\n네모: \n로마소제목: 조치 계획\n네모: ", "장소 안내": "제목: 0000 장소 안내\n네모: 장소: \n네모: 주소: \n네모: 교통: \n네모: 주차: \n당구장: 약도는 아래에 그림으로 넣으세요", "참석자 명단": "제목: 0000 참석자 명단\n표: 연번 : 소속 : 직위 : 성명 : 비고\n표: 1 :  :  :  : \n표: 2 :  :  :  : \n표: 3 :  :  :  : \n표: 4 :  :  :  : \n표: 5 :  :  :  : \n표: 6 :  :  :  : \n표: 7 :  :  :  : \n표: 8 :  :  :  : \n표: 9 :  :  :  : \n표: 10 :  :  :  : "},SEC=["추진 근거", "추진 배경", "사업 개요", "세부 추진", "추진 일정", "기대 효과", "행정 사항", "향후 계획"];
+ const frm={tab:'양식',items:[sep('문서 양식 (커서 자리에 뼈대가 한 번에)'),...Object.keys(TPL).map((n,i)=>({l:n,k:i<2?1:0,h:n+' 양식: 제목·Ⅰ 소제목·□ ○·표가 갖춰진 뼈대를 커서 자리에 넣습니다. 0000과 빈 칸을 채우세요',ins:()=>'\n'+kwText(TPL[n])+'\n',post:renum})),
+  sep('소제목 넣기 (Ⅰ Ⅱ Ⅲ 번호 자동)'),...SEC.map(n=>({l:n,h:n+' 소제목과 □ 줄을 커서 자리에 (번호는 문서 전체에서 자동)',ins:()=>'\nⅠ. '+n+'\n□ \n',post:renum})),
+  sep('머리·표지'),...['표지','참고','붙임'].map(n=>g('글머리·서식').find(t=>plainL(t.l)===n)).filter(Boolean)]};
+ T.splice(0,T.length,{tab:'사용법',items:[]},frm,blk,doc,{tab:'엑셀 표',xl:1,items:[]},{tab:'업무 도구',biz:1,items:[]})}
+const TI={'양식':'▤','사용법':'?','블록':'가','서식':'□','엑셀 표':'▦','업무 도구':'✎'},TN={'엑셀 표':'엑셀','업무 도구':'업무'};
 const SH={'참고 □':'참고','□ 큰 항목':'□','○ 주요내용':'○','- 세부내용':'-','※ 참고':'※','* 주석':'*','글머리 지우기':'글머리\n지움','( ) 괄호':'( )','「 」 낫표':'「 」','AI 답변 → 개조식':'AI→개조식','Ⅰ 소제목':'Ⅰ 소제목',
  '금액 한글화':'금액한글','공문 날짜':'공문날짜','콤마 넣기':'콤마','콤마 빼기':'콤마빼기','증감 분석':'증감분석','산출근거 계산':'산출근거','음수 → △':'음수→△','증감 ▲▼':'▲▼','금액 비율 분배':'금액비율','숫자 일괄 계산':'일괄계산',
  '날짜 2026-01-01':'2026-\n01-01','날짜 2026년 1월 1일':'2026년\n1월1일','날짜 요일 빼기':'요일빼기',"날짜 '26. 1. 1.":"'26.1.1.",'다음 주간':'다음주','다음 월간':'다음달','합계 넣기':'합계',
  '엔터 정리':'엔터정리','여백 정리':'여백정리','PDF 정리 한방':'PDF정리','개수 세기':'개수세기','빈 줄 없애기':'빈줄삭제','중복 줄 제거':'중복삭제','맨 앞 1글자 제거':'앞 1자\n빼기','맨앞 어절 빼기':'맨앞제거','맨뒤 어절 빼기':'맨뒤제거','맨 뒤 1글자 제거':'뒤 1자\n빼기','한 줄로 합치기':'한줄로','쉼표 → 줄바꿈':'쉼표→\n줄',
  '짧은 차순':'짧은차순','무작위 정렬':'섞기','숫자 큰 순':'큰수순','앞뒤 붙임':'앞뒤붙임','다중 교체':'다중교체','개조식 어미':'개조식\n어미','키워드 서식':'키워드서식'};
-const plainL=l=>l.replace(/<[^>]+>/g,'').trim();
 const tileH=(t,i)=>{if(t.sep)return `<div class="sep">${t.sep}</div>`;const p=plainL(t.l),s=SH[p]??p,len=s.replace(/\n/g,'').length,big=/^[□○\-※*]$|^\(?[0-9가①]+[.)]?\)?$/.test(s)&&len<=4&&!/\n/.test(s);
  return `<button class="tool${t.k?' k':''}${len>5&&!/\n/.test(s)?' w2':''}${big&&len<=2?' big':''}${t.o&&t.o===curO?' on':''}" data-i="${i}" title="${p}: ${esc(t.h)}">${esc(s).replace(/\n/g,'<br>')}</button>`};
 let curO=null;
@@ -598,9 +602,12 @@ function render(){
  const ls=ed.value.split('\n');let h='',auto=!/^\s*\[(제목|표지)\]/m.test(ed.value),box=[];
  const natt=(ed.value.match(/^\s*\[붙임\s*\d*\]/gm)||[]).length;let ai=0;
  const nref=(ed.value.match(/^\s*\[참고\s*\d*\]/gm)||[]).length;let ri=0,seen=false;
- const flush=()=>{if(box.length){h+=`<div class="raw">${boxH(box)}</div>`;box=[]}};
+ let tb=[];const tflush=()=>{if(!tb.length)return;const n=Math.max(...tb.map(r=>r.length));
+  h+=`<div class="raw"><table border="1" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;margin:6pt 0">${tb.map((r,i)=>`<tr>${Array.from({length:n},(_,j)=>`<td${i?'':' bgcolor="#dbe5f1"'} style="border:1px solid #000;${i?'':'background:#dbe5f1;font-weight:bold;'}padding:3pt 5pt;text-align:center;font-family:'맑은 고딕',sans-serif;font-size:11pt;text-indent:0">${esc((r[j]||'').trim())||'&nbsp;'}</td>`).join('')}</tr>`).join('')}</table></div>`;tb=[]};
+ const flush=()=>{tflush();if(box.length){h+=`<div class="raw">${boxH(box)}</div>`;box=[]}};
  ls.forEach((l,i)=>{const t=l.trim();let m;
   if(m=t.match(/^\[글상자\]\s*(.*)/)){box.push(esc(m[1]));seen=true;return}
+  if(l.includes('\t')&&!/^\s*[□■○●◦ㅇ\-–·※*]/.test(l)){tb.push(l.split('\t'));seen=true;return}
   flush();
   if(!t){if(seen)h+='<div class="gap"></div>';return}
   if(m=t.match(/^\[보고자\]\s*(.*)/)){h+=`<div class="raw">${rptH(esc(m[1]))}</div>`;seen=true;return}
