@@ -22,8 +22,13 @@ F2 = ('맑은 고딕', 8, 'bold')
 FBIG = ('맑은 고딕', 12, 'bold')
 
 # 아래쪽 탭 고르기: (이름, 그림 글자)
-PAGES = [('양식', '▤'), ('표', '▦'), ('표세부', '⊞'), ('블록', '가'), ('글자', 'Aa'),
-         ('문서', '□'), ('문자', '※'), ('편리', '✎'), ('엑셀', 'X'), ('AI', '✦')]
+PAGES = [('가이드', '?'), ('문서 만들기', '▤'), ('글머리·서식', '□'), ('글 다듬기', '가'),
+         ('숫자·날짜', '1'), ('표·엑셀', '▦'), ('검사·파일', '✓'), ('업무 도구', '✎')]
+TAB_SHORT = {'문서 만들기': '문서작성', '글머리·서식': '글머리', '글 다듬기': '다듬기', '업무 도구': '업무도구'}
+PAGE_FN = {'가이드': 'guide', '문서 만들기': 'make', '글머리·서식': 'fmt', '글 다듬기': 'tidy',
+           '숫자·날짜': 'num', '표·엑셀': 'tbl', '검사·파일': 'chk', '업무 도구': 'tools'}
+OLD_PAGE = {'양식': '문서 만들기', '표': '표·엑셀', '표세부': '표·엑셀', '블록': '글 다듬기', '글자': '글머리·서식',
+            '문서': '글머리·서식', '문자': '글머리·서식', '편리': '업무 도구', '엑셀': '표·엑셀', 'AI': '글 다듬기'}
 
 
 # ---------- 그림 단추 그리기 (w, h = 단추 크기) ----------
@@ -179,11 +184,11 @@ class Compact:
         bar = tk.Frame(self.frame, bg=HEAD)
         bar.pack(fill='x', side='bottom', padx=3, pady=(2, 3))
         for i, (n, ic) in enumerate(PAGES):
-            l = tk.Label(bar, text='%s\n%s' % (ic, n), font=F2, bg=HEAD, fg='#5d7a70', cursor='hand2', pady=2)
-            l.grid(row=i // 5, column=i % 5, sticky='nsew', padx=1, pady=1)
+            l = tk.Label(bar, text='%s\n%s' % (ic, TAB_SHORT.get(n, n)), font=F2, bg=HEAD, fg='#5d7a70', cursor='hand2', pady=2)
+            l.grid(row=i // 4, column=i % 4, sticky='nsew', padx=1, pady=1)
             l.bind('<Button-1>', lambda e, n=n: self.show(n))
             self.tabs[n] = l
-            bar.columnconfigure(i % 5, weight=1, uniform='t')
+            bar.columnconfigure(i % 4, weight=1, uniform='t')
         self.body.pack(fill='both', expand=True, padx=3)   # 탭 줄을 먼저 놓아 긴 쪽에도 가려지지 않게
         # 쪽이 길면 마우스 휠·막대로 내려 보기
         self.cv = tk.Canvas(self.body, bg='white', highlightthickness=0, bd=0)
@@ -203,14 +208,190 @@ class Compact:
             if n != '자세히':
                 f = tk.Frame(self.cv, bg='white')
                 f.bind('<Configure>', lambda e: self._fit())
-                for c in range(self.COLS if n != '문자' else 8):
-                    f.columnconfigure(c, weight=1, uniform='c')
-                getattr(self, 'p_' + {'양식': 'form', '블록': 'block', '문서': 'doc', '표': 'table', '표세부': 'detail',
-                                       '글자': 'char', '문자': 'sym', '편리': 'work', '엑셀': 'excel',
-                                       'AI': 'ai'}[n])(f)
+                getattr(self, 'pg_' + PAGE_FN[n])(f)
                 self.pages[n] = f
         self.cur = None
-        self.show(app.conf.get('page', '양식') if app.conf.get('page') in self.pages else '양식')
+        p = app.conf.get('page')
+        p = OLD_PAGE.get(p, p)
+        self.show(p if p in self.pages else '가이드')
+
+    # ---------- 쪽 (웹 공문 도우미와 같은 분류) ----------
+    def sub(self, f, cols=None, title=None):
+        """쪽 안에 칸 묶음 하나 (위에서 아래로 쌓임)"""
+        if title:
+            tk.Label(f, text=title, bg='white', fg=GREEN, font=F1, anchor='w').pack(fill='x', pady=(6, 0))
+        g = tk.Frame(f, bg='white')
+        g.pack(fill='x')
+        for c in range(cols or self.COLS):
+            g.columnconfigure(c, weight=1, uniform='c')
+        return g
+
+    def pg_guide(self, f):
+        a = self.a
+        tk.Label(f, text='① 한글에서 고칠 글을 드래그 (안 고르면 지금 줄)\n② 아래 탭에서 버튼 누르기\n③ 잘못되면 ↶ 되돌리기',
+                 bg=HEAD, fg=GREEN, font=F1, justify='left', anchor='w', padx=6, pady=5).pack(fill='x', pady=(2, 4))
+        g = self.sub(f, title='이럴 땐 여기로 (누르면 그 쪽으로 갑니다)')
+        go = lambda n: (lambda: self.show(n))
+        self.rows(g, 0, [
+            ('보고서 뼈대·ChatGPT 초안·보고자 머리말', go('문서 만들기'), 6, '가이드 문서 만들기', 'green'),
+            ('□ ○ - 글머리·제목·글꼴·자간·형광·특수문자', go('글머리·서식'), 6, '가이드 글머리', 'light'),
+            ('엔터 정리·공문 순화·정렬·번호·AI로 다듬기', go('글 다듬기'), 6, '가이드 글 다듬기', 'light'),
+            ('금액 한글·콤마·공문 날짜·증감 문장', go('숫자·날짜'), 6, '가이드 숫자', 'light'),
+            ('표정리·테두리·칸 계산·엑셀 버튼판', go('표·엑셀'), 6, '가이드 표', 'light'),
+            ('자간 사냥·사진 표·용량 줄이기·문서 검사', go('검사·파일'), 6, '가이드 검사', 'light'),
+            ('직제순·조직도·회신문·메일 머지·메모장', go('업무 도구'), 6, '가이드 업무', 'light'),
+        ])
+        g = self.sub(f, title='처음이면')
+        self.rows(g, 0, [('실습 예제 문서 만들기', a.practice, 4, '실습 예제', 'green'),
+                         ('단축키', a.shortcuts, 2, '단축키', 'light'),
+                         ('웹 공문 도우미 (휴대폰·PC)', a.open_web, 6, '웹', 'light')])
+        tk.Label(f, text='버튼에 마우스를 올리면 아래에 설명이 나옵니다.\n[자세히]를 누르면 큰 화면으로 바뀝니다.',
+                 bg='white', fg='#5d7a70', font=F2, justify='left', anchor='w').pack(fill='x', pady=(6, 0))
+
+    def pg_make(self, f):
+        a = self.a
+        g = self.sub(f, title='문서 양식 (빈 줄에서 누르면 뼈대가 한 번에)')
+        self.rows(g, 0, [(n, (lambda n=n: a.template(n)), 2, '양식', 'green' if i < 2 else 'dark')
+                         for i, n in enumerate(T.TEMPLATES)])
+        g = self.sub(f, title='소제목 넣기 (Ⅰ Ⅱ Ⅲ 번호 자동)')
+        self.rows(g, 0, [(n.replace(' ', '\n'), (lambda n=n: a.add_section(n)), 1, '소제목 넣기', 'light') for n in T.SECTIONS]
+                  + [('번호\n처음', a.sec_reset, 1, '소제목 번호 처음부터', 'light')])
+        g = self.sub(f, title='ChatGPT로 초안 (요청문 → 답 복사 → G서식 변신)')
+        r = self.rows(g, 0, [
+            ('G서식 변신!', a.gpt_paste, 4, 'G서식 변신', 'dark', {'bg': '#ffd8cf', 'fg': '#b3261e', 'font': ('맑은 고딕', 12, 'bold')}),
+            ('주의\n사항', a.gpt_warn, 2, 'AI 주의사항', 'dark', {'bg': '#d62c1a', 'fg': 'white'}),
+            ('사업제목\n20개', lambda: a.gpt_window('사업 제목 20개'), 2, '사업 제목 20개', 'dark', {'bg': '#e8711c', 'fg': 'white'}),
+            ('어투\n변환', lambda: a.gpt_window('어투 변환'), 2, '어투 변환', 'dark', {'bg': '#e8711c', 'fg': 'white'}),
+            ('글→\nG서식', lambda: a.gpt_window('G서식 변신'), 2, 'G서식 요청', 'dark', {'bg': '#e8711c', 'fg': 'white'}),
+        ])
+        self.rows(g, r, [(k.replace(' 계획', '\n계획').replace('·운영', '운영'), (lambda k=k: a.gpt_window(k)), 2,
+                          k, 'green') for k in T.GPT_PLANS])
+        g = self.sub(f, title='AI 없이 초안 뼈대 (커서 자리에)')
+        self.rows(g, 0, [(k, (lambda k=k: a.draft(k)), 2, '초안 뼈대', 'light') for k in list(T.DOCS) + ['협조 공문']])
+        g = self.sub(f, title='표지·참고·붙임·로고')
+        self.rows(g, 0, [('표지', a.cover, 2, '표지', 'green'), ('참고', lambda: a.run('참고'), 2, '참고', 'green'),
+                         ('붙임', lambda: a.run('붙임 상자'), 2, '붙임 상자', 'green'),
+                         ('붙임\n목록', lambda: a.run('붙임'), 2, '붙임', 'light'), ('끝.', lambda: a.run('끝.'), 2),
+                         ('로고', a.logo, 1, '로고 넣기'), ('로고\n바꾸기', a.logo_change, 1, '로고 바꾸기', 'light')])
+        g = self.sub(f, title='보고자 (머리말)')
+        self.rows(g, 0, [('~과/직위\n(010)', lambda: a.hdr('line'), 2, '머리말 한 줄', 'light'),
+                         ('12.17.\n직위(이름)', lambda: a.hdr('date'), 2, '머리말 날짜', 'light'),
+                         ('<붙임1>', lambda: a.hdr('att'), 2, '머리말 붙임', 'light', {'fg': '#1f5fbf'}),
+                         ('날짜│국장\n　　│과장', lambda: a.hdr('date2'), 2, '머리말 날짜 2줄', 'light'),
+                         ('실장\n과장', lambda: a.hdr('two'), 1, '머리말 2줄', 'light'),
+                         ('실장\n과장·과장', lambda: a.hdr('three'), 1, '머리말 3줄', 'light'),
+                         ('보고자\n줄 고치기', a.rpt_edit, 2, '보고자 줄', 'green'),
+                         ('머리\n15·10', lambda: a.hmargin(15, 10), 1, '머리말 여백', 'light', {'fg': '#c0392b'}),
+                         ('머리\n8·17', lambda: a.hmargin(8, 17), 1, '머리말 여백', 'light', {'fg': '#c0392b'}),
+                         ('머리\n3·22', lambda: a.hmargin(3, 22), 1, '머리말 여백', 'light', {'fg': '#c0392b'}),
+                         ('머리말\n지우기', a.hremove, 1, '머리말 지우기', 'light', {'fg': '#c0392b'}),
+                         ('탈출', a.hexit, 1, '머리말 탈출', 'dark')])
+
+    def pg_fmt(self, f):
+        a = self.a
+        run = lambda n: (lambda: a.run(n))
+        g = self.sub(f, title='글머리 (단계별 글꼴·내어쓰기 자동)')
+        for i, b in enumerate(['□', '○', '-', '*', '※']):
+            self.tile(g, 0, i, b, run(b), font=FBIG, key=b)
+        self.tile(g, 0, 5, '글머리\n지움', run('글머리 지우기'), style='light', key='글머리 지우기')
+        self.rows(g, 1, [
+            ('제목', run('제목'), 2, None, 'green'), ('Ⅰ 소제목', run('Ⅰ 소제목'), 2), ('글상자', run('글상자'), 2, None, 'green'),
+            ('보고자', run('보고자'), 2), ('서식맞춤', run('서식 맞추기'), 2, '서식 맞추기'), ('끝.', run('끝.'), 2),
+            ('( )', run('( ) 괄호'), 1, '( ) 괄호'), ('「 」', run('「 」')), ('『 』', run('『 』')),
+            ('작은\n괄호', lambda: a.emph('small'), 1, '작은 괄호'), ('굵은\n괄호', lambda: a.emph('bold'), 1, '굵은 괄호'),
+            ('노랑\n강조', lambda: a.emph('mark'), 1, '노랑 강조', None, {'bg': '#fff2a8', 'fg': INK}),
+        ])
+        g = self.sub(f, title='글꼴 (드래그한 글)')
+        self.rows(g, 0, [(l, (lambda l=l, fa=fa, sz=sz, b=b: a.font(l, fa, sz, b)), 1, '글꼴', 'light')
+                         for l, fa, sz, b in T.FONT_PRESETS])
+        self.p_char(self.sub(f))
+        g = self.sub(f, 8, '특수문자 (커서 자리에)')
+        for i, ch in enumerate(a.SPECIAL):
+            self.tile(g, i // 8, i % 8, ch, lambda c=ch: a.put_char(c), style='light', font=('맑은 고딕', 10), key='문자 ' + ch)
+
+    def pg_tidy(self, f):
+        a = self.a
+        run = lambda n: (lambda: a.run(n))
+        g = self.sub(f, title='줄 정리 (드래그한 글, 없으면 문서 전체)')
+        self.rows(g, 0, [
+            ('엔터정리', run('엔터 정리'), 2, '엔터 정리', 'green'), ('여백정리', run('여백 정리'), 2, '여백 정리'),
+            ('PDF\n정리', run('PDF 정리'), 2, 'PDF 정리'),
+            ('빈줄\n삭제', run('빈 줄 없애기'), 1, '빈 줄 없애기'), ('중복\n삭제', run('중복 줄 제거'), 1, '중복 줄 제거'),
+            ('맨앞제거', run('맨앞 어절 빼기'), 2, '맨앞 어절 빼기'), ('맨뒤제거', run('맨뒤 어절 빼기'), 2, '맨뒤 어절 빼기'),
+        ])
+        g = self.sub(f, title='문장 다듬기')
+        self.rows(g, 0, [('공문\n순화', a.purify, 2, '공문 순화', 'green'), ('개조식\n어미', run('개조식 어미'), 2, '개조식 어미'),
+                         ('AI→\n개조식', run('AI → 개조식'), 2, 'AI → 개조식'),
+                         ('키워드 서식 ⬇', a.kw_apply, 4, '키워드 서식 넣기', 'green'),
+                         ('키워드\n예제', a.kw_example, 2, '키워드 예제', 'light'), ('글 → 표', run('글 → 표'), 6, '글 → 표')])
+        g = self.sub(f, title='번호·정렬')
+        self.rows(g, 0, [(t, run(t)) for t in ['1.', '가.', '1)', '가)', '(1)', '(가)']] +
+                  [('오름차순', run('오름차순'), 2), ('내림차순', run('내림차순'), 2), ('짧은차순', run('짧은 차순'), 2, '짧은 차순'),
+                   ('섞기', run('무작위 정렬'), 2, '무작위 정렬'), ('직제순', run('직제순 정렬'), 2, '직제순 정렬'),
+                   ('개수\n세기', run('개수 세기'), 2, '개수 세기')])
+        self.p_ai(self.sub(f, title='AI로 다듬기'))
+
+    def pg_num(self, f):
+        a = self.a
+        run = lambda n: (lambda: a.run(n))
+        g = self.sub(f, title='금액·숫자 (드래그한 숫자)')
+        self.rows(g, 0, [
+            ('금액한글', run('금액 한글화'), 2, '금액 한글화', 'green'), ('콤마', run('콤마 넣기'), 1, '콤마 넣기'),
+            ('콤마\n빼기', run('콤마 빼기'), 1, '콤마 빼기'), ('금액비율', a.split_win, 2, '금액 비율'),
+            ('블록계산', run('블록 합계'), 2, '블록 합계'), ('만나이', run('만나이')), ('%\n분석', run('퍼센트 분석'), 1, '퍼센트 분석'),
+            ('음수\n→△', run('음수 → △'), 1, '음수 → △'), ('▲▼', run('증감 ▲▼'), 1, '증감 ▲▼')])
+        g = self.sub(f, title='증감·산출근거')
+        self.rows(g, 0, [('증감 문장\n(정수)', run('증감 문장 정수'), 2, '증감 문장 정수', 'green'),
+                         ('증감 문장\n(소수)', run('증감 문장 소수'), 2, '증감 문장 소수'),
+                         ('증감\n괄호식', run('증감 분석'), 2, '증감 분석'), ('산출근거 계산', run('산출근거'), 6, '산출근거')])
+        dates = ['공문 날짜', '날짜 2026-01-01', '날짜 2026년 1월 1일', '날짜 요일 빼기', "날짜 '26. 1. 1."]
+        g = self.sub(f, title='날짜')
+        self.rows(g, 0, [('공문\n날짜', run('공문 날짜'), 2, '공문 날짜', 'green'), ('날짜 형식 ▾', lambda: self.popup([(n, run(n)) for n in dates]), 2, '날짜 형식'),
+                         ('오늘', run('오늘'), 2), ('차주', run('차주'), 2), ('차차주', run('차차주'), 2),
+                         ('다음\n달', run('다음 월간'), 2, '다음 월간'),
+                         ('날짜\n계산기', a.date_calc, 3, '날짜 계산기', 'green'), ('각종\n날짜 넣기', self.date_menu, 3, '날짜 넣기', 'light')])
+
+    def pg_tbl(self, f):
+        a = self.a
+        self.p_table(self.sub(f))
+        g = self.sub(f, title='표 양식 (커서 자리에)')
+        self.rows(g, 0, [(n.replace('행사계획표', '행사\n계획표').replace('보고자 칸', '보고자\n칸'), (lambda n=n: a.preset(n)), 1, n, 'light')
+                         for n in ['진행표', '일정표', '순서도', '행사계획표', '보고자 칸']] + [('조직도', a.org, 1, '조직도', 'green')])
+        self.p_detail(self.sub(f, title='줄·칸·배경 더 보기'))
+        g = self.sub(f, title='엑셀 (엑셀 프로그램을 직접 정리)')
+        self.rows(g, 0, [('엑셀 버튼판 열기 ▣', self.excel_window, 6, '엑셀 창 따로', 'dark', {'bg': '#1d6f42', 'fg': 'white'})])
+
+    def pg_chk(self, f):
+        a = self.a
+        g = self.sub(f, title='검사·맞춤')
+        self.rows(g, 0, [('자간 사냥 (꼬리 줄 당기기)', lambda: a.hunt(), 4, '자간 사냥', 'green'), ('사냥\n설정', a.hunt_opt, 2, '사냥 설정', 'light'),
+                         ('오타·자간 문서 검사 (웹에서 파일 넣기)', a.open_web, 6, '문서 검사', 'light')])
+        g = self.sub(f, title='사진 표 (설명 = 파일 이름 괄호 안 글)')
+        self.rows(g, 0, [('사진 표\n만들기…', a.photo_window, 2, '사진 표', 'green'),
+                         ('사진\n2장', lambda: a.photo_make(cols=2), 1, '사진 2장', 'light'),
+                         ('사진\n3장', lambda: a.photo_make(cols=3), 1, '사진 3장', 'light'),
+                         ('2장\n설명없이', lambda: a.photo_make(cols=2, cap=False), 1, '사진 2장', 'light'),
+                         ('3장\n설명없이', lambda: a.photo_make(cols=3, cap=False), 1, '사진 3장', 'light')])
+        g = self.sub(f, title='파일 용량·기관 양식')
+        self.rows(g, 0, [('지금 문서\n용량 줄이기', a.shrink_current, 3, '지금 문서 줄이기', 'green'),
+                         ('파일 골라\n용량 줄이기', a.shrink_pick, 3, '용량 줄이기', 'light'),
+                         ('양식 등록', a.form_register, 3, None, 'light'), ('→ 양식 문서', a.form_make, 3, '선택한 글 → 양식 문서', 'light')])
+        g = self.sub(f, title='용지 여백 (문서 전체)')
+        self.rows(g, 0, [(k.split(' ')[0], (lambda k=k: self.paper(k)), 3, '용지 ' + k, 'light') for k in PAPER])
+
+    def pg_tools(self, f):
+        a = self.a
+        run = lambda n: (lambda: a.run(n))
+        g = self.sub(f, title='업무 도구')
+        self.rows(g, 0, [
+            ('날짜\n계산기', a.date_calc, 2, '날짜 계산기', 'green'), ('회신문\n만들기', a.reply, 2, '회신문', 'green'),
+            ('메일\n머지', a.merge_window, 2, '메일 머지', 'green'), ('메모장', a.memo, 2, '메모장', 'light'),
+            ('직제순\n정렬', run('직제순 정렬'), 2, '직제순 정렬', 'light'), ('%\n분석', run('퍼센트 분석'), 2, '퍼센트 분석', 'light'),
+            ('조직도', a.org, 3, '조직도', 'green'), ('조직도 예시', a.org_example, 3, '조직도 예시', 'light'),
+            ('엑셀 버튼판 열기 ▣', self.excel_window, 6, '엑셀 창 따로', 'dark', {'bg': '#1d6f42', 'fg': 'white'})])
+        g = self.sub(f, title='연습·연결')
+        self.rows(g, 0, [('실습 예제 문서', a.practice, 3, '실습 예제', 'green'), ('단축키 모음', a.shortcuts, 3, '단축키', 'light'),
+                         ('웹 공문 도우미 열기', a.open_web, 6, '웹', 'light')])
 
     # ---------- 공통 ----------
     def show(self, name):
