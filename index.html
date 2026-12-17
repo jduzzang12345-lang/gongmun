@@ -74,7 +74,7 @@ input[type=number]{width:7em}
 @media(max-width:900px){.xl{grid-template-columns:minmax(0,1fr)}}
 .biz{flex:1 0 100%;width:100%}
 .bzn{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.bzn .on{background:var(--deep);color:#fff;border-color:var(--deep)}
-.bz2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
+.ckl{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:#fff}.cki{border-bottom:1px solid var(--line);padding:7px 0;font-size:14px}.ckc{display:inline-block;font-size:12px;padding:1px 7px;border-radius:6px;background:#00463c;color:#fff}.ckx{color:#555;margin-top:2px;word-break:break-all}.ckx mark{background:#ffd76a;color:#000}.bz2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
 .biz h4{margin:0 0 6px;font-size:15px;color:var(--mute)}.biz .note{font-size:13px;color:var(--mute);margin:4px 0 8px}
 .biz label{display:inline-flex;gap:6px;align-items:center;margin:0 10px 8px 0;font-size:14px}
 .biz label.wide{display:flex;flex-direction:column;align-items:stretch;margin-right:0}
@@ -1145,7 +1145,7 @@ function orgHTML(raw){const o=orgRows(raw);if(!o)return '';const {rows,n}=o,F="f
  rows.slice(1).forEach((r,i)=>{h+=`<tr>${r.map(c=>i===0?td(c,'#dbe5f1','#000000',1,11):td(c,'','#000000',0,11)).join('')}</tr>`});
  return h+'</table>'}
 
-const BZTOOLS=[['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['form','기관 양식'],['badge','명찰·명패'],['org','조직도'],['date','날짜 계산기'],['reply','회신문'],['mm','메일 머지'],['memo','메모장']];
+const BZTOOLS=[['chk','문서 검사'],['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['form','기관 양식'],['badge','명찰·명패'],['org','조직도'],['date','날짜 계산기'],['reply','회신문'],['mm','메일 머지'],['memo','메모장']];
 /* ---- 그래프 ---- */
 const CCOL=['#1f3864','#4f81bd','#9bbb59','#f79646','#8064a2','#4bacc6','#c0504d','#7f7f7f'];
 function chartData(raw,sortDesc){const rows=raw.split('\n').map(l=>l.trim()).filter(Boolean).map(rowCells);if(!rows.length)return null;
@@ -1223,6 +1223,117 @@ async function shrinkFile(f,max,q){const ext=(f.name.match(/\.([^.]+)$/)||['',''
   if(o&&o.length<e.data.length){Object.assign(e,{data:o,method:0,crc:crc32(o),us:o.length});n++}}
  return {blob:zipBuild(ents),n,before:f.size}}
 let SHR=[];
+/* ---- 문서 검사 (hwpx·hwp·pdf·글 → 오타·띄어쓰기·표기·자간·간격) ---- */
+const CKTYPO=[['되요','돼요'],['됬','됐'],['몇일','며칠'],['금새','금세'],['어떻해','어떻게'],['역활','역할'],['일일히','일일이'],['틈틈히','틈틈이'],['깨끗히','깨끗이'],['곰곰히','곰곰이'],['꼼꼼이','꼼꼼히'],['설겆이','설거지'],['왠만','웬만'],['웬지','왠지'],['할껄','할걸'],['읍니다','습니다'],['있슴','있음'],['없슴','없음'],['했슴','했음'],['됨니다','됩니다'],['됬다','됐다'],['오랫만','오랜만'],['희안','희한'],['궁시렁','구시렁'],['내노라','내로라'],['재작년도','재작년'],['결제 올','결재 올'],['요컨데','요컨대'],['댓가','대가'],['갯수','개수'],['촛점','초점'],['나룻터','나루터'],['뒷편','뒤편'],['윗층','위층'],['윗쪽','위쪽'],['아랫층','아래층'],['안밖','안팎'],['짜집기','짜깁기'],['어의없','어이없'],['도데체','도대체'],['연애인','연예인'],['애띤','앳된'],['통채로','통째로'],['개최코자','개최하고자'],['추진코자','추진하고자'],['협조코자','협조하고자']];
+const CKLV={1:'□■',2:'❍○●◦ㅇ',3:'․·‧∙-–',4:'※*'},CKLN={0:'본문',1:'□ 줄',2:'○ 줄',3:'- 줄',4:'※ 줄'};
+const ckLv=t=>{t=t.replace(/^[\s\u3000]+/,'');for(const k in CKLV)if(t[0]&&CKLV[k].includes(t[0]))return +k;return 0};
+const ckJong=c=>{const n=c.charCodeAt(0)-0xAC00;return n<0||n>11171?-1:n%28};
+function ckText(P){const out=[],add=(i,cat,m,idx,len,fix)=>out.push({i,cat,m,idx,len,fix});
+ P.forEach((p,i)=>{const t=p.t;if(!t.trim())return;let m;
+  const body=t.replace(/^[\s\u3000]+/,''),off=t.length-body.length;
+  const lab=[...body.matchAll(/(?:^|[^가-힣])([가-힣](?: {2,}[가-힣]){1,3})(?=\s*[:：]|\s*$)/g)].map(x=>[x.index,x.index+x[0].length]);
+  if(!p.pdf)for(m of body.matchAll(/(\S)( {2,})(?=\S)/g))if(!lab.some(([x,y])=>m.index>=x&&m.index<y))add(i,'띄어쓰기','띄어쓰기가 겹쳤습니다',off+m.index+1,m[2].length,' ');
+  for(m of t.matchAll(/ +([,.)」』\]])/g))if(!/^\s*$/.test(t.slice(0,m.index)))add(i,'띄어쓰기',`「${m[1]}」 앞에 빈칸이 있습니다`,m.index,m[0].length,m[1]);
+  for(m of t.matchAll(/([(「『\[]) +/g))add(i,'띄어쓰기',`「${m[1]}」 뒤에 빈칸이 있습니다`,m.index,m[0].length,m[1]);
+  for(m of t.matchAll(/(\d) +%/g))add(i,'띄어쓰기','숫자와 % 는 붙여 씁니다',m.index,m[0].length,m[1]+'%');
+  for(m of body.matchAll(/^([□■○❍●◦ㅇ※])(?=[^\s\u3000])/g))add(i,'띄어쓰기',`글머리 ${m[1]} 뒤에 한 칸 띄웁니다`,off,1,m[1]+' ');
+  for(m of body.matchAll(/^([□■○❍●◦ㅇ※-])[ \u3000]{2,}/g))add(i,'띄어쓰기',`글머리 ${m[1]} 뒤 빈칸이 두 칸 이상입니다`,off,m[0].length,m[1]+' ');
+  for(m of t.matchAll(/(^|[^\d.])((?:19|20)\d\d)[.\-\/](\d{1,2})[.\-\/](\d{1,2})(?!\d)(\.?)/g)){const s=m[2]+'. '+(+m[3])+'. '+(+m[4])+'.';if(m[0].slice(m[1].length)!==s)add(i,'표기','날짜는 「2026. 1. 5.」처럼 씁니다',m.index+m[1].length,m[0].length-m[1].length,s)}
+  for(m of t.matchAll(/((?:19|20)\d\d)\. (\d{1,2})\. (\d{1,2})(?![.\d])/g))add(i,'표기','날짜 끝에도 마침표를 찍습니다',m.index,m[0].length,m[0]+'.');
+  for(m of t.matchAll(/((?:19|20)\d\d)년 ?(\d{1,2})월 ?(\d{1,2})일/g))add(i,'표기','공문에서는 「'+m[1]+'. '+(+m[2])+'. '+(+m[3])+'.」로 줄여 씁니다',m.index,m[0].length,m[1]+'. '+(+m[2])+'. '+(+m[3])+'.');
+  for(m of t.matchAll(/(오전|오후) ?(\d{1,2})시(?: ?(\d{1,2})분)?/g)){let h=+m[2];if(m[1]==='오후'&&h<12)h+=12;add(i,'표기','시각은 24시각제 「14:00」처럼 씁니다',m.index,m[0].length,String(h).padStart(2,'0')+':'+String(+(m[3]||0)).padStart(2,'0'))}
+  for(m of t.matchAll(/(^|[^\d:])(\d{1,2})시 ?(\d{1,2})분/g))if(!/(오전|오후) ?$/.test(t.slice(0,m.index+m[1].length)))add(i,'표기','시각은 「14:30」처럼 씁니다',m.index+m[1].length,m[0].length-m[1].length,String(+m[2]).padStart(2,'0')+':'+String(+m[3]).padStart(2,'0'));
+  for(m of t.matchAll(/(^|[^\d,.\-:\/])(\d{5,})(?=\s*(원|명|개|건|천원|백만원|㎡|m|kg|톤|대|회|가구|세대)|$|[\s,.)])/g))if(!/^0/.test(m[2])&&!/^(19|20)\d{6}$/.test(m[2])&&!/(번호|전화|☎|tel|사업자|계좌|코드)/i.test(t.slice(Math.max(0,m.index-12),m.index+m[1].length)))add(i,'표기','큰 숫자에는 쉼표(,)를 넣습니다',m.index+m[1].length,m[2].length,(+m[2]).toLocaleString('en-US'));
+  for(const [a,b] of CKTYPO){let k=t.indexOf(a);while(k>=0){add(i,'오타',`「${a}」→「${b}」`,k,a.length,b);k=t.indexOf(a,k+a.length)}}
+  for(m of t.matchAll(/([가-힣])께(요)?(?=[\s.,!?]|$)/g))if(ckJong(m[1])===8)add(i,'오타',`「${m[0]}」→「${m[1]}게${m[2]||''}」`,m.index,m[0].length,m[1]+'게'+(m[2]||''));
+  for(m of t.matchAll(/([가-힣])(율|률)/g)){const j=ckJong(m[1]),want=(j===0||j===4)?'율':'률';if(m[2]!==want&&!/^(규율|법률)/.test(t.slice(m.index)))add(i,'오타',`받침에 따라 「${m[1]+want}」로 씁니다`,m.index,2,m[1]+want)}
+  for(m of t.matchAll(/(^|\s)([가-힣]{1,4})\s+\2(?=\s|$|[.,])/g))add(i,'오타',`「${m[2]}」가 두 번 연달아 나옵니다`,m.index+m[1].length,m[0].length-m[1].length,m[2]);
+  for(const [a,b] of GP.pur){if(CKTYPO.some(x=>x[0]===a.trim()))continue;let k=t.indexOf(a);while(k>=0){add(i,'순화',`「${a.trim()}」→「${b.trim()}」 (쉬운 말)`,k,a.length,b);k=t.indexOf(a,k+a.length)}}
+  for(const [o,c] of [['(',')'],['「','」'],['『','』'],['[',']']]){const n1=t.split(o).length-1,n2=t.split(c).length-1;if(n1!==n2)add(i,'괄호',`「${o} ${c}」 짝이 안 맞습니다 (${n1}개 / ${n2}개)`,Math.max(0,t.lastIndexOf(n1>n2?o:c)),1,null)}
+  if(/(^|\s)끝$/.test(t.trim()))add(i,'표기','「끝」 뒤에 마침표를 찍습니다 (끝.)',t.lastIndexOf('끝'),1,'끝.');
+  for(m of t.matchAll(/\.{2,}(?!\.)|。/g))if(m[0]!=='...'&&m[0]!=='…')add(i,'표기','마침표가 겹쳤습니다',m.index,m[0].length,'.')});
+ const seen=new Set();return out.filter(x=>{const k=x.i+':'+x.idx+':'+x.cat;if(seen.has(k))return false;seen.add(k);return true})}
+const ckMode=a=>{const c=new Map();a.forEach(v=>c.set(v,(c.get(v)||0)+1));let b=null,n=0;c.forEach((k,v)=>{if(k>n){n=k;b=v}});return [b,n]};
+function ckForm(P){const out=[],add=(i,cat,m)=>out.push({i,cat,m,idx:0,len:0,fix:null});
+ P.forEach((p,i)=>{if(!p.t.trim()||p.sp==null)return;
+  if(p.sp<=-15)add(i,'자간',`자간이 너무 좁습니다 (${p.sp}%) — 글자가 붙어 보입니다`);
+  else if(p.sp>=15)add(i,'자간',`자간이 너무 넓습니다 (+${p.sp}%)`);
+  if(p.ratio!=null&&p.ratio<90)add(i,'자간',`장평이 좁습니다 (${p.ratio}%)`)});
+ for(const lv of [1,2,3,4]){const ix=P.map((p,i)=>[p,i]).filter(([p])=>p.t.trim()&&ckLv(p.t)===lv&&p.sp!=null);if(ix.length<3)continue;
+  for(const [k,name,unit] of [['size','글자 크기가','pt'],['face','글꼴이',''],['line','줄 간격이','%'],['sp','자간이','%']]){
+   const vals=ix.map(([p])=>p[k]).filter(v=>v!=null);if(vals.length<3)continue;const [md,n]=ckMode(vals);if(n<vals.length*0.5)continue;
+   for(const [p,i] of ix)if(p[k]!=null&&p[k]!==md&&!(k==='sp'&&Math.abs(p.sp-md)<3)&&!(k==='sp'&&p.sp<=-15))add(i,k==='sp'?'자간':k==='line'?'간격':'모양',`${CKLN[lv]} ${name} 다릅니다: ${p[k]}${unit} (다른 ${CKLN[lv]}은 대부분 ${md}${unit})`)}}
+ let e=0;P.forEach((p,i)=>{if(!p.t.trim()&&!p.ctl){e++;if(e===2)add(i,'간격','빈 줄이 두 개 이상 이어집니다')}else e=0});
+ return out}
+/* hwpx */
+async function ckHwpx(buf){const ents=unzipList(buf);if(ents.some(e=>e.flag&1))throw new Error('암호가 걸린 파일입니다');
+ const get=async e=>new TextDecoder().decode(e.method===8?await inflateRaw(e.data):e.data);
+ const he=ents.find(e=>e.name==='Contents/header.xml');if(!he)throw new Error('한글(hwpx) 파일이 아닙니다');const head=await get(he);
+ const faces=[];const hf=head.match(/<hh:fontface lang="HANGUL"[\s\S]*?<\/hh:fontface>/);if(hf)for(const m of hf[0].matchAll(/<hh:font id="(\d+)" face="([^"]*)"/g))faces[+m[1]]=xun(m[2]);
+ const CS={},PS={};
+ for(const m of head.matchAll(/<hh:charPr id="(\d+)"([^>]*)>([\s\S]*?)<\/hh:charPr>/g)){const g=(t,a)=>{const x=m[3].match(new RegExp('<hh:'+t+'\\b[^>]*\\b'+a+'="(-?\\d+)"'));return x?+x[1]:null};
+  const h=m[2].match(/height="(\d+)"/);CS[m[1]]={size:h?+h[1]/100:null,sp:g('spacing','hangul')??0,ratio:g('ratio','hangul')??100,face:faces[g('fontRef','hangul')]||null}}
+ for(const m of head.matchAll(/<hh:paraPr id="(\d+)"[^>]*>([\s\S]*?)<\/hh:paraPr>/g)){const l=m[2].match(/<hh:lineSpacing type="(\w+)" value="(\d+)"/);PS[m[1]]={line:l&&l[1]==='PERCENT'?+l[2]:null}}
+ const secs=ents.filter(e=>/^Contents\/section\d+\.xml$/.test(e.name)).sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));const P=[];
+ for(const se of secs){const x=await get(se);const ms=[...x.matchAll(/<hp:p\b[^>]*>/g)];
+  ms.forEach((m,k)=>{const a=m.index+m[0].length,nx=k+1<ms.length?ms[k+1].index:x.length,c=x.indexOf('</hp:p>',a),b=c>=0&&c<nx?c:nx,seg=x.slice(a,b);
+   const runs=[...seg.matchAll(/<hp:run charPrIDRef="(\d+)"\s*(?:\/>|>([\s\S]*?)<\/hp:run>)/g)].map(r=>[r[1],xun((r[2]||'').replace(/<hp:tab\b[^>]*\/>/g,'\t').replace(/<hp:t>([\s\S]*?)<\/hp:t>|<[^>]+>/g,(q,y)=>y==null?'':y.replace(/<[^>]+>/g,'')))]);
+   P.push(ckPara(runs,CS,PS[fAttr(m[0],'paraPrIDRef')],/<hp:(tbl|pic|container|rect|equation|ole)\b/.test(seg)))})}
+ return P}
+function ckPara(runs,CS,ps,ctl){const t=runs.map(r=>r[1]).join('');let best=null,bl=-1,sp=null,ratio=null;
+ for(const [id,s] of runs){const c=CS[id];if(!c||!s.trim())continue;const n=s.replace(/\s/g,'').length;if(n>bl){bl=n;best=c}
+  if(sp==null||c.sp<sp)sp=c.sp;if(ratio==null||c.ratio<ratio)ratio=c.ratio}
+ return {t,sp:best?sp:null,ratio,size:best?best.size:null,face:best?best.face:null,line:ps?ps.line:null,ctl}}
+/* hwp (복합 문서) */
+function cfb(buf){const u=new Uint8Array(buf),dv=new DataView(buf);if(dv.getUint32(0,true)!==0xE011CFD0)throw new Error('cfb');
+ const ss=1<<dv.getUint16(30,true),mss=1<<dv.getUint16(32,true),dir0=dv.getUint32(48,true),cut=dv.getUint32(56,true),mf0=dv.getUint32(60,true);
+ const at=i=>(i+1)*ss,difat=[];for(let k=0;k<109;k++){const v=dv.getUint32(76+4*k,true);if(v<0xFFFFFFFA)difat.push(v)}
+ let d=dv.getUint32(68,true);for(let n=dv.getUint32(72,true);n>0&&d<0xFFFFFFFA;n--){for(let j=0;j<ss/4-1;j++){const v=dv.getUint32(at(d)+4*j,true);if(v<0xFFFFFFFA)difat.push(v)}d=dv.getUint32(at(d)+ss-4,true)}
+ const fat=[];for(const s of difat)for(let j=0;j<ss/4;j++)fat.push(dv.getUint32(at(s)+4*j,true));
+ const chain=(s,F)=>{const o=[];for(let g=0;s<0xFFFFFFFA&&g<1e6;g++){o.push(s);s=F[s]}return o};
+ const read=(s,size)=>{const o=new Uint8Array(chain(s,fat).length*ss);chain(s,fat).forEach((c,k)=>o.set(u.subarray(at(c),at(c)+ss),k*ss));return size==null?o:o.subarray(0,size)};
+ const dr=read(dir0),E=[];for(let p=0;p+128<=dr.length;p+=128){const v=new DataView(dr.buffer,p,128),nl=v.getUint16(64,true);
+  E.push({name:new TextDecoder('utf-16le').decode(dr.subarray(p,p+Math.max(0,nl-2))),type:dr[p+66],start:v.getUint32(116,true),size:v.getUint32(120,true)})}
+ const ms=read(E[0].start,E[0].size),mfr=read(mf0),mf=[];for(let j=0;j+4<=mfr.length;j+=4)mf.push(new DataView(mfr.buffer,j,4).getUint32(0,true));
+ return name=>{const e=E.find(x=>x.name===name&&x.type===2);if(!e)return null;if(e.size>=cut)return read(e.start,e.size);
+  const c=chain(e.start,mf),o=new Uint8Array(c.length*mss);c.forEach((s,k)=>o.set(ms.subarray(s*mss,s*mss+mss),k*mss));return o.subarray(0,e.size)}}
+async function inflateLoose(u){const ds=new DecompressionStream('deflate-raw'),w=ds.writable.getWriter();w.write(u).catch(()=>{});w.close().catch(()=>{});const r=ds.readable.getReader(),out=[];let n=0;try{for(;;){const {done,value}=await r.read();if(done)break;out.push(value);n+=value.length}}catch(_){}const o=new Uint8Array(n);let k=0;for(const c of out){o.set(c,k);k+=c.length}return o}
+function hRecs(u){const o=[],dv=new DataView(u.buffer,u.byteOffset,u.byteLength);let p=0;
+ while(p+4<=u.length){const h=dv.getUint32(p,true);p+=4;let sz=h>>>20;if(sz===0xFFF){sz=dv.getUint32(p,true);p+=4}o.push({tag:h&0x3FF,d:u.subarray(p,p+sz)});p+=sz}return o}
+async function ckHwp(buf){let get;try{get=cfb(buf)}catch(_){throw new Error('한글(hwp) 파일을 열 수 없습니다')}
+ const fh=get('FileHeader');if(!fh)throw new Error('한글(hwp) 파일이 아닙니다');const fl=new DataView(fh.buffer,fh.byteOffset).getUint32(36,true);
+ if(fl&2)throw new Error('암호가 걸린 문서입니다');if(fl&4)throw new Error('배포용 문서는 읽을 수 없습니다. 한글에서 HWPX로 저장하거나 PDF로 넣어 주세요');
+ const un=async u=>u&&(fl&1)?await inflateLoose(u):u;const di=hRecs(await un(get('DocInfo')));
+ const faces=[],CS={},PS={};let fc=0,cc=0,pc=0,nH=null;
+ for(const r of di){const v=new DataView(r.d.buffer,r.d.byteOffset,r.d.byteLength);
+  if(r.tag===17&&r.d.length>=8)nH=v.getInt32(4,true);
+  if(r.tag===19){const n=v.getUint16(1,true);if(nH==null||fc<nH)faces.push(new TextDecoder('utf-16le').decode(r.d.subarray(3,3+2*n)));fc++}
+  if(r.tag===21&&r.d.length>=50){CS[cc++]={face:faces[v.getUint16(0,true)]||null,ratio:r.d[14],sp:v.getInt8(21),size:v.getInt32(42,true)/100}}
+  if(r.tag===25&&r.d.length>=28){PS[pc++]={line:(v.getUint32(0,true)&3)===0?v.getInt32(24,true):null}}}
+ const P=[];for(let k=0;;k++){const raw=get('Section'+k);if(!raw)break;let cur=null;
+  for(const r of hRecs(await un(raw))){const v=new DataView(r.d.buffer,r.d.byteOffset,r.d.byteLength);
+   if(r.tag===66){cur={ps:PS[v.getUint16(8,true)],txt:[],cs:[[0,0]],ctl:false};P.push(cur)}
+   else if(r.tag===67&&cur){const n=r.d.length>>1;for(let i=0;i<n;){const c=v.getUint16(2*i,true);
+     if(c>=32){cur.txt.push([i,String.fromCharCode(c)]);i++}else if([0,10,13,24,25,26,27,28,29,30,31].includes(c)){if(c===30||c===31)cur.txt.push([i,' ']);else if(c===24)cur.txt.push([i,'-']);i++}else{if(c===9)cur.txt.push([i,'\t']);else cur.ctl=true;i+=8}}}
+   else if(r.tag===68&&cur){cur.cs=[];for(let j=0;j+8<=r.d.length;j+=8)cur.cs.push([v.getUint32(j,true),v.getUint32(j+4,true)])}}}
+ return P.map(p=>{const runs=p.cs.map(([a,id],j)=>{const b=j+1<p.cs.length?p.cs[j+1][0]:1e9;return [id,(p.txt||[]).filter(([i])=>i>=a&&i<b).map(x=>x[1]).join('')]});return ckPara(runs,CS,p.ps,p.ctl)})}
+/* pdf (pdf.js를 cdnjs에서 불러 옴) */
+const PDFV='3.11.174',PDFB='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+PDFV+'/';
+const ldScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('PDF 읽기 도구를 불러오지 못했습니다 (인터넷 연결 확인)'));document.head.append(s)});
+async function ckPdf(buf){if(!window.pdfjsLib){await ldScript(PDFB+'pdf.min.js');await ldScript(PDFB+'pdf.worker.min.js')}
+ const lib=window.pdfjsLib;const doc=await lib.getDocument({data:new Uint8Array(buf),cMapUrl:PDFB+'cmaps/',cMapPacked:true,isEvalSupported:false}).promise;const P=[];
+ for(let n=1;n<=doc.numPages;n++){const tc=await(await doc.getPage(n)).getTextContent();let line='',lastY=null;
+  const flush=()=>{if(line.trim())P.push({t:line.replace(/\s+$/,''),pg:n,sp:null,pdf:true});line=''};
+  for(const it of tc.items){const y=it.transform?Math.round(it.transform[5]):lastY;if(lastY!=null&&y!=null&&Math.abs(y-lastY)>2)flush();line+=it.str;if(it.hasEOL)flush();lastY=y}flush()}
+ return P}
+async function ckFile(f){const ext=(f.name.match(/\.([^.]+)$/)||['',''])[1].toLowerCase(),buf=await f.arrayBuffer();
+ if(ext==='hwpx')return ckHwpx(buf);if(ext==='hwp')return ckHwp(buf);if(ext==='pdf')return ckPdf(buf);
+ if(ext==='txt')return new TextDecoder().decode(buf).split(/\r?\n/).map(t=>({t,sp:null}));
+ throw new Error('검사할 수 있는 파일: hwpx, hwp, pdf, txt')}
+function ckRun(P){return [...ckText(P),...ckForm(P)].sort((a,b)=>a.i-b.i||a.idx-b.idx)}
+function ckFixText(P,R){const by={};R.filter(r=>r.fix!=null&&!/순화|괄호/.test(r.cat)).forEach(r=>(by[r.i]=by[r.i]||[]).push(r));
+ return P.map((p,i)=>{let t=p.t;const rs=(by[i]||[]).sort((a,b)=>b.idx-a.idx);let last=1e9;for(const r of rs){if(r.idx+r.len>last)continue;t=t.slice(0,r.idx)+r.fix+t.slice(r.idx+r.len);last=r.idx}return t}).join('\n').replace(/\n{3,}/g,'\n\n')}
+let CK=null;
 /* ---- 기관 양식 (hwpx 한 장을 본보기로 같은 모양의 새 문서 만들기) ---- */
 const FLV={1:'□■',2:'❍○●◦ㅇ',3:'․·‧∙-–',4:'※*'};
 const FUB=/^(\s*)(□|■|❍|○|●|◦|ㅇ|․|·|‧|∙|-|–|※|\*)\s*/,FLAB=/^([^:：\s][^:：]{0,12}?)\s*[:：]\s+/;
@@ -1443,6 +1554,13 @@ function bizTab(){
  if(s==='mm')body=`<div class="bz2"><div><h4>① 틀 (바꿀 자리를 {이름} {부서} 처럼)</h4><textarea id="mmt" rows="8">${esc(BZ.mmt||'{부서} {이름} 님께\n\n2027년 업무 협의회에 초대합니다.\n일시: {일시}')}</textarea>
   <h4 style="margin-top:10px">② 명단 (엑셀에서 제목줄째 복사)</h4><textarea id="mmd" rows="6">${esc(BZ.mmd||'부서\t이름\t일시\n관광진흥과\t홍길동\t1. 5.(화) 14:00\n총무과\t김철수\t1. 5.(화) 14:00')}</textarea></div>
   <div><h4>결과</h4><textarea id="mmo" rows="14" readonly></textarea><div class="xb"><button class="sm k" id="mme">편집 칸으로</button><button class="sm" id="mmc">복사</button></div><p class="note">한글에 붙인 뒤 사람 사이마다 Ctrl+Enter(쪽 나누기)를 누르면 한 장씩 됩니다. 한글 버튼판의 메일 머지는 자동으로 쪽을 나눕니다.</p></div></div>`;
+ if(s==='chk')body=`<div class="bz2"><div><h4>① 검사할 파일 (한글 hwpx·hwp, PDF)</h4><input type="file" id="kfi" accept=".hwpx,.hwp,.pdf,.txt">
+  <div class="xb"><button class="sm" id="ked">편집 칸 글 검사</button></div>
+  <p class="note">파일은 이 기기 안에서만 읽고 어디에도 보내지 않습니다.<br>· 한글 파일: 오타·띄어쓰기·표기 + <b>자간·장평·글자 크기·글꼴·줄 간격</b><br>· PDF: 글자만 읽어서 오타·띄어쓰기·표기만 (자간은 못 봄)<br>· 배포용·암호 문서는 못 읽습니다</p>
+  <div id="ksum"></div></div>
+  <div><h4>② 결과</h4><div class="xb" id="kcat"></div><div id="kout" class="ckl"><p class="note">왼쪽에서 파일을 고르면 바로 검사합니다.</p></div>
+  <div class="xb"><button class="sm k" id="kfix">자동으로 고친 글 → 편집 칸</button><button class="sm" id="kcp">결과 복사</button><button class="sm" id="kai">AI로 맞춤법 더 보기</button></div>
+  <p class="note">자주 틀리는 것을 규칙으로 찾습니다. 모든 맞춤법을 잡지는 못하니 한글의 [맞춤법 검사(F8)]나 AI로 한 번 더 보세요. 자간·간격은 고친 글에 반영되지 않으니 한글에서 고치세요(버튼판 [자간 사냥]·[자간0]).</p></div></div>`;
  if(s==='memo')body=`<div class="bz2"><div><h4>메모 (이 기기에 자동 저장)</h4><textarea id="mmm" rows="14">${v('memo2')}</textarea></div>
   <div><h4>쓰는 법</h4><p class="note">자주 쓰는 문구·연락처·문서번호 등을 적어 두세요. 일부를 드래그하고 [커서 자리에]를 누르면 그 부분만 넣습니다.</p><div class="xb"><button class="sm k" id="mmi">편집 칸 커서 자리에</button><button class="sm" id="mmg">편집 칸 선택 글 → 메모</button></div></div></div>`;
  $('#tg').innerHTML=`<div class="biz"><div class="bzn">${BZTOOLS.map(([k,l])=>`<button class="sm${k===s?' on':''}" data-bz="${k}">${l}</button>`).join('')}</div>${body}</div>`;
@@ -1517,6 +1635,23 @@ function bizTab(){
   $('#rto').onclick=()=>{if($('#rout').value)toEditor($('#rout').value)};$('#rgp').onclick=()=>{BZ.sub='reply';gptDlgText('회신 공문',$('#rin2').value)}}
  if(s==='mm'){const draw=()=>{const o=mailMerge($('#mmt').value,$('#mmd').value);$('#mmo').value=o.length?o.join('\n\n────────\n\n'):'명단은 제목줄 + 한 줄 이상이 필요합니다'};keep('mmt','mmt',draw);keep('mmd','mmd',draw);draw();
   $('#mme').onclick=()=>{const o=mailMerge($('#mmt').value,$('#mmd').value);if(o.length)toEditor(o.join('\n\n'))};$('#mmc').onclick=()=>copyText($('#mmo').value)}
+ if(s==='chk'){const show=()=>{const o=$('#kout'),sm=$('#ksum'),kc=$('#kcat');if(!CK)return;
+   const cats={};CK.R.forEach(r=>cats[r.cat]=(cats[r.cat]||0)+1);const nP=CK.P.filter(p=>p.t.trim()).length;
+   sm.innerHTML=`<p><b>${esc(CK.name)}</b><br>${nP}문단 · 찾은 것 <b>${CK.R.length}</b>건</p>`;
+   kc.innerHTML=['전체',...Object.keys(cats)].map(c=>`<button class="sm${(CK.f||'전체')===c?' on':''}" data-kc="${esc(c)}">${esc(c)} ${c==='전체'?CK.R.length:cats[c]}</button>`).join('');
+   kc.querySelectorAll('[data-kc]').forEach(b=>b.onclick=()=>{CK.f=b.dataset.kc;show()});
+   const R=CK.R.filter(r=>!CK.f||CK.f==='전체'||r.cat===CK.f);
+   o.innerHTML=R.length?R.slice(0,400).map(r=>{const p=CK.P[r.i],t=p.t,a=Math.max(0,r.idx-14),b=Math.min(t.length,r.idx+r.len+14);
+     const ex=r.len?esc(t.slice(a,r.idx))+'<mark>'+esc(t.slice(r.idx,r.idx+r.len)).replace(/ /g,'␣')+'</mark>'+esc(t.slice(r.idx+r.len,b)):esc(t.slice(0,40));
+     return `<div class="cki"><span class="ckc">${esc(r.cat)}</span> <small>${p.pg?p.pg+'쪽':'문단 '+(CK.P.slice(0,r.i+1).filter(q=>q.t.trim()).length)}</small> ${esc(r.m)}<div class="ckx">${a?'…':''}${ex}${b<t.length?'…':''}${r.fix!=null&&r.len?' → <b>'+esc(r.fix)+'</b>':''}</div></div>`}).join('')+(R.length>400?'<p class="note">앞 400건만 보입니다</p>':''):'<p class="note">찾은 것이 없습니다 👍</p>'};
+  const run=(name,P)=>{CK={name,P,R:ckRun(P),f:'전체'};show()};
+  $('#kfi').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#kout').innerHTML='<p class="note">읽는 중…</p>';
+   try{run(f.name,await ckFile(f))}catch(er){CK=null;$('#ksum').innerHTML='';$('#kcat').innerHTML='';$('#kout').innerHTML='<p class="note" style="color:#c0392b">'+esc(er.message||String(er))+'</p>'}};
+  $('#ked').onclick=()=>{if(!ed.value.trim())return toast('편집 칸이 비어 있습니다');run('편집 칸 글',ed.value.split('\n').map(t=>({t,sp:null})))};
+  $('#kfix').onclick=()=>{if(!CK)return toast('먼저 검사하세요');toEditor(ckFixText(CK.P,CK.R))};
+  $('#kcp').onclick=()=>{if(!CK)return toast('먼저 검사하세요');copyText(CK.R.map(r=>{const p=CK.P[r.i];return `[${r.cat}] ${p.pg?p.pg+'쪽':''} ${r.m}${r.len?' : '+p.t.slice(r.idx,r.idx+r.len)+(r.fix!=null?' → '+r.fix:''):''}`}).join('\n'))};
+  $('#kai').onclick=()=>{if(!CK)return toast('먼저 검사하세요');const t=CK.P.map(p=>p.t).join('\n').slice(0,6000);toast('개인정보·비공개 내용이 있으면 보내지 마세요');aiOpen(AIP.sp(t),'gpt')};
+  if(CK)show()}
  if(s==='memo'){keep('mmm','memo2');const m=$('#mmm');
   $('#mmi').onclick=()=>{const t=m.selectionStart!==m.selectionEnd?m.value.slice(m.selectionStart,m.selectionEnd):m.value;if(!t)return;foc();snap();ed.setRangeText(t,ed.selectionStart,ed.selectionEnd,'end');changed();toast('넣었습니다')};
   $('#mmg').onclick=()=>{const t=ed.value.slice(ed.selectionStart,ed.selectionEnd);if(!t)return toast('편집 칸에서 글을 드래그하세요');m.value+=(m.value.trim()?'\n':'')+t;BZ.memo2=m.value;bzSave()}}
