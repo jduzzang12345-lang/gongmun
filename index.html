@@ -1028,6 +1028,20 @@ function orgParse(raw){const ls=raw.split('\n').filter(l=>l.trim());const root={
  ls.forEach(l=>{const d=(l.match(/^[\s\t]*/)[0].replace(/\t/g,'  ').length)/2|0;const n={t:l.trim().replace(/^[-*·•]\s*/,''),k:[]};
   while(st.length>1&&st[st.length-1].d>=d)st.pop();st[st.length-1].n.k.push(n);st.push({n,d})});
  return root.k}
+function orgCanvas(raw){const tops=orgParse(raw);if(!tops.length)return null;const top=tops[0],kids=top.k,n=Math.max(1,kids.length);
+ const S=2,W=Math.max(560,n*150),cw=W/n,bh=34,g=14,F="'맑은 고딕','Malgun Gothic','Noto Sans KR',sans-serif";
+ let rows=0;kids.forEach(k=>{rows=Math.max(rows,k.k.reduce((a,x)=>a+1+x.k.length*.6,0))});
+ const H=20+bh+g*2+(kids.length?bh+g+rows*(bh+g):0)+20;const c=document.createElement('canvas');c.width=W*S;c.height=H*S;const x=c.getContext('2d');x.scale(S,S);
+ x.fillStyle='#fff';x.fillRect(0,0,W,H);const navy='#1f3864';
+ const box=(t,cx,y,w,bg,fg,bd)=>{x.fillStyle=bg;x.fillRect(cx-w/2,y,w,bh);x.strokeStyle=bd||navy;x.lineWidth=bd?1:1.5;x.strokeRect(cx-w/2,y,w,bh);
+  x.fillStyle=fg;x.font=`bold 14px ${F}`;x.textAlign='center';x.textBaseline='middle';let s=t;while(x.measureText(s).width>w-10&&s.length>1)s=s.slice(0,-1);x.fillText(s===t?t:s+'…',cx,y+bh/2)};
+ const ln=(a,b,c2,d)=>{x.strokeStyle=navy;x.lineWidth=1.5;x.beginPath();x.moveTo(a,b);x.lineTo(c2,d);x.stroke()};
+ let y=20;box(top.t,W/2,y,Math.min(W-20,320),navy,'#fff');y+=bh;
+ if(kids.length){const yb=y+g;ln(W/2,y,W/2,yb);if(n>1)ln(cw/2,yb,W-cw/2,yb);
+  kids.forEach((k,i)=>{const cx=cw*i+cw/2;let yy=yb;ln(cx,yb,cx,yb+g);yy=yb+g;box(k.t,cx,yy,cw-14,'#dbe5f1','#000');yy+=bh;
+   k.k.forEach(gc=>{ln(cx,yy,cx,yy+g);yy+=g;box(gc.t,cx,yy,cw-28,'#fff','#000','#7f7f7f');yy+=bh;
+    gc.k.forEach(z=>{x.fillStyle='#000';x.font=`13px ${F}`;x.fillText(z.t,cx,yy+10);yy+=bh*.6})})})}
+ return c}
 function orgHTML(raw){const tops=orgParse(raw);if(!tops.length)return '';const top=tops[0],kids=top.k;const n=Math.max(1,kids.length);
  const box=(t,bg,fg,b)=>`<table border="1" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 auto"><tr><td bgcolor="${bg}" style="border:${b||'1.5px solid #1f3864'};background:${bg};padding:5pt 10pt;text-align:center"><p style="margin:0;text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:11pt;font-weight:bold;color:${fg}"><span style="font-size:11pt;color:${fg}">${esc(t)}</span></p></td></tr></table>`;
  const line='<p style="margin:0;text-align:center;font-size:8pt;line-height:100%;color:#1f3864">│</p>';
@@ -1266,7 +1280,8 @@ function bizTab(){
   <div class="xb"><label><input type="radio" name="gk" value="plate" ${BZ.gk!=='tag'?'checked':''}> 회의 명패 (A4 가로, 접어서 세움)</label><label><input type="radio" name="gk" value="tag" ${BZ.gk==='tag'?'checked':''}> 명찰 (A4 한 장에 10개)</label></div>
   <div class="xb"><button class="sm k" id="gpr">인쇄</button></div></div><div><h4>미리보기</h4><div class="gpv" id="gpv"></div></div></div>`;
  if(s==='org')body=`<div class="bz2"><div><h4>조직 (들여쓰기로 아래 단계 · 두 칸 또는 탭)</h4><textarea id="oin" rows="11" placeholder="○○시청&#10;  기획조정실&#10;    기획팀&#10;    예산팀&#10;  행정지원과&#10;    총무팀">${v('oin')}</textarea>
-  <div class="xb"><button class="sm k" id="ocp">서식째 복사 → 한글</button><button class="sm" id="oex">예시</button></div></div><div><h4>미리보기</h4><div class="xp" id="opv"></div></div></div>`;
+  <div class="xb"><button class="sm k" id="ocp">① 표로 복사 → 한글</button><button class="sm k" id="oim">② 그림으로 복사</button><button class="sm" id="opn">그림 파일(PNG) 저장</button><button class="sm" id="oex">예시</button></div>
+  <ol class="note" style="margin:6px 0 0;padding-left:1.3em"><li><b>표로 복사</b> → 한글에서 Ctrl+V: 칸 글자를 한글에서 고칠 수 있음</li><li><b>그림으로 복사</b> → 한글·파워포인트·카톡에 Ctrl+V: 모양이 그대로 유지됨</li><li><b>PNG 저장</b> → 한글 [입력→그림]으로 넣거나 보고서에 첨부</li></ol></div><div><h4>미리보기</h4><div class="xp" id="opv"></div></div></div>`;
  $('#tg').innerHTML=`<div class="biz"><div class="bzn">${BZTOOLS.map(([k,l])=>`<button class="sm${k===s?' on':''}" data-bz="${k}">${l}</button>`).join('')}</div>${body}</div>`;
  $('#tg').querySelectorAll('[data-bz]').forEach(b=>b.onclick=()=>{BZ.sub=b.dataset.bz;bzSave();bizTab()});
  const keep=(id,k,f)=>{const e=$('#'+id);if(e)e.addEventListener('input',()=>{BZ[k]=e.value;bzSave();f&&f()})};
@@ -1329,7 +1344,10 @@ function bizTab(){
   $('#gpr').onclick=()=>{const l=people($('#gin').value);if(!l.length)return toast('명단을 넣어 주세요');printHTML(badgeHTML(l,BZ.gk||'plate'),BZ.gk!=='tag')}}
  if(s==='org'){const draw=()=>{$('#opv').innerHTML=orgHTML($('#oin').value)||'<p class="note">왼쪽에 조직을 쓰면 보입니다.</p>'};keep('oin','oin',draw);draw();
   $('#oex').onclick=()=>{$('#oin').value='○○시청\n  기획조정실\n    기획팀\n    예산팀\n  행정지원과\n    총무팀\n    인사팀\n  정보화담당관\n    정보기획팀';BZ.oin=$('#oin').value;bzSave();draw()};
-  $('#ocp').onclick=async()=>{const h=orgHTML($('#oin').value);if(!h)return toast('조직을 먼저 써 주세요');if(await richCopy(h,$('#oin').value))toast('조직도를 복사했습니다. 한글에서 Ctrl+V');else toast('복사가 막혔습니다')}}
+  $('#ocp').onclick=async()=>{const h=orgHTML($('#oin').value);if(!h)return toast('조직을 먼저 써 주세요');if(await richCopy(h,$('#oin').value))toast('조직도를 표로 복사했습니다. 한글에서 Ctrl+V');else toast('복사가 막혔습니다')};
+  const png=()=>new Promise(r=>{const c=orgCanvas($('#oin').value);if(!c)return r(null);c.toBlob(r,'image/png')});
+  $('#oim').onclick=async()=>{const b=await png();if(!b)return toast('조직을 먼저 써 주세요');try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);toast('조직도를 그림으로 복사했습니다. 한글에서 Ctrl+V')}catch(_){await saveBlob(b,'조직도.png');toast('그림 복사가 막혀 PNG 파일로 저장했습니다')}};
+  $('#opn').onclick=async()=>{const b=await png();if(!b)return toast('조직을 먼저 써 주세요');await saveBlob(b,'조직도.png');toast('조직도.png 를 저장했습니다')}}
 }
 
 $('#mb-pv').onclick=()=>{const b=$('#mb-pv'),toPv=b.textContent==='미리보기';(toPv?pv:ed).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});b.textContent=toPv?'편집으로':'미리보기'};
