@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>공문서 작성 도우미</title>
-<meta name="claude:search" content="사용법 탭에서 예시를 단계별로 따라 해 볼 수 있고, 엑셀 표 탭에서 엑셀 표를 붙여넣거나 행사 진행표·추진 일정표·보고자 칸·순서도 양식을 불러와 공문 양식 표로 바꿔 한글에 붙일 수 있습니다. 제목 상자, Ⅰ Ⅱ 소제목, 참고 머리, 글상자 서식도 넣을 수 있습니다. 보고서와 공문 문장을 붙여넣고 버튼 한 번으로 □○-※ 개조식 글머리, 금액 한글화, 만나이, 공문식 날짜, 순번, 줄 정리, 정렬, 다중 교체를 적용하는 문서 서식 도구입니다. 마크다운(AI 답변)을 보고서 개조식으로 바꾸고, 선택한 숫자의 합계를 바로 보여주며, 증감률 계산, 당첨자 뽑기와 팀 나누기, 특수문자 넣기를 제공합니다. 왼쪽은 편집기, 오른쪽은 한글 보고서처럼 보이는 미리보기로, 서식째 복사할 수 있고, Claude 데스크톱 앱에서 컴퓨터용 앱으로 설치할 수 있습니다.">
+<meta name="claude:search" content="가이드 탭에서 할 일별 바로 가기와 따라 하기 연습을 볼 수 있고, 문서 만들기·글머리·서식·글 다듬기·숫자·날짜·표·엑셀·검사·파일·업무 도구로 나뉘어 있습니다. 표·엑셀 탭에서 엑셀 표를 붙여넣거나 행사 진행표·추진 일정표·보고자 칸·순서도 양식을 불러와 공문 양식 표로 바꿔 한글에 붙일 수 있습니다. 제목 상자, Ⅰ Ⅱ 소제목, 참고 머리, 글상자 서식도 넣을 수 있습니다. 보고서와 공문 문장을 붙여넣고 버튼 한 번으로 □○-※ 개조식 글머리, 금액 한글화, 만나이, 공문식 날짜, 순번, 줄 정리, 정렬, 다중 교체를 적용하는 문서 서식 도구입니다. 마크다운(AI 답변)을 보고서 개조식으로 바꾸고, 선택한 숫자의 합계를 바로 보여주며, 증감률 계산, 당첨자 뽑기와 팀 나누기, 특수문자 넣기를 제공합니다. 왼쪽은 편집기, 오른쪽은 한글 보고서처럼 보이는 미리보기로, 서식째 복사할 수 있고, Claude 데스크톱 앱에서 컴퓨터용 앱으로 설치할 수 있습니다.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#00463c">
@@ -17,21 +17,21 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#ffffff,#0c1714);--ink:light-dark(#10201c,#e8efe9);--mute:light-dark(#5a6b66,#98aaa3);
+:root{color-scheme:light;
+--bg:#ffffff;--ink:#10201c;--mute:#5a6b66;
 --deep:#00463c;--lime:#e6f5c8;--coral:#ff6f59;
---line:light-dark(#d9e2de,#24352f);--card:light-dark(#f4f8f5,#13221d);--btn:light-dark(#ffffff,#172a24);--btnh:light-dark(#e6f5c8,#1f3a31)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+--line:#d9e2de;--card:#f4f8f5;--btn:#ffffff;--btnh:#e6f5c8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=never-dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",Inter,system-ui,sans-serif;overflow-x:clip}
 .band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
 .in{max-width:1400px;margin:0 auto}
-header{background:var(--deep);color:#fff;padding-block:22px 0}
+header{background:#eaf6ef;color:var(--deep);padding-block:22px 0;border-bottom:1.5px solid #cfe5d8}
 header .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px}
 h1{font:800 clamp(28px,4vw,42px)/1.05 "Noto Sans KR",sans-serif;margin:0;letter-spacing:-.02em}
 #app button{font:700 15px "Noto Sans KR",sans-serif;background:var(--coral);color:#1a0b07;border:0;border-radius:10px;padding:10px 18px;min-height:44px;cursor:pointer}
-header p{margin:6px 0 0;color:var(--lime);font-size:16px}
+header p{margin:6px 0 0;color:#3d5a50;font-size:16px}
 .tabs{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
 .tabs button{flex:none;font:500 15px "Noto Sans KR",sans-serif;color:#cfe3da;background:transparent;border:0;border-radius:10px 10px 0 0;padding:12px 16px;min-height:44px;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:700}
@@ -46,10 +46,24 @@ header p{margin:6px 0 0;color:var(--lime);font-size:16px}
 input,select,textarea{font:16px "Noto Sans KR",sans-serif;color:var(--ink);background:var(--btn);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
 input[type=number]{width:7em}
 .guide{width:100%}
+.gd{width:100%;display:grid;gap:14px}
+.gd .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:#eaf6ef;border:1.5px solid #b9dcc8;border-radius:14px;padding:12px}
+.gd .three div{display:flex;gap:8px;align-items:flex-start;font-size:15px}
+.gd .three b.n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--deep);color:#fff;display:grid;place-items:center;font:700 15px "Inter Tight",sans-serif}
+.gd h3{margin:6px 0 0;font-size:18px;color:var(--deep)}
+.gd .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.gd .card{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.gd .card h4{margin:0;font-size:16px}.gd .card h4 small{display:inline-block;margin-left:6px;font-size:12px;font-weight:600;color:var(--deep);background:#eaf6ef;border-radius:6px;padding:1px 7px;vertical-align:2px}
+.gd .card ol{margin:0;padding-left:20px;font-size:14px;color:#33433e}.gd .card li{margin:2px 0}
+.gd .card button{align-self:flex-start;margin-top:auto;font:700 14px "Noto Sans KR",sans-serif;background:var(--deep);color:#fff;border:0;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
+.gd .tips{background:#fffbea;border:1.5px solid #f1dc8a;border-radius:14px;padding:10px 14px;font-size:14px}.gd .tips p{margin:3px 0}
+.xsw{flex:1 0 100%;display:flex;gap:6px;margin-bottom:8px}.xsw button{flex:1;font:700 15px "Noto Sans KR",sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}.xsw button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+@media(max-width:700px){.gd .three{grid-template-columns:minmax(0,1fr)}}
+
 .guide .lead{margin:0 0 12px;font-size:16px}
 .guide .lead b{color:var(--deep)}
-:root[data-theme=dark] .guide .lead b{color:var(--lime)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .guide .lead b{color:var(--lime)}}
+:root[data-theme=never-dark] .guide .lead b{color:var(--lime)}
+@media(max-width:1px) and (prefers-color-scheme:dark){:root:not([data-theme=light]) .guide .lead b{color:var(--lime)}}
 .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
 .steps li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 10px;align-items:start;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px}
 .steps li.done{border-color:var(--deep)}
@@ -146,8 +160,8 @@ footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--mute
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--deep);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 @media(max-width:1000px){.extras{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.mbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--deep);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));gap:8px}
-.mbar button{flex:1;min-height:48px;border:0;border-radius:10px;font:700 15px "Noto Sans KR",sans-serif;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+.mbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:5;background:#fff;border-top:1.5px solid var(--line);box-shadow:0 -2px 10px rgba(0,0,0,.06);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));gap:8px}
+.mbar button{flex:1;min-height:48px;border:0;border-radius:10px;font:700 15px "Noto Sans KR",sans-serif;background:#eaf6ef;color:var(--deep);cursor:pointer}
 .mbar .k{background:var(--coral);color:#1a0b07}
 @media(max-width:760px){.panes,.extras{grid-template-columns:minmax(0,1fr)}#ed,.paper{min-height:300px}
  header{padding-block:12px 0}header p{display:none}h1{font-size:26px}
@@ -161,17 +175,17 @@ footer{border-top:1px solid var(--line);padding-block:16px 28px;color:var(--mute
 /* ---- 버튼판 (한글 팔레트와 같은 모양) ---- */
 header{padding-block:16px 14px}
 .ptitle{display:none}
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:8px;overflow:visible;background:var(--bg)}
-.tabs button{border-radius:6px;padding:4px 2px;min-height:44px;font:600 11.5px/1.2 "Noto Sans KR",sans-serif;color:var(--mute);background:rgba(127,127,127,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:10px;overflow:visible;background:transparent}
+.tabs button{border-radius:6px;padding:4px 2px;min-height:44px;font:600 11.5px/1.2 "Noto Sans KR",sans-serif;color:var(--deep);background:#fff;border:1.5px solid #cfe5d8 !important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 .tabs button i{font-style:normal;font-size:17px;line-height:1}
 .tabs button[aria-selected=true]{background:var(--deep);color:#fff}
 body:not(.wide) #tg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
-body:not(.wide) #tg .tool{justify-content:center;text-align:center;font:700 12.5px/1.15 "Noto Sans KR",sans-serif;color:#fff;background:#1d2b28;border:0;border-radius:4px;padding:4px 2px;min-height:38px;gap:0}
+body:not(.wide) #tg .tool{justify-content:center;text-align:center;font:700 12.5px/1.15 "Noto Sans KR",sans-serif;color:#1d2b28;background:#fff;border:1.5px solid #c9ded3;border-radius:6px;padding:4px 2px;min-height:40px;gap:0}
 body:not(.wide) #tg .tool b{font-size:inherit}
 body:not(.wide) #tg .tool.big{font-size:19px}
 body:not(.wide) #tg .tool.w2{grid-column:span 2}
-body:not(.wide) #tg .tool.k{background:#00463c}
-body:not(.wide) #tg .tool:hover{background:#e6f5c8;color:#1d2b28}
+body:not(.wide) #tg .tool.k{background:#dff1e6;border-color:#00463c;color:#00463c}
+body:not(.wide) #tg .tool:hover{background:#e6f5c8;color:#1d2b28;border-color:#00463c}
 body:not(.wide) #tg .tool.on{outline:3px solid var(--coral)}
 #tg .sep{grid-column:1/-1;font:700 11.5px "Noto Sans KR",sans-serif;color:var(--deep);margin:6px 0 0}
 #tg .sep:first-child{margin-top:0}
@@ -182,11 +196,11 @@ body:not(.wide) .opt .note{grid-column:2}
 .hint b{color:#00463c}
 @media(min-width:1100px){
  body:not(.wide){padding-right:292px}
- body:not(.wide) .tools{position:fixed;top:0;right:0;bottom:0;width:284px;padding:0;background:var(--bg);border-left:3px solid var(--deep);z-index:30;box-shadow:-4px 0 14px rgba(0,0,0,.08)}
+ body:not(.wide) .tools{position:fixed;top:0;right:0;bottom:0;width:284px;padding:0;background:var(--bg);border-left:1.5px solid #cfe5d8;z-index:30;box-shadow:-4px 0 14px rgba(0,0,0,.08)}
  body:not(.wide) .tools .in{height:100%;max-width:none;padding:0 8px 8px;display:flex;flex-direction:column;gap:6px}
- body:not(.wide) .ptitle{display:flex;align-items:baseline;gap:8px;background:var(--deep);color:#fff;margin:0 -8px;padding:9px 10px;font-size:12px}
+ body:not(.wide) .ptitle{display:flex;align-items:baseline;gap:8px;background:#eaf6ef;color:var(--deep);border-bottom:1.5px solid #cfe5d8;margin:0 -8px;padding:9px 10px;font-size:12px}
  body:not(.wide) .ptitle b{font-size:16px}
- body:not(.wide) .ptitle span{color:#cfe3da}
+ body:not(.wide) .ptitle span{color:#3d5a50}
  body:not(.wide) #tg{flex:1 1 auto;overflow-y:auto;align-content:start;padding-right:2px}
  body:not(.wide) .hint{margin:0}
 }
@@ -384,7 +398,8 @@ function replyLetter(t){const no=t.match(/([가-힣A-Za-z][가-힣A-Za-z0-9]*-\d
  return `[제목] ${title} 회신\n\n1. 관련: ${rel} 「${title}」\n2. 위 호와 관련하여 ○○○에 대하여 다음과 같이 회신합니다.\n  가. \n  나. \n  다. \n\n붙임  ○○○ 1부.  끝.`}
 function mailMerge(tpl,data){const rows=(data||'').split('\n').filter(l=>l.trim());if(rows.length<2)return [];const sp=rows[0].includes('\t')?l=>l.split('\t'):l=>l.split(',');
  const head=sp(rows[0]).map(x=>x.trim());return rows.slice(1).map(r=>{const c=sp(r).map(x=>x.trim());return tpl.replace(/\{([^{}]+)\}/g,(m,k)=>{const i=head.indexOf(k.trim());return i<0?m:(c[i]||'')})})}
-function goBiz(sub,extra){Object.assign(BZ,{sub},extra||{});bzSave();cur=T.findIndex(g=>g.biz);try{localStorage.setItem('gm.tab3',cur)}catch(_){}renderTabs()}
+function goTab(name,xm){const i=T.findIndex(g=>g.tab===name);if(i<0)return;cur=i;if(xm){XM=xm;try{localStorage.setItem('gm.xm',XM)}catch(_){}}try{localStorage.setItem('gm.tab4',cur)}catch(_){}renderTabs();window.scrollTo({top:0,behavior:'smooth'})}
+function goBiz(sub,extra){Object.assign(BZ,{sub},extra||{});bzSave();cur=Math.max(0,T.findIndex(g=>g.biz&&g.subs.includes(sub)));try{localStorage.setItem('gm.tab4',cur)}catch(_){}renderTabs()}
 const gptDlgText=(n,m)=>gptDlg(n,m);
 function gptDlg(name,memo){const sa=ed.selectionStart,sb=ed.selectionEnd,sel=memo!=null?memo:ed.value.slice(sa,sb);let d=document.getElementById('gptd');if(!d){d=document.createElement('dialog');d.id='gptd';d.className='kbd';document.body.append(d)}
  const plan=!!(GP.plans[name]||TPL[name]);
@@ -485,7 +500,7 @@ const T=[
   {l:'제목',k:1,h:'선택한 줄을 테두리 있는 보고서 제목 상자로 (첫 줄은 표시 없이도 제목이 됩니다)',f:mapLines(l=>'[제목] '+strip(l.replace(MK,'')))},
   {l:'<b>Ⅰ</b> 소제목',k:1,h:'추진 배경 → Ⅰ. 추진 배경 (남색 번호 칸 + 밑줄, 번호는 문서 전체에서 자동으로 Ⅰ Ⅱ Ⅲ)',f:mapLines(l=>'Ⅰ. '+strip(l.replace(MK,''))),post:renum},
   {l:'조직도',act:()=>{const a=ed.selectionStart,b=ed.selectionEnd;const sel=ed.value.slice(a,b);if(!sel.trim())return toast('들여쓴 조직 목록을 드래그하고 누르세요 (아래 단계는 두 칸 들여쓰기)');
-   BZ.oin=sel;BZ.sub='org';bzSave();cur=T.findIndex(g=>g.biz);try{localStorage.setItem('gm.tab3',cur)}catch(_){}renderTabs();toast('조직도로 보냈습니다. [표로 복사] 또는 [그림으로 복사]를 누르세요')},h:'들여쓴 조직 목록을 드래그하고 누르면 조직도(업무 탭)로 보냅니다. 한글 버튼판의 조직도와 같은 표'},
+   goBiz('org',{oin:sel});toast('조직도로 보냈습니다. [표로 복사] 또는 [그림으로 복사]를 누르세요')},h:'들여쓴 조직 목록을 드래그하고 누르면 조직도(업무 탭)로 보냅니다. 한글 버튼판의 조직도와 같은 표'},
   {l:'단축키 모음',act:()=>kbd(),h:'한글·엑셀·윈도우 단축키를 한눈에 (인쇄 가능)'},
   {l:'표지',k:1,line:1,h:'한 쪽짜리 표지: 파란 줄 사이 큰 제목 + 날짜 + 맨 아래 기관 이름. "[표지] 제목 | 기관 이름" 처럼 | 뒤에 기관 이름',f:s=>{const ls=s.split('\n').map(l=>strip(l.replace(MK,''))).filter(Boolean);return '[표지] '+(ls[0]||'제목')+' | '+(ls[1]||'기관 이름')}},
   {l:'참고',k:1,line:1,h:'남색 [참고] 칸 + 위아래 선 제목 (여러 개면 번호 자동). 빈 줄이면 "제목" 자리표시',f:s=>s.trim()?mapLines(l=>'[참고] '+strip(l.replace(MK,'')))(s):'[참고] 제목'},
@@ -603,15 +618,13 @@ const plainL=l=>l.replace(/<[^>]+>/g,'').trim();
   {l:'주의사항',h:'AI 쓸 때 주의사항',act:gptWarn},
   ...['사업 제목 20개','어투 변환','G서식 변신'].map(n=>({l:n==='G서식 변신'?'글→G서식':n,h:n==='G서식 변신'?'아무 글이나 제목:/네모:/동그라미: 서식으로 다시 짜 달라는 ChatGPT 요청문':n+' ChatGPT 요청문 (드래그한 글이 입력내용으로)',act:()=>gptDlg(n)})),
   ...Object.keys(GP.plans).map(n=>({l:n,h:n+': [입력내용] + 서식 요청문 → ChatGPT → 답 → G서식 변신',act:()=>gptDlg(n)})),
-  sep('편리 도구'),
-  {l:'날짜 계산기',h:'며칠 뒤·며칠 전(근무일만도), 두 날짜 사이 일수',act:()=>goBiz('date')},
-  {l:'회신문',h:'받은 공문 글을 드래그하고 누르면 회신문 뼈대 (관련 번호·날짜·제목 자동)',act:()=>{const t=ed.value.slice(ed.selectionStart,ed.selectionEnd);if(!t.trim())return toast('받은 공문의 문서번호·날짜·제목 부분을 드래그하고 누르세요');goBiz('reply',{rin2:t})}},
-  {l:'공문 순화',h:'금번→이번, 익일→다음 날, 송부→보냄, 개최코자→개최하고자 등 행정 용어를 쉬운 말로',f:purify},
-  {l:'메일 머지',h:'같은 틀에 {이름} {부서} 자리만 명단대로 바꿔 여러 장',act:()=>goBiz('mm')},
-  {l:'메모장',h:'자주 쓰는 문구 메모 (이 기기에 자동 저장)',act:()=>goBiz('memo')},
   sep('머리·표지'),...['표지','참고','붙임'].map(n=>g('글머리·서식').find(t=>plainL(t.l)===n)).filter(Boolean)]};
- T.splice(0,T.length,{tab:'사용법',items:[]},frm,blk,doc,{tab:'엑셀 표',xl:1,items:[]},{tab:'엑셀 정리',xc:1,items:[]},{tab:'업무 도구',biz:1,items:[]})}
-const TI={'양식':'▤','사용법':'?','블록':'가','서식':'□','엑셀 표':'▦','엑셀 정리':'X','업무 도구':'✎'},TN={'엑셀 표':'엑셀 표','엑셀 정리':'엑셀 정리','업무 도구':'업무'};
+ frm.tab='문서 만들기';doc.tab='글머리·서식';
+ const pur={l:'공문 순화',h:'금번→이번, 익일→다음 날, 송부→보냄, 개최코자→개최하고자 등 행정 용어를 쉬운 말로',f:purify};
+ const tidy={tab:'글 다듬기',items:[sep('줄 정리'),...g('줄 정리'),pur,sep('붙이기·교체'),...g('붙이기·교체'),sep('순번·정렬'),...g('순번·정렬')]};
+ const num={tab:'숫자·날짜',items:[...g('숫자·날짜'),sep('계산기'),{l:'날짜 계산기',h:'며칠 뒤·며칠 전(근무일만도), 두 날짜 사이 일수',act:()=>goBiz('date')}]};
+ T.splice(0,T.length,{tab:'가이드',items:[]},frm,doc,tidy,num,{tab:'표·엑셀',xl:1,items:[]},{tab:'검사·파일',biz:1,subs:['chk','photo','shrink','form'],items:[]},{tab:'업무 도구',biz:1,subs:['draft','rank','pct','merge','chart','badge','org','date','reply','mm','memo'],items:[]})}
+const TI={'가이드':'?','문서 만들기':'▤','글머리·서식':'□','글 다듬기':'가','숫자·날짜':'1','표·엑셀':'▦','검사·파일':'✓','업무 도구':'✎'},TN={};
 const SH={'참고 □':'참고','□ 큰 항목':'□','○ 주요내용':'○','- 세부내용':'-','※ 참고':'※','* 주석':'*','글머리 지우기':'글머리\n지움','( ) 괄호':'( )','「 」 낫표':'「 」','AI 답변 → 개조식':'AI→개조식','Ⅰ 소제목':'Ⅰ 소제목',
  '금액 한글화':'금액한글','공문 날짜':'공문날짜','콤마 넣기':'콤마','콤마 빼기':'콤마빼기','증감 분석':'증감분석','증감 문장':'증감문장','증감 문장 소수':'증감소수','산출근거 계산':'산출근거','음수 → △':'음수→△','증감 ▲▼':'▲▼','금액 비율 분배':'금액비율','숫자 일괄 계산':'일괄계산',
  '날짜 2026-01-01':'2026-\n01-01','날짜 2026년 1월 1일':'2026년\n1월1일','날짜 요일 빼기':'요일빼기',"날짜 '26. 1. 1.":"'26.1.1.",'다음 주간':'다음주','다음 월간':'다음달','합계 넣기':'합계',
@@ -634,17 +647,36 @@ const S=[
  {t:'서식째 복사',d:'한글이나 워드를 열고 Ctrl+V 하면 글꼴·크기가 맞춰진 채 들어갑니다.',r:()=>$('#cph').click()},
 ];
 const done=new Set();
-let cur=1;try{const v=localStorage.getItem('gm.tab3');if(v!==null)cur=+v||0}catch(_){}
+const GUIDE=[
+ {t:'보고서를 처음부터 쓸 때',tab:'문서 만들기',s:['[문서 만들기] 탭에서 [3단 계획]·[5단 계획] 같은 양식을 누릅니다','편집 칸에 뼈대가 들어가면 0000과 빈 곳을 채웁니다','아래 [서식 복사] → 한글에서 Ctrl+V'],go:()=>goTab('문서 만들기')},
+ {t:'ChatGPT로 초안 받기',tab:'문서 만들기',s:['[문서 만들기]에서 [간담회]·[워크숍 행사] 같은 계획 버튼을 누릅니다','맨 위 칸에 무엇을·언제·어디서를 짧게 적고 [② 복사 + ChatGPT 열기]','ChatGPT 답을 복사해 ③ 칸에 붙여넣고 [④ G서식 변신]'],go:()=>goTab('문서 만들기')},
+ {t:'받은 글을 공문체로 다듬기',tab:'글머리·서식',s:['편집 칸에 글을 붙여넣습니다','[글머리·서식]의 [AI→개조식]·[□]·[○]·[개조식 어미]를 누릅니다','[글 다듬기]의 [공문 순화]·[엔터 정리]로 마무리'],go:()=>goTab('글머리·서식')},
+ {t:'숫자·날짜 바꾸기',tab:'숫자·날짜',s:['바꿀 숫자나 날짜를 드래그합니다','[공문날짜]·[금액한글]·[콤마]·[증감문장] 등을 누릅니다','며칠 뒤·근무일 계산은 [날짜 계산기]'],go:()=>goTab('숫자·날짜')},
+ {t:'엑셀 표를 한글로 옮기기',tab:'표·엑셀',s:['엑셀에서 표를 복사(Ctrl+C)합니다','[표·엑셀] → [표 만들기] 왼쪽 칸에 붙여넣고 모양을 고릅니다','[서식째 복사] → 한글에서 Ctrl+V'],go:()=>goTab('표·엑셀','xl')},
+ {t:'엑셀 자료 정리하기',tab:'표·엑셀',s:['엑셀 범위를 복사해 [엑셀 정리] 칸에 붙여넣습니다','[빈행 삭제]·[날짜 정리]·[순번]·[합계] 등을 누릅니다','[결과 복사] → 엑셀에 다시 붙여넣기'],go:()=>goTab('표·엑셀','xc')},
+ {t:'오타·자간 검사',tab:'검사·파일',s:['[검사·파일] → [문서 검사]','한글(hwpx·hwp)이나 PDF 파일을 고릅니다','노랗게 칠해진 곳을 보고 고칩니다 (자동 고침도 있음)'],go:()=>goBiz('chk')},
+ {t:'사진 표 · 파일 용량 줄이기',tab:'검사·파일',s:['[검사·파일]에서 [사진 표] 또는 [용량 줄이기]','사진이나 파일을 고릅니다','만들어진 표를 복사하거나 줄인 파일을 저장합니다'],go:()=>goBiz('photo')},
+ {t:'직제순·취합·그래프·명찰·조직도',tab:'업무 도구',s:['[업무 도구]에서 필요한 도구를 고릅니다','명단이나 엑셀 자료를 붙여넣습니다','결과를 복사하거나 편집 칸으로 보냅니다'],go:()=>goBiz('rank')},
+ {t:'회신문·메일 머지·메모장',tab:'업무 도구',s:['[업무 도구] → [회신문]: 받은 공문 번호·제목을 붙여넣기','[메일 머지]: 같은 틀에 명단만 바꿔 여러 장','[메모장]: 자주 쓰는 문구를 저장'],go:()=>goBiz('reply')}];
+function guideHTML(){return `<div class="gd">
+ <div class="three"><div><b class="n">1</b><span><b>글 넣기</b><br>편집 칸에 쓰거나 붙여넣기</span></div><div><b class="n">2</b><span><b>버튼 누르기</b><br>고칠 곳을 드래그하고 위 탭의 버튼 (안 고르면 전체)</span></div><div><b class="n">3</b><span><b>한글로 보내기</b><br>[서식 복사] → 한글에서 Ctrl+V</span></div></div>
+ <h3>이럴 땐 여기로</h3>
+ <div class="cards">${GUIDE.map((g,i)=>`<div class="card"><h4>${g.t}<small>${g.tab}</small></h4><ol>${g.s.map(x=>`<li>${x}</li>`).join('')}</ol><button data-gd="${i}">바로 가기 →</button></div>`).join('')}</div>
+ <div class="tips"><p><b>잘못 눌렀을 때</b> — Ctrl+Z 또는 아래 [되돌리기]</p><p><b>저장</b> — 쓰던 글은 이 기기에만 자동 저장됩니다</p><p><b>AI 쓸 때</b> — 개인정보·비공개 내용은 넣지 마세요</p></div>
+ <h3>처음이면 연습해 보기</h3><ol class="steps">`+S.map((x,i)=>`<li class="${done.has(i)?'done':''}"><span class="n">${done.has(i)?'✓':i+1}</span><h4>${x.t}</h4><p>${x.d}</p><button class="go" data-s="${i}">${done.has(i)?'다시 해 보기':'해 보기'}</button></li>`).join('')+`</ol></div>`}
+
+let cur=0;try{const v=localStorage.getItem('gm.tab4');if(v!==null)cur=+v||0}catch(_){}
+let XM='xl';try{XM=localStorage.getItem('gm.xm')||'xl'}catch(_){}
 function renderTabs(){
  $('#tabs').innerHTML=T.map((g,i)=>`<button role="tab" id="tab${i}" aria-selected="${i===cur}"><i>${TI[g.tab]||'·'}</i>${TN[g.tab]||g.tab}</button>`).join('');
  document.body.classList.toggle('wide',!!(T[cur].biz||T[cur].xl||T[cur].xc||cur===0));
- if(T[cur].biz){$('#opt').innerHTML='';bizTab();$('#hint').textContent='초안 만들기, 직제순 정렬, 퍼센트 분석, 엑셀 취합, 그래프, 사진 표, 용량 줄이기, 기관 양식, 명찰·명패, 조직도를 고르세요. 입력한 내용은 이 기기에 저장됩니다.';return}
- if(T[cur].xc){$('#opt').innerHTML='';xcTab();$('#hint').textContent='엑셀 범위를 복사해 붙여넣고 버튼을 누른 뒤, [결과 복사]해서 엑셀에 다시 붙여넣으세요. 원본 파일은 바뀌지 않습니다.';return}
- if(T[cur].xl){$('#opt').innerHTML='';xlTab();$('#hint').textContent='엑셀이나 한글 표를 복사(Ctrl+C)해서 왼쪽 칸에 붙여넣으세요(Ctrl+V). 병합된 칸도 그대로 옮겨집니다.';return}
- if(cur===0){$('#opt').innerHTML='';
-  $('#tg').innerHTML=`<div class="guide"><p class="lead">기본 순서는 <b>붙여넣기 → 고칠 부분 드래그 → 위 탭의 버튼 → 서식째 복사</b> 입니다. 선택이 없으면 문서 전체에 적용되고, 잘못 눌렀으면 Ctrl+Z 로 되돌립니다. 아래 버튼을 1번부터 차례로 눌러 따라 해 보세요.</p><ol class="steps">`+
-   S.map((x,i)=>`<li class="${done.has(i)?'done':''}"><span class="n">${done.has(i)?'✓':i+1}</span><h4>${x.t}</h4><p>${x.d}</p><button class="go" data-s="${i}">${done.has(i)?'다시 해 보기':'해 보기'}</button></li>`).join('')+`</ol></div>`;
-  $('#hint').textContent='익숙해지면 글머리·서식, 숫자·날짜 같은 다른 탭에서 버튼을 직접 고르면 됩니다.';return}
+ if(T[cur].biz){$('#opt').innerHTML='';bizTab();$('#hint').textContent=T[cur].tab==='검사·파일'?'문서 검사·사진 표·용량 줄이기·기관 양식. 파일은 이 기기 안에서만 다룹니다.':'위에서 도구를 고르세요. 입력한 내용은 이 기기에 저장됩니다.';return}
+ if(T[cur].xl){$('#opt').innerHTML='';if(XM==='xc'){xcTab();$('#hint').textContent='엑셀 범위를 복사해 붙여넣고 버튼을 누른 뒤, [결과 복사]해서 엑셀에 다시 붙여넣으세요. 원본 파일은 바뀌지 않습니다.'}else{xlTab();$('#hint').textContent='엑셀이나 한글 표를 복사(Ctrl+C)해서 왼쪽 칸에 붙여넣으세요(Ctrl+V). 병합된 칸도 그대로 옮겨집니다.'}
+  $('#tg').insertAdjacentHTML('afterbegin',`<div class="xsw"><button data-xm="xl" class="${XM==='xl'?'on':''}">▦ 표 만들기 (엑셀→한글)</button><button data-xm="xc" class="${XM==='xc'?'on':''}">X 엑셀 정리</button></div>`);
+  $('#tg').querySelectorAll('[data-xm]').forEach(b=>b.onclick=()=>goTab('표·엑셀',b.dataset.xm));return}
+ if(cur===0){$('#opt').innerHTML='';$('#tg').innerHTML=guideHTML();
+  $('#tg').querySelectorAll('[data-gd]').forEach(b=>b.onclick=()=>GUIDE[+b.dataset.gd].go());
+  $('#hint').textContent='카드의 [바로 가기]를 누르면 그 탭으로 갑니다. 왼쪽 위 ? 가이드 탭으로 언제든 돌아올 수 있습니다.';return}
  $('#tg').innerHTML=T[cur].items.map(tileH).join('');
  const os=new Set(curO?[curO]:[]);
  $('#opt').innerHTML=(os.has('ps')?`<label for="o-pre">앞</label><input id="o-pre" value="${opt.pre}" placeholder="예: 『" style="width:7em"><label for="o-suf">뒤</label><input id="o-suf" value="${opt.suf}" placeholder="예: 』" style="width:7em">`:'')+
@@ -654,7 +686,7 @@ function renderTabs(){
   (os.has('mp')?`<label for="o-pairs">다중 교체 목록</label><textarea id="o-pairs" rows="3" style="width:14em;min-height:44px">${opt.pairs}</textarea>`:'');
  for(const [id,k] of [['o-pre','pre'],['o-suf','suf'],['o-find','find'],['o-rep','rep'],['o-pairs','pairs'],['o-op','op'],['o-val','val'],['o-dp','dp'],['o-sp','sp']]){const e=document.getElementById(id);if(e)e.oninput=e.onchange=()=>{opt[k]=e.value;if(k==='sp')try{localStorage.setItem('gm.split',e.value)}catch(_){}}}
  $('#hint').textContent=HINT}
-$('#tabs').onclick=e=>{const b=e.target.closest('[role=tab]');if(!b)return;cur=+b.id.slice(3);try{localStorage.setItem('gm.tab3',cur)}catch(_){}renderTabs()};
+$('#tabs').onclick=e=>{const b=e.target.closest('[role=tab]');if(!b)return;cur=+b.id.slice(3);try{localStorage.setItem('gm.tab4',cur)}catch(_){}renderTabs()};
 $('#tg').addEventListener('mousedown',e=>{if(e.target.closest('.tool'))e.preventDefault()});
 $('#tg').onclick=e=>{const g=e.target.closest('.go');if(g){const i=+g.dataset.s;S[i].r();done.add(i);renderTabs();return}const b=e.target.closest('.tool');if(!b)return;const t=T[cur].items[+b.dataset.i];if(t.act)return t.act();
  if(t.o&&curO!==t.o){curO=t.o;renderTabs();if(/^(ps|fr|mp)$/.test(t.o)){$('#hint').innerHTML='';const s=document.createElement('b');s.textContent=plainL(t.l)+' ';$('#hint').append(s,'아래 칸을 채우고 버튼을 한 번 더 누르세요.');return}}
@@ -987,7 +1019,7 @@ const rowCells=l=>{let p=splitRow(l).map(c=>c.trim());if(!l.includes('\t')&&!/,(
 const numV=t=>{const s=String(t).replace(/[,\s원%]/g,'').replace(/^[△▲]/,'-');return s!==''&&!isNaN(+s)?+s:NaN};
 const fx=(v,d=1)=>Number.isFinite(v)?comma(v.toFixed(d).replace(/\.0+$/,'')):'-';
 function toXL(tsv,title,unit,extra){X.raw=tsv;X.html=null;X.title=title||'';X.unit=unit||'';Object.assign(X,{sum:0,head:1},extra||{});xsave();
- cur=T.findIndex(g=>g.xl);try{localStorage.setItem('gm.tab3',cur)}catch(_){}renderTabs();toast('엑셀 표 탭으로 보냈습니다. 모양을 고르고 서식째 복사하세요')}
+ goTab('표·엑셀','xl');toast('표 만들기로 보냈습니다. 모양을 고르고 서식째 복사하세요')}
 /* ── AI 연결 (Claude 화면 안에서만) ── */
 let AI=null,aiCtl=null;
 const AIBASE='너는 한국 공공기관(지방자치단체)의 숙련된 주무관이야. 지어낸 숫자·날짜·사실을 넣지 말고, 모르는 값은 "○○"로 비워 둬. 설명이나 인사말 없이 결과 글만 답해.\n\n';
@@ -1471,7 +1503,7 @@ function xcTab(){const rows=xcRows();
   ${XCG.map(([g,ks])=>`<h4 style="margin-top:8px">${g}</h4><div class="xb" style="margin-top:2px">${ks.map(k=>`<button class="sm${k==='date'||k==='blank'||k==='calc'||k==='rank'?' k':''}" data-xc="${k}" title="${esc(XCOPS[k][1])}">${XCOPS[k][0].replace('N번째',XC.n+'번째')}</button>`).join('')}</div>`).join('')}
   <h4 style="margin-top:8px">세기</h4><div class="xb" style="margin-top:2px"><button class="sm k" id="xccnt">${XC.n}번째 열 각각 카운트</button><button class="sm" id="xcall">전체 각각 카운트</button></div></div>
   <div><h4>미리보기 (<span id="xcnn">0</span>줄)</h4><div class="xp" id="xcpv" style="max-height:420px;overflow:auto"></div><div id="xcct"></div>
-  <div class="xb"><button class="sm k" id="xccp">결과 복사 → 엑셀에 Ctrl+V</button><button class="sm" id="xcun">되돌리기</button><button class="sm" id="xcxl">엑셀 표 탭으로 (서식 입혀 한글에)</button></div>
+  <div class="xb"><button class="sm k" id="xccp">결과 복사 → 엑셀에 Ctrl+V</button><button class="sm" id="xcun">되돌리기</button><button class="sm" id="xcxl">표 만들기로 (서식 입혀 한글에)</button></div>
   <p class="note">엑셀 파일을 직접 고치지 않으므로 원본은 그대로입니다. 결과를 복사해 새 시트나 원래 자리에 붙여넣으세요. 엑셀 서식(색·테두리·글꼴)과 파일 취합은 한글 버튼판의 [엑셀 창]에서 합니다.</p></div></div></div>`;
  const pv=()=>{const rs=xcRows();$('#xcnn').textContent=Math.max(0,rs.length-(XC.head?1:0));$('#xcpv').innerHTML=rs.length?'<table class="mini">'+rs.slice(0,300).map((r,i)=>'<tr>'+r.map(c=>i===0&&XC.head?`<th>${esc(c)}</th>`:`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</table>':'<p class="note">왼쪽에 붙여넣으면 보입니다.</p>'};pv();
  $('#xcin').oninput=e=>{XC.raw=e.target.value;xcSave();pv()};
@@ -1489,6 +1521,7 @@ function xcTab(){const rows=xcRows();
  $('#xcun').onclick=()=>{if(xcUndo===null)return toast('되돌릴 것이 없습니다');XC.raw=xcUndo;xcUndo=null;xcSave();$('#xcin').value=XC.raw;pv();toast('되돌렸습니다')};
  $('#xcxl').onclick=()=>XC.raw&&toXL(XC.raw,'','',{})}
 function bizTab(){
+ if(T[cur].subs&&!T[cur].subs.includes(BZ.sub)){BZ.sub=T[cur].subs[0];bzSave()}
  const s=BZ.sub;const v=k=>esc(BZ[k]||'');
  let body='';
  if(s==='draft')body=`<div class="bz2"><div><label>문서 종류 <select id="bk">${Object.keys(DOCS).map(k=>`<option${BZ.kind===k?' selected':''}>${k}</option>`).join('')}</select></label>
@@ -1563,7 +1596,7 @@ function bizTab(){
   <p class="note">자주 틀리는 것을 규칙으로 찾습니다. 모든 맞춤법을 잡지는 못하니 한글의 [맞춤법 검사(F8)]나 AI로 한 번 더 보세요. 자간·간격은 고친 글에 반영되지 않으니 한글에서 고치세요(버튼판 [자간 사냥]·[자간0]).</p></div></div>`;
  if(s==='memo')body=`<div class="bz2"><div><h4>메모 (이 기기에 자동 저장)</h4><textarea id="mmm" rows="14">${v('memo2')}</textarea></div>
   <div><h4>쓰는 법</h4><p class="note">자주 쓰는 문구·연락처·문서번호 등을 적어 두세요. 일부를 드래그하고 [커서 자리에]를 누르면 그 부분만 넣습니다.</p><div class="xb"><button class="sm k" id="mmi">편집 칸 커서 자리에</button><button class="sm" id="mmg">편집 칸 선택 글 → 메모</button></div></div></div>`;
- $('#tg').innerHTML=`<div class="biz"><div class="bzn">${BZTOOLS.map(([k,l])=>`<button class="sm${k===s?' on':''}" data-bz="${k}">${l}</button>`).join('')}</div>${body}</div>`;
+ $('#tg').innerHTML=`<div class="biz"><div class="bzn">${BZTOOLS.filter(([k])=>!T[cur].subs||T[cur].subs.includes(k)).map(([k,l])=>`<button class="sm${k===s?' on':''}" data-bz="${k}">${l}</button>`).join('')}</div>${body}</div>`;
  $('#tg').querySelectorAll('[data-bz]').forEach(b=>b.onclick=()=>{BZ.sub=b.dataset.bz;bzSave();bizTab()});
  const keep=(id,k,f)=>{const e=$('#'+id);if(e)e.addEventListener('input',()=>{BZ[k]=e.value;bzSave();f&&f()})};
  if(s==='draft'){keep('bt','title');keep('bm','memo');$('#bk').onchange=e=>{BZ.kind=e.target.value;bzSave()};$('#bl').onchange=e=>{BZ.len=e.target.value;bzSave()};
