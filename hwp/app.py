@@ -76,7 +76,7 @@ HOTKEYS = [('1', '□'), ('2', '○'), ('3', '-'), ('4', '※'), ('5', '*'), ('T
 HELP = {
     '제목': '선택한 줄을 테두리·배경이 있는 제목 상자(표)로',
     '붙임 상자': '남색 [붙임] 칸 + 위아래 선 제목 (빈 줄에서 누르면 "제목" 자리표시로)',
-    '표지': '쪽 가운데 큰 제목 상자 + 날짜·부서, 다음 쪽부터 본문 (제목을 드래그하고 누르면 그 글로)',
+    '표지': '파란 줄 사이 큰 제목 + 날짜 + 맨 아래 로고(등록한 로고, 없으면 기관·부서 이름). 다음 쪽부터 본문. 제목을 드래그하고 누르면 그 글로',
     '진행표': '행사 진행표(시간·내용·담당·비고)를 커서 자리에',
     '일정표': '월별 추진 일정표(●)를 커서 자리에',
     '순서도': '계획 수립 ▶ 의견 수렴 ▶ … 추진 절차 표를 커서 자리에',
@@ -1495,8 +1495,9 @@ class App:
             h = self.hwp
             t = (h.selected_text() or '').strip()
             title = ' '.join(T.clean(l) for l in t.split('\n') if l.strip()) or '제목'
-            dept = (self.conf.get('who') or '○○과').split()[0]
-            h.cover(title, dept, had_block=bool(t))
+            dept = self.conf.get('cover_org') or ((self.conf.get('who') or '').split() or ['기관 이름'])[0]
+            logo = self.conf.get('logo')
+            h.cover(title, dept, had_block=bool(t), logo=logo if logo and os.path.exists(logo) else None)
             self.say('표지를 넣었습니다 (다음 쪽부터 본문). %s되돌리려면 ↶' % ('"제목"을 고쳐 쓰세요. ' if title == '제목' else ''))
         self.guard(f)
 

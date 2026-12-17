@@ -354,6 +354,8 @@ BORDERS = {
     '안쪽 점선만': (None, None, None, None, -0.12, -0.12),
 }
 # 선택한 칸에만 쓰는 모양 (표 전체 체크와 상관없이)
+# 표지 칸: (높이 mm, 종류)
+COVER_ROWS = [(38, 'blank'), (2.2, 'bar'), (50, 'title'), (2.2, 'bar'), (88, 'date'), (32, 'logo')]
 BORDER_PART = {'아래 두 줄', '아래 굵게'}
 
 PAPER = {
@@ -876,23 +878,58 @@ class _Extra:
                 self._leave()
                 h.HAction.Run('BreakPara')
 
-    def cover(self, title='제목', dept='○○과', had_block=False):
-        """표지: 위쪽 여백 + 큰 제목 상자 + 날짜·부서 (가운데)"""
+    def _cell_h(self, mm):
+        h = self.hwp
+        p = h.HParameterSet.HShapeObject
+        h.HAction.GetDefault('TablePropertyDialog', p.HSet)
+        p.HSet.SetItem('ShapeType', 3)
+        p.HSet.SetItem('ShapeCellSize', 1)
+        p.ShapeTableCell.Height = h.MiliToHwpUnit(mm)
+        h.HAction.Execute('TablePropertyDialog', p.HSet)
+
+    def _vcenter(self):
+        h = self.hwp
+        h.HAction.Run('TableCellBlock')
+        h.HAction.Run('TableVAlignCenter')
+        h.HAction.Run('Cancel')
+
+    def cover(self, title='제목', dept='○○과', had_block=False, logo=None):
+        """표지: 보이지 않는 한 칸짜리 표로 쪽을 나눠
+        위 여백 / 파란 줄 / 큰 제목 / 파란 줄 / 날짜 / 로고(없으면 부서 이름). 끝나면 다음 쪽."""
+        import datetime
         h = self.ok()
         self._start(had_block)
-        for _ in range(6):
-            h.HAction.Run('BreakPara')
-        self.title_box(title, False, True)
-        for _ in range(8):
-            h.HAction.Run('BreakPara')
-        _try(self._align, True)
-        _try(self._char, '맑은 고딕', 16, True)
-        import datetime
+        p = h.HParameterSet.HTableCreation
+        h.HAction.GetDefault('TableCreate', p.HSet)
+        p.Rows = len(COVER_ROWS)
+        p.Cols = 1
+        p.WidthType = 2
+        p.HeightType = 0
+        _try(setattr, p.TableProperties, 'TreatAsChar', 1)
+        if not h.HAction.Execute('TableCreate', p.HSet):
+            raise RuntimeError('표지를 만들 수 없는 위치입니다')
         d = datetime.date.today()
-        self._insert('%d. %d.' % (d.year, d.month))
-        h.HAction.Run('BreakPara')
-        self._insert(dept)
-        h.HAction.Run('BreakPara')
+        blue = (47, 84, 160)
+        for i, (mm, kind) in enumerate(COVER_ROWS):
+            if i:
+                h.HAction.Run('TableLowerCell')
+            _try(self._cell_h, mm)
+            _try(lambda: self._cell(fill=blue if kind == 'bar' else None, top=0, bottom=0, left=0, right=0))
+            if kind == 'bar':
+                continue
+            _try(self._vcenter)
+            _try(self._align, True)
+            if kind == 'title':
+                _try(self._char, 'HY헤드라인M', 26, False)
+                self._insert(title)
+            elif kind == 'date':
+                _try(self._char, '맑은 고딕', 18, True)
+                self._insert('%d.  %d.' % (d.year, d.month))
+            elif kind == 'logo':
+                if not (logo and _try(lambda: self.insert_picture(logo))):
+                    _try(self._char, '맑은 고딕', 20, True)
+                    self._insert(dept)
+        self._leave()
         _try(self._align, False)
         _try(self._char, '휴먼명조', 15, False)
         h.HAction.Run('BreakPage')
