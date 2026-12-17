@@ -372,6 +372,79 @@ class Xl:
         right.Formula = tuple(tuple(data[i]) for i in idx)
         return sum(1 for d in data if key(d[0]) in pos)
 
+    def italic_sky(self):
+        self._font(self.sel(), 11, italic=True, color=(58, 143, 214))
+
+    def font_size(self, size=11, bold=None, color=None):
+        r = self.sel()
+        r.Font.Name = FONT
+        r.Font.Size = size
+        if bold is not None:
+            r.Font.Bold = bold
+        r.Font.Color = bgr(color or (0, 0, 0))
+
+    def paste_values(self):
+        self.sel().PasteSpecial(-4163)   # xlPasteValues
+
+    def paste_formats(self):
+        self.sel().PasteSpecial(-4122)   # xlPasteFormats
+
+    def print_area(self):
+        r = self.sel()
+        ps = r.Worksheet.PageSetup
+        ps.PrintArea = r.Address
+        try:
+            ps.Zoom = False
+            ps.FitToPagesWide = 1
+            ps.FitToPagesTall = False
+            ps.CenterHorizontally = True
+        except Exception:
+            pass
+
+    def normal_view(self):
+        if self.app is None:
+            self.connect()
+        win = self.app.ActiveWindow
+        win.View = 1   # xlNormalView
+        win.Zoom = 100
+        win.DisplayGridlines = True
+
+    def unlock_all(self):
+        """암호 없는 시트 보호·숨긴 시트·행·열 모두 풀기. 돌려줌: (보호 푼 수, 못 푼 수)"""
+        if self.app is None:
+            self.connect()
+        wb = self.app.ActiveWorkbook
+        ok = bad = 0
+        for ws in wb.Worksheets:
+            try:
+                ws.Visible = -1
+            except Exception:
+                pass
+            if ws.ProtectContents:
+                try:
+                    ws.Unprotect()
+                    ok += 1
+                except Exception:
+                    bad += 1
+                    continue
+            try:
+                ws.Cells.EntireRow.Hidden = False
+                ws.Cells.EntireColumn.Hidden = False
+            except Exception:
+                pass
+        return ok, bad
+
+    def shuffle_rows(self):
+        import random
+        r = self.sel()
+        f = grid2(r.Formula)
+        if len(f) < 2:
+            raise XlError('섞을 줄을 2줄 이상 선택해 주세요.')
+        self.remember(r)
+        random.shuffle(f)
+        r.Formula = tuple(tuple(x) for x in f)
+        return len(f)
+
     def calc_right(self):
         """'5,000원×10명×2회' 같은 산출근거 칸의 결과를 바로 오른쪽 칸에"""
         r = self.sel()

@@ -163,7 +163,6 @@ class Compact:
             q.columnconfigure(c, weight=1, uniform='q')
 
         self.body = tk.Frame(self.frame, bg='white')
-        self.body.pack(fill='both', expand=True, padx=3)
 
         # 아래 탭 고르기
         bar = tk.Frame(self.frame, bg='#f2f4f3')
@@ -174,6 +173,7 @@ class Compact:
             l.bind('<Button-1>', lambda e, n=n: self.show(n))
             self.tabs[n] = l
             bar.columnconfigure(i % 5, weight=1, uniform='t')
+        self.body.pack(fill='both', expand=True, padx=3)   # 탭 줄을 먼저 놓아 긴 쪽에도 가려지지 않게
 
         for n, _ in PAGES:
             if n != '자세히':
@@ -291,6 +291,21 @@ class Compact:
             m.add_command(label=label, command=cmd)
         x, y = self.a.root.winfo_pointerxy()
         m.tk_popup(x, y)
+
+    def date_menu(self):
+        import datetime as _d
+        d = _d.date.today()
+        mon = d - _d.timedelta(days=d.weekday())
+        fri = mon + _d.timedelta(days=4)
+        w = '월화수목금토일'[d.weekday()]
+        opts = ['%d. %d. %d.(%s)' % (d.year, d.month, d.day, w), '%d. %d. %d.' % (d.year, d.month, d.day),
+                '%d-%02d-%02d' % (d.year, d.month, d.day), '%d년 %d월 %d일' % (d.year, d.month, d.day),
+                "'%02d. %d. %d.(%s)" % (d.year % 100, d.month, d.day, w), '%d. %d.(%s)' % (d.month, d.day, w),
+                '%d%02d%02d' % (d.year, d.month, d.day),
+                '%d. %d.(월) ~ %d. %d.(금)' % (mon.month, mon.day, fri.month, fri.day),
+                '%d. %d. %d.(%s) %s' % (d.year, d.month, d.day, w, _d.datetime.now().strftime('%H:%M'))]
+        self.popup([(o, (lambda o=o: self.a.guard(lambda: (self.a.hwp.insert_at_cursor(o), self.a.say('넣었습니다: ' + o)))))
+                    for o in opts] + [('날짜 계산기…', self.a.date_calc)])
 
     # ---------- 쪽마다 ----------
     def p_form(self, f):
@@ -516,7 +531,8 @@ class Compact:
         r = self.rows(f, r, [
             ('날짜\n계산기', a.date_calc, 2, '날짜 계산기', 'light'), ('회신문\n만들기', a.reply, 2, '회신문', 'light'),
             ('공문\n순화', a.purify, 2, '공문 순화', 'light'), ('메일\n머지', a.merge_window, 2, '메일 머지', 'light'),
-            ('메모장', a.memo, 2, '메모장', 'light'), ('ChatGPT\n프롬프트', lambda: a.gpt_window('5단 계획'), 2, 'ChatGPT 프롬프트', 'light'),
+            ('메모장', a.memo, 2, '메모장', 'light'),
+            ('각종\n날짜 넣기', self.date_menu, 2, '날짜 넣기', 'light'), ('ChatGPT\n프롬프트', lambda: a.gpt_window('5단 계획'), 2, 'ChatGPT 프롬프트', 'light'),
         ])
         r = self.head(f, r, '초안 뼈대 (커서 자리에)')
         r = self.rows(f, r, [(k, (lambda k=k: a.draft(k)), 2, '초안 뼈대', 'green' if i == 0 else 'dark')
@@ -531,45 +547,120 @@ class Compact:
             ('웹 공문 도우미 열기', a.open_web, 6, '웹', 'light'),
         ])
 
-    def p_excel(self, f):
+    def p_excel(self, f, alone=False):
         a = self.a
-        tk.Label(f, text='엑셀에서 칸을 고르고 누르세요 (Ctrl+Z 안 됨)', bg='#fff4d6', fg=INK, font=F2,
-                 anchor='w').grid(row=0, column=0, columnspan=6, sticky='ew')
+        tk.Label(f, text='엑셀에서 칸을 고르고 누르세요 · 엑셀이 없으면 새로 엽니다\n※ 복사본으로 작업하세요 (서식·삭제는 되돌리기 안 됨)',
+                 bg='#fff4d6', fg='#c0392b', font=F2, anchor='w', justify='left').grid(row=0, column=0, columnspan=6, sticky='ew')
+        r = 1
+        X = lambda fn, msg, *arg: (lambda: a.xrun(lambda: msg % getattr(a.xl, fn)(*arg) if '%' in msg else
+                                                   (getattr(a.xl, fn)(*arg), msg)[1], None))
         x = lambda fn, t: (lambda: a.xrun(lambda: getattr(a.xl, fn)(), t))
-        r = self.rows(f, 1, [
-            ('제목\n병합', x('title', '제목(병합)'), 1, '엑셀 제목'), ('머리행', x('header', '머리행')),
-            ('기본\n글자', x('plain', '기본 글자')), ('기울임', x('italic', '기울임')),
-            ('하늘\n글자', x('sky', '하늘색 글자')), ('너비\n맞춤', x('autofit', '열 너비 맞춤')),
-        ], style='light')
+        r = self.head(f, r, '① 서식')
+        r = self.rows(f, r, [
+            ('병합하고\n제목서식', x('title', '제목(병합·20·진하게)'), 2, '엑셀 제목', 'green'),
+            ('항목\n서식', x('header', '항목 서식(노랑·진하게)'), 1, '엑셀 항목', 'dark', {'bg': '#ffe600', 'fg': INK}),
+            ('기본\n글자', x('plain', '기본 글자'), 1, '엑셀 기본', 'green'),
+            ('예시\n글자', x('italic_sky', '예시 글자(기울임·하늘색)'), 1, '엑셀 예시', 'light', {'fg': '#3a8fd6'}),
+            ('너비\n맞춤', x('autofit', '열 너비 맞춤'), 1, '엑셀 너비', 'green'),
+        ])
+        r = self.rows(f, r, [('맑은\n고딕', X('font_size', '맑은 고딕', 11), 1, '엑셀 글꼴')] +
+                      [(lab, X('font_size', '글자 %s' % lab.replace('\n', ' '), sz, b, col), 1, '엑셀 글자 크기', 'light',
+                        {'fg': '#1f5fbf'} if col else {})
+                       for lab, sz, b, col in [('10', 10, False, None), ('11', 11, False, None), ('11\n진하게', 11, True, None),
+                                               ('11\n파랑', 11, True, (31, 95, 191)), ('14', 14, True, None)]] +
+                      [(lab, X('font_size', '글자 %s' % lab, sz, True), 1, '엑셀 글자 크기', 'light') for lab, sz in [('16', 16), ('20', 20)]] +
+                      [('취소선', x('strike', '취소선'), 1, '엑셀 취소선', 'light'),
+                       ('병합\n해제', x('unmerge', '병합 해제'), 1, '엑셀 병합 해제', 'light'),
+                       ('앞 0\n그대로', x('as_text', '보이는 대로 입력(텍스트)'), 1, '엑셀 텍스트', 'light'),
+                       ('일반\n형식', x('as_general', '일반 형식'), 1, '엑셀 일반', 'light')], style='dark')
+        r = self.head(f, r, '② 배경색')
         fills = [(n, rgb) for n, rgb in a.FILLS] + [('없음', None)]
         for i, (n, rgb) in enumerate(fills):
             self.tile(f, r + i // 6, i % 6, n, lambda rgb=rgb, n=n: a.xrun(lambda: a.xl.fill(rgb), '배경색 ' + n),
                       style='light', bg=hexc(rgb) if rgb else 'white', fg=INK, key='엑셀 배경 ' + n)
         r += (len(fills) + 5) // 6
+        r = self.head(f, r, '③ 테두리')
         r = self.rows(f, r, [(BORDER_SHORT.get(k, k), (lambda k=k: a.xrun(lambda: a.xl.border(k), '테두리 ' + k)), 1,
                               '엑셀 테두리 ' + k, 'light') for k in ['격자', '바깥 굵게', '겉 굵게 안 점선', '점선 격자', '겉만 굵게', '겉만 얇게',
                                                          '공문식', '가로선만', '아래 이중선', '투명', '없음']])
-        self.rows(f, r, [
-            ('날짜\n정리', a.x_dates, 1, '엑셀 날짜'), ('개수\n세기', a.x_count, 1, '엑셀 개수'),
-            ('직제순', a.x_rank, 1, '엑셀 직제순'), ('산출\n근거', a.x_calc, 1, '엑셀 산출근거'),
-            ('빈줄\n삭제', a.x_blank, 1, '엑셀 빈 줄'), ('취합', a.x_gather, 1, '파일 취합'),
-            ('개수→\n새시트', lambda: a.xrun(lambda: '엑셀: %d가지 값의 개수를 새 시트에 적었습니다.' % a.xl.count_sheet(), None), 1, '엑셀 개수 새 시트'),
-            ('1열\n순서로', lambda: a.xrun(lambda: '엑셀: 1열 순서대로 %d줄을 맞췄습니다. (엑셀 되돌리기 가능)' % a.xl.order_by_first(), None), 1, '엑셀 1열 순서'),
-            ('순번\n넣기', lambda: a.xrun(lambda: '엑셀: 순번 %d개를 넣었습니다.' % a.xl.numbering(), None), 1, '엑셀 순번'),
-            ('공백\n정리', lambda: a.xrun(lambda: '엑셀: %d칸의 공백을 정리했습니다.' % a.xl.trim(), None), 1, '엑셀 공백'),
-            ('숫자만', lambda: a.xrun(lambda: '엑셀: %d칸에서 숫자만 남겼습니다.' % a.xl.digits(), None), 1, '엑셀 숫자만'),
-            ('천원', lambda: a.xrun(lambda: '엑셀: %d칸을 천원 단위로 바꿨습니다.' % a.xl.unit(1000), None), 1, '엑셀 천원'),
-            ('백만원', lambda: a.xrun(lambda: '엑셀: %d칸을 백만원 단위로 바꿨습니다.' % a.xl.unit(10 ** 6), None), 1, '엑셀 백만원'),
-            ('만나이\n→', lambda: a.xrun(lambda: '엑셀: 오른쪽 칸에 만 나이 %d개를 넣었습니다.' % a.xl.age_right(), None), 1, '엑셀 만나이'),
-            ('아래\n합계', lambda: a.xrun(lambda: '엑셀: %d열 아래에 합계 수식을 넣었습니다.' % a.xl.stat_below('합계'), None), 1, '엑셀 아래 합계'),
-            ('아래\n평균', lambda: a.xrun(lambda: '엑셀: %d열 아래에 평균 수식을 넣었습니다.' % a.xl.stat_below('평균'), None), 1, '엑셀 아래 평균'),
-            ('아래\n중위값', lambda: a.xrun(lambda: '엑셀: %d열 아래에 중위값 수식을 넣었습니다.' % a.xl.stat_below('중위값'), None), 1, '엑셀 아래 중위값'),
-            ('앞 0\n그대로', lambda: a.xrun(a.xl.as_text, '보이는 대로 입력(텍스트)'), 1, '엑셀 텍스트'),
-            ('일반\n형식', lambda: a.xrun(a.xl.as_general, '일반 형식'), 1, '엑셀 일반'),
-            ('병합\n해제', lambda: a.xrun(a.xl.unmerge, '병합 해제'), 1, '엑셀 병합 해제'),
-            ('취소선', lambda: a.xrun(a.xl.strike, '취소선'), 1, '엑셀 취소선'),
-            ('↶ 엑셀 되돌리기', lambda: a.xrun(lambda: '엑셀: 되돌렸습니다 (%s)' % a.xl.undo(), None), 6, '엑셀 되돌리기', 'light'),
+        if not alone:
+            r = self.head(f, r, '정리·계산·정렬·취합·인쇄 등 전체 버튼은 ↓')
+            self.rows(f, r, [('엑셀 창 따로 띄우기 ▣', self.excel_window, 6, '엑셀 창', 'green'),
+                             ('20xx-\nxx-xx', a.x_dates, 1, '엑셀 날짜', 'dark', {'bg': '#4a7cf0', 'fg': 'white'}),
+                             ('각각\n카운트', a.x_count, 1, '엑셀 개수', 'dark', {'bg': '#8a2be2', 'fg': 'white'}),
+                             ('↓ 직제순', a.x_rank, 1, '엑셀 직제순', 'dark', {'bg': '#2f6fd6', 'fg': 'white'}),
+                             ('산출\n근거', a.x_calc, 1, '엑셀 산출근거', 'dark', {'bg': '#e8457f', 'fg': 'white'}),
+                             ('파일\n취합', a.x_gather, 1, '파일 취합', 'dark', {'bg': '#e8457f', 'fg': 'white'}),
+                             ('↶ 되돌\n리기', lambda: a.xrun(lambda: '엑셀: 되돌렸습니다 (%s)' % a.xl.undo(), None), 1,
+                              '엑셀 되돌리기', 'light')])
+            return
+        r = self.head(f, r, '④ 정리 (취합 후 정리)')
+        r = self.rows(f, r, [
+            ('20xx-\nxx-xx', a.x_dates, 1, '엑셀 날짜', 'dark', {'bg': '#4a7cf0', 'fg': 'white'}),
+            ('2번째 열\n비면 행삭제', lambda: a.x_blank_n(2), 2, '엑셀 빈 줄', 'dark', {'bg': '#e5484d', 'fg': 'white'}),
+            ('3번째 열\n비면 행삭제', lambda: a.x_blank_n(3), 2, '엑셀 빈 줄', 'dark', {'bg': '#e5484d', 'fg': 'white'}),
+            ('N번째\n…', a.x_blank_ask, 1, '엑셀 빈 줄', 'dark', {'bg': '#e5484d', 'fg': 'white'}),
+            ('공백\n정리', X('trim', '엑셀: %d칸의 공백을 정리했습니다.'), 1, '엑셀 공백'),
+            ('숫자만', X('digits', '엑셀: %d칸에서 숫자만 남겼습니다.'), 1, '엑셀 숫자만'),
+            ('천원', X('unit', '엑셀: %d칸을 천원 단위로 바꿨습니다.', 1000), 1, '엑셀 천원'),
+            ('백만원', X('unit', '엑셀: %d칸을 백만원 단위로 바꿨습니다.', 10 ** 6), 1, '엑셀 백만원'),
+            ('순번\n넣기', X('numbering', '엑셀: 순번 %d개를 넣었습니다.'), 1, '엑셀 순번'),
+            ('만나이\n→', X('age_right', '엑셀: 오른쪽 칸에 만 나이 %d개를 넣었습니다.'), 1, '엑셀 만나이'),
+        ], style='dark')
+        r = self.head(f, r, '⑤ 계산·세기')
+        r = self.rows(f, r, [
+            ('각각\n카운트', a.x_count, 1, '엑셀 개수', 'dark', {'bg': '#8a2be2', 'fg': 'white'}),
+            ('개수→\n새시트', X('count_sheet', '엑셀: %d가지 값의 개수를 새 시트에 적었습니다.'), 1, '엑셀 개수 새 시트', 'dark', {'bg': '#8a2be2', 'fg': 'white'}),
+            ('산출근거\n→계산', a.x_calc, 2, '엑셀 산출근거', 'dark', {'bg': '#e8457f', 'fg': 'white'}),
+            ('아래\n합계', X('stat_below', '엑셀: %d열 아래에 합계 수식을 넣었습니다.', '합계'), 1, '엑셀 아래 합계'),
+            ('아래\n개수', X('stat_below', '엑셀: %d열 아래에 개수 수식을 넣었습니다.', '개수'), 1, '엑셀 아래 개수'),
+            ('아래\n평균', X('stat_below', '엑셀: %d열 아래에 평균 수식을 넣었습니다.', '평균'), 1, '엑셀 아래 평균'),
+            ('아래\n중위값', X('stat_below', '엑셀: %d열 아래에 중위값 수식을 넣었습니다.', '중위값'), 1, '엑셀 아래 중위값'),
+        ], style='dark')
+        r = self.head(f, r, '⑥ 정렬·취합·붙이기')
+        r = self.rows(f, r, [
+            ('↓ 직제순', a.x_rank, 1, '엑셀 직제순', 'dark', {'bg': '#2f6fd6', 'fg': 'white'}),
+            ('↓ 1열\n순서로', X('order_by_first', '엑셀: 1열 순서대로 %d줄을 맞췄습니다. (엑셀 되돌리기 가능)'), 1, '엑셀 1열 순서', 'dark', {'bg': '#2f6fd6', 'fg': 'white'}),
+            ('↓ 랜덤', X('shuffle_rows', '엑셀: %d줄을 무작위로 섞었습니다. (엑셀 되돌리기 가능)'), 1, '엑셀 랜덤', 'dark', {'bg': '#2f6fd6', 'fg': 'white'}),
+            ('파일\n취합', a.x_gather, 1, '파일 취합', 'dark', {'bg': '#e8457f', 'fg': 'white'}),
+            ('값만\n붙임', x('paste_values', '값만 붙여넣기'), 1, '엑셀 값만 붙임', 'dark', {'bg': '#f07b1d', 'fg': 'white'}),
+            ('서식\n붙임', x('paste_formats', '서식만 붙여넣기'), 1, '엑셀 서식 붙임', 'dark', {'bg': '#f07b1d', 'fg': 'white'}),
         ])
+        r = self.head(f, r, '⑦ 화면·인쇄·보호')
+        r = self.rows(f, r, [
+            ('인쇄범위\n자동지정', x('print_area', '선택 범위를 인쇄 범위로(가로 1쪽)'), 2, '엑셀 인쇄범위', 'light'),
+            ('기본화면\n돌아가기', x('normal_view', '기본 화면'), 2, '엑셀 기본화면', 'light'),
+            ('보호·숨김\n전부해제', a.x_unlock, 2, '엑셀 보호 해제', 'light'),
+        ])
+        self.rows(f, r, [('↶ 엑셀 되돌리기 (값을 바꾼 것 1번)', lambda: a.xrun(lambda: '엑셀: 되돌렸습니다 (%s)' % a.xl.undo(), None),
+                          6, '엑셀 되돌리기', 'light')])
+
+    def excel_window(self):
+        """범피스처럼 엑셀 버튼판을 따로 띄우기"""
+        w = getattr(self, '_xw', None)
+        if w is not None and w.winfo_exists():
+            w.deiconify()
+            w.lift()
+            return
+        w = self._xw = tk.Toplevel(self.a.root)
+        w.title('엑셀 버튼판')
+        w.attributes('-topmost', True)
+        w.configure(bg='white')
+        tk.Label(w, text='엑셀 버튼판', bg='#1d6f42', fg='white', font=('맑은 고딕', 10, 'bold'), pady=3).pack(fill='x')
+        f = tk.Frame(w, bg='white', padx=3, pady=2)
+        f.pack(fill='both', expand=True)
+        for c in range(self.COLS):
+            f.columnconfigure(c, weight=1, uniform='c')
+        self.p_excel(f, alone=True)
+        g = self.a.conf.get('geo_x')
+        if g:
+            w.geometry(g)
+        else:
+            w.update_idletasks()
+            w.geometry('300x%d+%d+40' % (min(w.winfo_reqheight(), w.winfo_screenheight() - 80),
+                                         max(0, w.winfo_screenwidth() - 300 - 270)))
+        w.protocol('WM_DELETE_WINDOW', lambda: (self.a.conf.__setitem__('geo_x', w.geometry()), w.destroy()))
+        self.a.xrun(lambda: self.a.xl.connect() and '엑셀과 연결했습니다. 칸을 고르고 버튼을 누르세요.', None)
 
     def p_ai(self, f):
         a = self.a
