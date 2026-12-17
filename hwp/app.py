@@ -214,6 +214,9 @@ HELP = {
     '가이드 표': '표정리 All In One·테두리·칸 계산·표 양식·엑셀 버튼판 쪽으로',
     '가이드 검사': '자간 사냥·사진 표·용량 줄이기·기관 양식·용지 여백 쪽으로',
     '가이드 업무': '날짜 계산기·회신문·메일 머지·메모장·조직도 쪽으로',
+    '빈 조직도': '층(한 단의 상자 수)을 정하고 2단~8단을 누르면 빈 조직도 상자가 만들어집니다 (한 줄에 4단까지)',
+    '회의실 배치도': '참석 명단 표 안에 커서를 두고 누르면 U자 회의실 배치도 (첫 사람은 아래 가운데, 나머지는 왼쪽·오른쪽 번갈아)',
+    '참석자 명단 양식': '연번·소속·직위·성명·비고 명단 표를 커서 자리에',
     '문서 검사': '웹 공문 도우미를 엽니다 → [검사·파일] → [문서 검사]에 한글·PDF 파일을 넣으면 오타·띄어쓰기·자간·줄 간격을 짚어 줍니다',
     '실습 예제': '새 한글 문서에 버튼 연습용 표와 글을 만들어 줍니다',
     '금액 비율': '450,000천원 드래그 → 기 5·도 3·군 2 넣고 분배 → 450,000천원(기 225,000, 도 135,000, 군 90,000)',
@@ -1621,6 +1624,51 @@ class App:
             top, cols = res
             h.org_table(T.org_rows(top, cols), True)
             self.say('조직도 표를 만들었습니다 (부서 %d개). 칸 글은 한글에서 고치세요.\n되돌리려면 ↶' % len(cols))
+        self.guard(f)
+
+    def org_blank(self, n, layers):
+        def f():
+            self.hwp.layout_table(T.org_blank_layout(n, layers))
+            self.say('빈 조직도 %d단 %d층을 만들었습니다. 상자에 부서·팀 이름을 적으세요.\n되돌리려면 ↶' % (n, layers))
+        self.guard(f)
+
+    def org_blank_win(self):
+        w = self._win('빈 조직도 (N단 × 층)')
+        tk.Label(w, text='층 = 한 단에 쌓을 상자 수 (부서 + 팀)', bg='white', fg=INK, font=FONT).pack(anchor='w', padx=6, pady=(4, 0))
+        lv = tk.IntVar(value=self.conf.get('org_layers', 3))
+        r = tk.Frame(w, bg='white')
+        r.pack(fill='x', padx=6)
+        tk.Label(r, text='층', bg='#9ee6f2', fg=INK, font=FONT_BIG, width=3).pack(side='left')
+        tk.Spinbox(r, from_=1, to=6, textvariable=lv, width=3, font=FONT_BIG).pack(side='left', padx=4)
+        g = tk.Frame(w, bg='white')
+        g.pack(fill='x', padx=6, pady=6)
+        for i, n in enumerate(range(2, 9)):
+            def go(n=n):
+                self.conf['org_layers'] = lv.get()
+                save_conf(self.conf)
+                w.destroy()
+                self.org_blank(n, lv.get())
+            self.btn(g, '%d단' % n, go, i == 5).grid(row=i // 4, column=i % 4, sticky='nsew', padx=1, pady=1)
+        for c in range(4):
+            g.columnconfigure(c, weight=1)
+        tk.Label(w, text='한 줄에 4단까지, 남는 단은 다음 줄 가운데에 놓습니다.', bg='white', fg='#5d7a70', font=FONT).pack(padx=6, pady=(0, 6))
+
+    def seat_plan(self, name=False):
+        def f():
+            h = self.hwp
+            try:
+                cells = h.block_cells()
+            except Exception:
+                return self.say('참석 명단 표 안에 커서를 두고 누르세요.\n(명단이 없으면 [참석자 명단] 양식을 먼저 넣고 채우세요)', True)
+            table = [[t for _, t in row] for row in cells]
+            ppl = T.seat_people(table)
+            if len(ppl) < 2:
+                return self.say('명단에서 두 사람 이상을 읽지 못했습니다. 소속·직위 칸이 있는 표인지 확인하세요.', True)
+            h.HAction.Run('Cancel')
+            h._leave()
+            h.HAction.Run('BreakPara')
+            h.layout_table(T.seat_layout(ppl, name), 8)
+            self.say('회의실 배치도를 명단 표 아래에 만들었습니다 (%d명). 첫 사람이 아래 가운데(주재)입니다.\n자리를 바꾸려면 상자 글을 고치세요.' % len(ppl))
         self.guard(f)
 
     ORG_EXAMPLE = '○○시청\n  기획조정실\n    기획팀\n    예산팀\n  행정지원과\n    총무팀\n    인사팀\n  정보화담당관\n    정보기획팀\n'

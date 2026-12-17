@@ -1095,6 +1095,14 @@ def photo_fit(path, box_w, box_h):
     return round(w, 1), round(h, 1)
 
 
+LAYOUT_STYLE = {'box': dict(top=0.3, bottom=0.3, left=0.3, right=0.3),
+                'seat': dict(top=0.4, bottom=0.4, left=0.4, right=0.4),
+                'top': dict(top=0.5, bottom=0.5, left=0.5, right=0.5, fill=(242, 242, 242)),
+                'dept': dict(top=0.3, bottom=0.3, left=0.3, right=0.3, fill=(219, 229, 241)),
+                'gray': dict(top=0, bottom=0, left=0, right=0, fill=(191, 191, 191))}
+
+
+
 class _More:
     def photo_table(self, items, cols=2, caption=True, line='위아래 진하게', size='중', had_block=False):
         """items: [(그림 경로, 설명)] → 사진 cols장씩 + (설명 줄) 표"""
@@ -1408,6 +1416,69 @@ class _More:
             h.HAction.Run('Cancel')
         h.SetPos(first, 0, 0)
         return nrow, ncol, fixed
+
+
+    # ----- 칸 배치 표 (빈 조직도·회의실 배치도) -----
+    def _first_cell(self, nrows):
+        h = self.hwp
+        for _ in range(nrows):
+            h.HAction.Run('TableUpperCell')
+        h.HAction.Run('TableColBegin')
+
+    def layout_table(self, rows, size=9):
+        """rows: [[(글, 모양, 칸수)]] (줄마다 칸수 합이 같아야 함). 선 없는 표에 상자만 그려 배치도 만들기"""
+        h = self.ok()
+        nr, nc = len(rows), sum(w for *_, w in rows[0])
+        p = h.HParameterSet.HTableCreation
+        h.HAction.GetDefault('TableCreate', p.HSet)
+        p.Rows, p.Cols = nr, nc
+        p.WidthType = 2
+        p.HeightType = 0
+        _try(setattr, p.TableProperties, 'TreatAsChar', 1)
+        if not h.HAction.Execute('TableCreate', p.HSet):
+            raise RuntimeError('표를 만들 수 없는 위치입니다 (빈 줄에서 눌러 주세요)')
+        _try(self.table_border, '없음', True)
+        # 글자 작게·가운데
+        _try(lambda: (self._in_table_block(True), self._cs(Height=size * 100), h.HAction.Run('Cancel')))
+        _try(self.cell_align, 'center', True)
+        _try(lambda: (self._in_table_block(True), h.HAction.Run('TableVAlignCenter'), h.HAction.Run('Cancel')))
+        h.HAction.Run('Cancel')
+        # 합치기: 줄마다 오른쪽 묶음부터
+        for r, row in enumerate(rows):
+            starts, c = [], 0
+            for t, st, w in row:
+                if w > 1:
+                    starts.append((c, w))
+                c += w
+            for c, w in reversed(starts):
+                self._first_cell(nr)
+                for _ in range(r):
+                    h.HAction.Run('TableLowerCell')
+                h.HAction.Run('TableColBegin')
+                for _ in range(c):
+                    h.HAction.Run('TableRightCell')
+                h.HAction.Run('TableCellBlock')
+                h.HAction.Run('TableCellBlockExtend')
+                for _ in range(w - 1):
+                    h.HAction.Run('TableRightCell')
+                _try(h.HAction.Run, 'TableMergeCell')
+                h.HAction.Run('Cancel')
+        # 글·상자
+        self._first_cell(nr)
+        cells = [x for row in rows for x in row]
+        for i, (t, st, w) in enumerate(cells):
+            if st in LAYOUT_STYLE:
+                _try(lambda: self._cell(**LAYOUT_STYLE[st]))
+            if t:
+                self._insert(t.replace('\n', '\r\n'))
+                if st == 'top':
+                    h.HAction.Run('MoveListBegin')
+                    h.HAction.Run('MoveSelListEnd')
+                    _try(lambda: self._cs(Bold=1))
+                    h.HAction.Run('Cancel')
+            if i < len(cells) - 1:
+                h.HAction.Run('TableRightCell')
+        self._leave()
 
 
 for _k, _v in list(vars(_More).items()):

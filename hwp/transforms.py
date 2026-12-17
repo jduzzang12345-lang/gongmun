@@ -1337,3 +1337,82 @@ def photo_caption(path):
     stem = os.path.splitext(os.path.basename(path))[0]
     m = re.findall(r'\(([^()]*)\)', stem)
     return m[-1].strip() if m else re.sub(r'^\d+\s*[.\-_ ]?\s*', '', stem).strip() or stem
+
+
+# ---------- 빈 조직도 (N단 × 층) · 회의실 배치도 (U자) : 칸 배치 → hwp.layout_table ----------
+def org_blank_layout(n, layers, top=''):
+    """n = 부서(단) 수, layers = 한 단의 칸 수(층). 한 줄에 4단까지, 남는 단은 다음 줄 가운데.
+    돌려줌: [[(글, 모양, 칸수), ...], ...]  모양: None·box·top·dept"""
+    n, layers = max(1, int(n)), max(1, int(layers))
+    k = min(n, 4)
+    W = 6 * k - 2                                    # 상자 4칸 + 사이 2칸
+    rows = [[(None, None, (W - 4) // 2), (top, 'top', 4), (None, None, (W - 4) // 2)], [(None, None, W)]]
+    left = n
+    while left > 0:
+        m = min(left, k)
+        off = (k - m) * 3
+        for li in range(layers):
+            row = [(None, None, off)] if off else []
+            for j in range(m):
+                row.append(('', 'dept' if li == 0 else 'box', 4))
+                if j < m - 1:
+                    row.append((None, None, 2))
+            rest = W - off - 4 * m - 2 * (m - 1)
+            if rest:
+                row.append((None, None, rest))
+            rows.append(row)
+        left -= m
+        if left > 0:
+            rows.append([(None, None, W)])
+    return rows
+
+
+def seat_people(table):
+    """참석 명단 표(줄×칸 글) → [(소속, 직위, 성명)]. 첫 줄에 소속·직위(직급)·성명(이름) 제목이 있으면 그 칸을 씀"""
+    if not table:
+        return []
+    head = [re.sub(r'\s', '', c) for c in table[0]]
+
+    def col(*names):
+        for i, c in enumerate(head):
+            if any(n in c for n in names):
+                return i
+        return None
+    ci, cj, cn = col('소속', '기관', '부서'), col('직위', '직급', '직책'), col('성명', '이름')
+    body = table[1:] if any(x is not None for x in (ci, cj, cn)) else table
+    if ci is None and cj is None and cn is None:     # 제목 줄이 없으면: 숫자 칸 빼고 앞에서부터 소속·직위·성명
+        out = []
+        for r in body:
+            c = [x.strip() for x in r if x.strip() and not re.fullmatch(r'\d+\.?', x.strip())]
+            if c:
+                out.append(tuple((c + ['', '', ''])[:3]))
+        return out
+    g = lambda r, i: r[i].strip() if i is not None and i < len(r) else ''
+    return [(g(r, ci), g(r, cj), g(r, cn)) for r in body if any(g(r, i) for i in (ci, cj, cn))]
+
+
+def seat_label(p, name=False):
+    a, b, c = p
+    t = '\n'.join(x for x in (a, b) if x)
+    if name and c:
+        t += ('\n' if t else '') + c
+    return t or c
+
+
+def seat_layout(people, name=False, chair='주재'):
+    """U자 회의실: 첫 사람은 아래 가운데(주재), 나머지는 왼쪽·오른쪽 번갈아 위에서부터. 12칸 너비"""
+    if not people:
+        return []
+    head, rest = people[0], people[1:]
+    L, R = rest[0::2], rest[1::2]
+    n = max(len(L), len(R), 1)
+    rows = [[(None, None, 4), ('스크린', 'box', 4), (None, None, 4)], [(None, None, 12)]]
+    for i in range(n):
+        lt = seat_label(L[i], name) if i < len(L) else None
+        rt = seat_label(R[i], name) if i < len(R) else None
+        rows.append([(lt, 'box' if lt else None, 3), ('', 'seat' if lt else None, 1), ('', 'gray', 1), (None, None, 2),
+                     ('', 'gray', 1), ('', 'seat' if rt else None, 1), (rt, 'box' if rt else None, 3)])
+    rows.append([(None, None, 4), ('', 'gray', 4), (None, None, 4)])
+    rows.append([(None, None, 5), ('', 'seat', 2), (None, None, 5)])
+    rows.append([(None, None, 3), (seat_label(head, name) + ('\n(%s)' % chair if chair else ''), 'top', 6), (None, None, 3)])
+    return rows

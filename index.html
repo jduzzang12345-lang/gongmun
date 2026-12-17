@@ -623,7 +623,7 @@ const plainL=l=>l.replace(/<[^>]+>/g,'').trim();
  const pur={l:'공문 순화',h:'금번→이번, 익일→다음 날, 송부→보냄, 개최코자→개최하고자 등 행정 용어를 쉬운 말로',f:purify};
  const tidy={tab:'글 다듬기',items:[sep('줄 정리'),...g('줄 정리'),pur,sep('붙이기·교체'),...g('붙이기·교체'),sep('순번·정렬'),...g('순번·정렬')]};
  const num={tab:'숫자·날짜',items:[...g('숫자·날짜'),sep('계산기'),{l:'날짜 계산기',h:'며칠 뒤·며칠 전(근무일만도), 두 날짜 사이 일수',act:()=>goBiz('date')}]};
- T.splice(0,T.length,{tab:'가이드',items:[]},frm,doc,tidy,num,{tab:'표·엑셀',xl:1,items:[]},{tab:'검사·파일',biz:1,subs:['chk','photo','shrink','form'],items:[]},{tab:'업무 도구',biz:1,subs:['draft','rank','pct','merge','chart','badge','org','date','reply','mm','memo'],items:[]})}
+ T.splice(0,T.length,{tab:'가이드',items:[]},frm,doc,tidy,num,{tab:'표·엑셀',xl:1,items:[]},{tab:'검사·파일',biz:1,subs:['chk','photo','shrink','form'],items:[]},{tab:'업무 도구',biz:1,subs:['draft','rank','pct','merge','chart','badge','org','seat','date','reply','mm','memo'],items:[]})}
 const TI={'가이드':'?','문서 만들기':'▤','글머리·서식':'□','글 다듬기':'가','숫자·날짜':'1','표·엑셀':'▦','검사·파일':'✓','업무 도구':'✎'},TN={};
 const SH={'참고 □':'참고','□ 큰 항목':'□','○ 주요내용':'○','- 세부내용':'-','※ 참고':'※','* 주석':'*','글머리 지우기':'글머리\n지움','( ) 괄호':'( )','「 」 낫표':'「 」','AI 답변 → 개조식':'AI→개조식','Ⅰ 소제목':'Ⅰ 소제목',
  '금액 한글화':'금액한글','공문 날짜':'공문날짜','콤마 넣기':'콤마','콤마 빼기':'콤마빼기','증감 분석':'증감분석','증감 문장':'증감문장','증감 문장 소수':'증감소수','산출근거 계산':'산출근거','음수 → △':'음수→△','증감 ▲▼':'▲▼','금액 비율 분배':'금액비율','숫자 일괄 계산':'일괄계산',
@@ -656,7 +656,7 @@ const GUIDE=[
  {t:'엑셀 자료 정리하기',tab:'표·엑셀',s:['엑셀 범위를 복사해 [엑셀 정리] 칸에 붙여넣습니다','[빈행 삭제]·[날짜 정리]·[순번]·[합계] 등을 누릅니다','[결과 복사] → 엑셀에 다시 붙여넣기'],go:()=>goTab('표·엑셀','xc')},
  {t:'오타·자간 검사',tab:'검사·파일',s:['[검사·파일] → [문서 검사]','한글(hwpx·hwp)이나 PDF 파일을 고릅니다','노랗게 칠해진 곳을 보고 고칩니다 (자동 고침도 있음)'],go:()=>goBiz('chk')},
  {t:'사진 표 · 파일 용량 줄이기',tab:'검사·파일',s:['[검사·파일]에서 [사진 표] 또는 [용량 줄이기]','사진이나 파일을 고릅니다','만들어진 표를 복사하거나 줄인 파일을 저장합니다'],go:()=>goBiz('photo')},
- {t:'직제순·취합·그래프·명찰·조직도',tab:'업무 도구',s:['[업무 도구]에서 필요한 도구를 고릅니다','명단이나 엑셀 자료를 붙여넣습니다','결과를 복사하거나 편집 칸으로 보냅니다'],go:()=>goBiz('rank')},
+ {t:'직제순·취합·그래프·명찰·조직도·회의실 배치도',tab:'업무 도구',s:['[업무 도구]에서 필요한 도구를 고릅니다','명단이나 엑셀 자료를 붙여넣습니다','결과를 복사하거나 편집 칸으로 보냅니다'],go:()=>goBiz('rank')},
  {t:'회신문·메일 머지·메모장',tab:'업무 도구',s:['[업무 도구] → [회신문]: 받은 공문 번호·제목을 붙여넣기','[메일 머지]: 같은 틀에 명단만 바꿔 여러 장','[메모장]: 자주 쓰는 문구를 저장'],go:()=>goBiz('reply')}];
 function guideHTML(){return `<div class="gd">
  <div class="three"><div><b class="n">1</b><span><b>글 넣기</b><br>편집 칸에 쓰거나 붙여넣기</span></div><div><b class="n">2</b><span><b>버튼 누르기</b><br>고칠 곳을 드래그하고 위 탭의 버튼 (안 고르면 전체)</span></div><div><b class="n">3</b><span><b>한글로 보내기</b><br>[서식 복사] → 한글에서 Ctrl+V</span></div></div>
@@ -1170,6 +1170,22 @@ function orgRows(raw){const tops=orgParse(raw);if(!tops.length)return null;let t
  const flat=n=>n.t+(n.k.length?' ('+n.k.map(flat).join(', ')+')':'');
  const cols=top.k.map(k=>[k.t,k.k.map(flat)]),n=Math.max(1,cols.length),dp=Math.max(0,...cols.map(c=>c[1].length));
  const rows=[[top.t]];if(cols.length){rows.push(cols.map(c=>c[0]));for(let r=0;r<dp;r++)rows.push(cols.map(c=>c[1][r]||''))}return {rows,n}}
+
+/* ---- 회의실 배치도 (U자) ---- */
+function seatPeople(raw){const T=raw.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.includes('\t')?l.split('\t'):l.trim().split(/\s{2,}|,\s*/));if(!T.length)return [];
+ const hd=T[0].map(c=>c.replace(/\s/g,'')),col=(...n)=>{const i=hd.findIndex(c=>n.some(x=>c.includes(x)));return i<0?null:i};
+ const ci=col('소속','기관','부서'),cj=col('직위','직급','직책'),cn=col('성명','이름'),g=(r,i)=>i!=null&&i<r.length?r[i].trim():'';
+ if(ci==null&&cj==null&&cn==null)return T.map(r=>r.map(x=>x.trim()).filter(x=>x&&!/^\d+\.?$/.test(x))).filter(c=>c.length).map(c=>[c[0]||'',c[1]||'',c[2]||'']);
+ return T.slice(1).map(r=>[g(r,ci),g(r,cj),g(r,cn)]).filter(p=>p.some(Boolean))}
+const seatLabel=(p,nm)=>{let t=[p[0],p[1]].filter(Boolean).join('\n');if(nm&&p[2])t+=(t?'\n':'')+p[2];return t||p[2]};
+function seatLayout(P,nm){if(P.length<2)return null;const hd=P[0],rest=P.slice(1),L=rest.filter((_,i)=>i%2===0),R=rest.filter((_,i)=>i%2===1),n=Math.max(L.length,R.length);
+ const rows=[[[null,null,4],['스크린','box',4],[null,null,4]],[[null,null,12]]];
+ for(let i=0;i<n;i++){const l=L[i]?seatLabel(L[i],nm):null,r=R[i]?seatLabel(R[i],nm):null;
+  rows.push([[l,l?'box':null,3],['',l?'seat':null,1],['','gray',1],[null,null,2],['','gray',1],['',r?'seat':null,1],[r,r?'box':null,3]])}
+ rows.push([[null,null,4],['','gray',4],[null,null,4]],[[null,null,5],['','seat',2],[null,null,5]],[[null,null,3],[seatLabel(hd,nm)+'\n(주재)','top',6],[null,null,3]]);return rows}
+function seatHTML(raw,nm){const rows=seatLayout(seatPeople(raw),nm);if(!rows)return '';const F="font-family:'맑은 고딕',sans-serif;font-size:9pt;text-align:center;vertical-align:middle;padding:2px 3px;";
+ const S={box:'border:1px solid #000;',seat:'border:1.5px solid #000;width:14px;',top:'border:2px solid #000;background:#f2f2f2;font-weight:bold;',gray:'background:#bfbfbf;'};
+ return `<table style="border-collapse:collapse;width:100%;table-layout:fixed">`+'<colgroup>'+'<col>'.repeat(12)+'</colgroup>'+rows.map(r=>'<tr style="height:30px">'+r.map(([t,s,w])=>`<td colspan="${w}" style="${F}${S[s]||''}">${t?esc(t).replace(/\n/g,'<br>'):''}</td>`).join('')+'</tr>').join('')+'</table>'}
 function orgHTML(raw){const o=orgRows(raw);if(!o)return '';const {rows,n}=o,F="font-family:'맑은 고딕','Malgun Gothic',sans-serif;",bd='border:1px solid #1f3864;';
  const td=(t,bg,fg,b,sz,cs)=>`<td${cs?` colspan="${cs}"`:''}${bg?` bgcolor="${bg}"`:''} style="${bd}${bg?`background:${bg};`:''}padding:5pt 6pt;text-align:center;vertical-align:middle;width:${cs?100:100/n}%"><p style="margin:0;text-align:center;${F}font-size:${sz}pt;${b?'font-weight:bold;':''}color:${fg}">${t?esc(t):'&nbsp;'}</p></td>`;
  let h=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border-collapse:collapse;width:425pt">`;
@@ -1177,7 +1193,7 @@ function orgHTML(raw){const o=orgRows(raw);if(!o)return '';const {rows,n}=o,F="f
  rows.slice(1).forEach((r,i)=>{h+=`<tr>${r.map(c=>i===0?td(c,'#dbe5f1','#000000',1,11):td(c,'','#000000',0,11)).join('')}</tr>`});
  return h+'</table>'}
 
-const BZTOOLS=[['chk','문서 검사'],['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['form','기관 양식'],['badge','명찰·명패'],['org','조직도'],['date','날짜 계산기'],['reply','회신문'],['mm','메일 머지'],['memo','메모장']];
+const BZTOOLS=[['chk','문서 검사'],['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['form','기관 양식'],['badge','명찰·명패'],['org','조직도'],['seat','회의실 배치도'],['date','날짜 계산기'],['reply','회신문'],['mm','메일 머지'],['memo','메모장']];
 /* ---- 그래프 ---- */
 const CCOL=['#1f3864','#4f81bd','#9bbb59','#f79646','#8064a2','#4bacc6','#c0504d','#7f7f7f'];
 function chartData(raw,sortDesc){const rows=raw.split('\n').map(l=>l.trim()).filter(Boolean).map(rowCells);if(!rows.length)return null;
@@ -1574,7 +1590,12 @@ function bizTab(){
   <div class="xb"><button class="sm k" id="gpr">인쇄</button></div></div><div><h4>미리보기</h4><div class="gpv" id="gpv"></div></div></div>`;
  if(s==='org')body=`<div class="bz2"><div><h4>조직 (들여쓰기로 아래 단계 · 두 칸 또는 탭)</h4><textarea id="oin" rows="11" placeholder="○○시청&#10;  기획조정실&#10;    기획팀&#10;    예산팀&#10;  행정지원과&#10;    총무팀">${v('oin')}</textarea>
   <div class="xb"><button class="sm k" id="ocp">① 표로 복사 → 한글</button><button class="sm k" id="oim">② 그림으로 복사</button><button class="sm" id="opn">그림 파일(PNG) 저장</button><button class="sm" id="oex">예시</button></div>
+  <div class="xb" style="align-items:center"><b style="font-size:14px">빈 조직도</b><label>층 <select id="olv">${[1,2,3,4,5].map(n=>`<option${(+BZ.olv||3)===n?' selected':''}>${n}</option>`).join('')}</select></label>${[2,3,4,5,6,7,8].map(n=>`<button class="sm" data-ob="${n}">${n}단</button>`).join('')}</div>
   <ol class="note" style="margin:6px 0 0;padding-left:1.3em"><li><b>표로 복사</b> → 한글에서 Ctrl+V: 칸 글자를 한글에서 고칠 수 있음</li><li><b>그림으로 복사</b> → 한글·파워포인트·카톡에 Ctrl+V: 모양이 그대로 유지됨</li><li><b>PNG 저장</b> → 한글 [입력→그림]으로 넣거나 보고서에 첨부</li></ol></div><div><h4>미리보기</h4><div class="xp" id="opv"></div></div></div>`;
+ if(s==='seat')body=`<div class="bz2"><div><h4>참석 명단 (엑셀·한글 표를 제목줄째 복사해 붙여넣기)</h4><textarea id="sin" rows="11" placeholder="소속\t직위\n행정안전부\t정부혁신국장\n질병관리청\t행정법무담당관">${v('sin')}</textarea>
+  <label><input type="checkbox" id="snm"${BZ.snm?' checked':''}> 이름도 넣기</label>
+  <div class="xb"><button class="sm k" id="scp">표로 복사 → 한글</button><button class="sm" id="sex">예시</button></div>
+  <p class="note">첫 사람이 아래 가운데(주재) 자리, 나머지는 위에서부터 왼쪽·오른쪽 번갈아 앉습니다. 순서를 바꾸려면 명단 줄 순서를 바꾸세요.</p></div><div><h4>미리보기</h4><div class="xp" id="spv"></div></div></div>`;
  if(s==='date')body=`<div class="bz2"><div><label>기준일 <input id="dta" value="${esc(BZ.dta||dstr(parseDate('')))}"></label><label>며칠 <input id="dtn" type="number" value="${esc(BZ.dtn||'7')}" style="width:6em"></label>
   <label><input type="checkbox" id="dtw"${BZ.dtw?' checked':''}> 근무일만 (토·일·공휴일 빼고)</label>
   <div class="xb"><button class="sm k" id="dtp">+ 며칠 뒤</button><button class="sm" id="dtm">- 며칠 전</button></div>
@@ -1688,7 +1709,13 @@ function bizTab(){
  if(s==='memo'){keep('mmm','memo2');const m=$('#mmm');
   $('#mmi').onclick=()=>{const t=m.selectionStart!==m.selectionEnd?m.value.slice(m.selectionStart,m.selectionEnd):m.value;if(!t)return;foc();snap();ed.setRangeText(t,ed.selectionStart,ed.selectionEnd,'end');changed();toast('넣었습니다')};
   $('#mmg').onclick=()=>{const t=ed.value.slice(ed.selectionStart,ed.selectionEnd);if(!t)return toast('편집 칸에서 글을 드래그하세요');m.value+=(m.value.trim()?'\n':'')+t;BZ.memo2=m.value;bzSave()}}
+ if(s==='seat'){const draw=()=>{$('#spv').innerHTML=seatHTML($('#sin').value,$('#snm').checked)||'<p class="note">왼쪽에 두 사람 이상 쓰면 보입니다.</p>'};keep('sin','sin',draw);draw();
+  $('#snm').onchange=e=>{BZ.snm=e.target.checked;bzSave();draw()};
+  $('#sex').onclick=()=>{$('#sin').value='순번\t소속\t직위\n1\t행정안전부\t정부혁신국장\n2\t질병관리청\t행정법무담당관\n3\t소방청\t운영지원과\n4\t경찰청\t경무담당관\n5\t국세청\t혁신행정담당관\n6\t고용노동부\t혁신행정담당관\n7\t환경부\t혁신행정담당관';BZ.sin=$('#sin').value;bzSave();draw()};
+  $('#scp').onclick=async()=>{const h=seatHTML($('#sin').value,$('#snm').checked);if(!h)return toast('명단을 먼저 넣어 주세요');if(await richCopy(h,$('#sin').value))toast('배치도를 표로 복사했습니다. 한글에서 Ctrl+V');else toast('복사가 막혔습니다')}}
  if(s==='org'){const draw=()=>{$('#opv').innerHTML=orgHTML($('#oin').value)||'<p class="note">왼쪽에 조직을 쓰면 보입니다.</p>'};keep('oin','oin',draw);draw();
+  $('#olv').onchange=e=>{BZ.olv=e.target.value;bzSave()};
+  $('#tg').querySelectorAll('[data-ob]').forEach(b=>b.onclick=()=>{const n=+b.dataset.ob,lv=+$('#olv').value;$('#oin').value='○○기관\n'+Array.from({length:n},(_,i)=>'  ○○과'+(i+1)+'\n'+Array.from({length:lv-1},(_,j)=>'    ○○팀'+(j+1)).join('\n')).join('\n').replace(/\n+$/,'');BZ.oin=$('#oin').value;bzSave();draw();toast(n+'단 '+lv+'층 빈 조직도입니다. 이름을 고친 뒤 복사하세요')});
   $('#oex').onclick=()=>{$('#oin').value='○○시청\n  기획조정실\n    기획팀\n    예산팀\n  행정지원과\n    총무팀\n    인사팀\n  정보화담당관\n    정보기획팀';BZ.oin=$('#oin').value;bzSave();draw()};
   $('#ocp').onclick=async()=>{const h=orgHTML($('#oin').value);if(!h)return toast('조직을 먼저 써 주세요');if(await richCopy(h,$('#oin').value))toast('조직도를 표로 복사했습니다. 한글에서 Ctrl+V');else toast('복사가 막혔습니다')};
   const png=()=>new Promise(r=>{const c=orgCanvas($('#oin').value);if(!c)return r(null);c.toBlob(r,'image/png')});

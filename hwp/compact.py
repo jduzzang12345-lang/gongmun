@@ -387,8 +387,13 @@ class Compact:
             ('날짜\n계산기', a.date_calc, 2, '날짜 계산기', 'green'), ('회신문\n만들기', a.reply, 2, '회신문', 'green'),
             ('메일\n머지', a.merge_window, 2, '메일 머지', 'green'), ('메모장', a.memo, 2, '메모장', 'light'),
             ('직제순\n정렬', run('직제순 정렬'), 2, '직제순 정렬', 'light'), ('%\n분석', run('퍼센트 분석'), 2, '퍼센트 분석', 'light'),
-            ('조직도', a.org, 3, '조직도', 'green'), ('조직도 예시', a.org_example, 3, '조직도 예시', 'light'),
             ('엑셀 버튼판 열기 ▣', self.excel_window, 6, '엑셀 창 따로', 'dark', {'bg': '#1d6f42', 'fg': 'white'})])
+        g = self.sub(f, title='조직도·회의실 배치도')
+        self.rows(g, 0, [('조직도\n(목록→표)', a.org, 2, '조직도', 'green'), ('조직도\n예시', a.org_example, 2, '조직도 예시', 'light'),
+                         ('빈 조직도\nN단×층', a.org_blank_win, 2, '빈 조직도', 'green'),
+                         ('참석자\n명단 양식', lambda: a.template('참석자 명단'), 2, '참석자 명단 양식', 'light'),
+                         ('회의실 배치도\n(U자)', lambda: a.seat_plan(False), 2, '회의실 배치도', 'green'),
+                         ('배치도\n+이름', lambda: a.seat_plan(True), 2, '회의실 배치도', 'light')])
         g = self.sub(f, title='연습·연결')
         self.rows(g, 0, [('실습 예제 문서', a.practice, 3, '실습 예제', 'green'), ('단축키 모음', a.shortcuts, 3, '단축키', 'light'),
                          ('웹 공문 도우미 열기', a.open_web, 6, '웹', 'light')])
