@@ -253,18 +253,25 @@ class _Boxes:
         if trailing:
             self.hwp.HAction.Run('BreakPara')
 
-    def ref_box(self, text, label='참고', had_block=True, trailing=False):
-        """참고 머리: [참고] 작은 테두리 칸 + 굵은 제목"""
+    def ref_box(self, text, label='참고', had_block=True, trailing=False, dark=False):
+        """참고 머리: [참고] 작은 테두리 칸 + 굵은 제목. dark=True면 남색 칸에 흰 글(번호 소제목)"""
         self.ok()
         self._start(had_block)
         try:
             self._table(1, [8 + 5 * len(label)])
-            _try(lambda: self._cell(top=0.4, bottom=0.4, left=0.4, right=0.4))
+            if dark:
+                _try(lambda: self._cell(fill=(31, 56, 100), top=0.4, bottom=0.4, left=0.4, right=0.4))
+            else:
+                _try(lambda: self._cell(top=0.4, bottom=0.4, left=0.4, right=0.4))
             _try(self._align, True)
             _try(self._char, '맑은 고딕', 14, True)
+            if dark:
+                _try(lambda: self._cs(TextColor=self.hwp.RGBColor(255, 255, 255)))
             self._insert(label)
             self._leave()
             _try(self._char, '맑은 고딕', 15, True)
+            if dark:
+                _try(lambda: self._cs(TextColor=self.hwp.RGBColor(0, 0, 0)))
             self._insert('  ' + text)
         except Exception:
             _try(self._char, '맑은 고딕', 15, True)
@@ -288,7 +295,14 @@ BORDERS = {
     '가로선만':   (0.12, 0.12, 0, 0, 0.12, 0),
     '점선 안쪽':  (0.4, 0.4, 0, 0, -0.12, -0.12),
     '없음':      (0, 0, 0, 0, 0, 0),
+    '겉 진하게 속 연하게': (0.5, 0.5, 0.5, 0.5, 0.1, 0.1),
+    '샌드위치':   (0.5, 0.5, 0, 0, 0.1, 0),
+    '아래 두 줄': (None, 'D', None, None, None, None),
+    '아래 굵게':  (None, 0.5, None, None, None, None),
+    '안쪽 점선만': (None, None, None, None, -0.12, -0.12),
 }
+# 선택한 칸에만 쓰는 모양 (표 전체 체크와 상관없이)
+BORDER_PART = {'아래 두 줄', '아래 굵게'}
 
 PAPER = {
     '공문 (위20 아래10 좌우20)': (20, 10, 20, 20, 10, 10),
@@ -614,8 +628,13 @@ class _Extra:
 
     def _line(self, p, key, w):
         h = self.hwp
-        kind = 'None' if not w else ('Dot' if w < 0 else 'Solid')
-        w = abs(w)
+        if w is None:
+            return
+        if w == 'D':
+            kind, w = 'DoubleSlim', 0.5
+        else:
+            kind = 'None' if not w else ('Dot' if w < 0 else 'Solid')
+            w = abs(w)
         names = {'Top': ['Top'], 'Bottom': ['Bottom'], 'Left': ['Left'], 'Right': ['Right'],
                  'Horz': ['Horz'], 'Vert': ['Vert']}[key]
         for n in names:
@@ -629,7 +648,7 @@ class _Extra:
     def table_border(self, style, whole=True):
         h = self.ok()
         top, bottom, left, right, horz, vert = BORDERS[style]
-        self._in_table_block(whole)
+        self._in_table_block(whole and style not in BORDER_PART)
         p = h.HParameterSet.HCellBorderFill
         h.HAction.GetDefault('CellBorderFill', p.HSet)
         for k, w in (('Top', top), ('Bottom', bottom), ('Left', left), ('Right', right), ('Horz', horz), ('Vert', vert)):
@@ -727,6 +746,83 @@ class _Extra:
         h.HAction.GetDefault('CharShape', cs.HSet)
         cs.Bold = 1
         h.HAction.Execute('CharShape', cs.HSet)
+
+    # ----- 형광·자간·칸 가르기 (블록탭·글자탭) -----
+    def highlight(self, rgb):
+        """드래그한 글에 형광(배경색). rgb None이면 지우기"""
+        h = self.ok()
+        if not (self.selected_text() or '').strip():
+            raise RuntimeError('형광을 칠할 글을 드래그해 주세요.')
+        self._cs(ShadeColor=h.RGBColor(*rgb) if rgb else 0xFFFFFFFF)
+
+    def spacing(self, delta):
+        """자간 바꾸기: delta=+1/-1 (%), None이면 0으로. 돌려줌: 새 자간"""
+        h = self.ok()
+        if not (self.selected_text() or '').strip():
+            self.select_paragraph()
+        cs = h.HParameterSet.HCharShape
+        h.HAction.GetDefault('CharShape', cs.HSet)
+        try:
+            cur = int(cs.SpacingHangul)
+        except Exception:
+            cur = 0
+        new = 0 if delta is None else max(-50, min(50, cur + delta))
+        self._cs(**{'Spacing' + k: new for k in ('Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User')})
+        return new
+
+    def unkeep_words(self):
+        """어절 정리 해제: 글자 단위 줄바꿈 + 자간 0"""
+        h = self.ok()
+        if not (self.selected_text() or '').strip():
+            self.select_paragraph()
+        ps = h.HParameterSet.HParaShape
+        h.HAction.GetDefault('ParagraphShape', ps.HSet)
+        _try(setattr, ps, 'BreakNonLatinWord', 1)
+        h.HAction.Execute('ParagraphShape', ps.HSet)
+        self._cs(**{'Spacing' + k: 0 for k in ('Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User')})
+
+    def split_cells(self, cols=2, rows=0):
+        """지금 칸(또는 선택한 칸)을 세로로 cols칸, 가로로 rows줄로 가르기 (0 = 안 가름)"""
+        h = self.ok()
+        p = h.HParameterSet.HTableSplitCell
+        h.HAction.GetDefault('TableSplitCell', p.HSet)
+        self._set(p, 'Cols', cols)
+        self._set(p, 'Rows', rows)
+        self._set(p, 'DistributeHeight', 0)
+        self._set(p, 'Merge', 0)
+        if not h.HAction.Execute('TableSplitCell', p.HSet):
+            raise RuntimeError('커서를 표 칸 안에 두고 눌러 주세요.')
+
+    def merge_box(self, rgb=(0, 0, 0), width=0.5):
+        """선택한 칸 합치고 바깥 테두리 진하게 (조직도)"""
+        h = self.ok()
+        if not h.HAction.Run('TableMergeCell'):
+            raise RuntimeError('표에서 합칠 칸들을 드래그해 주세요.')
+        self.box_border(rgb, width)
+
+    def kw_apply(self, blocks, formify=None, level_of=None):
+        """키워드 서식 블록을 선택한 자리에 차례로 넣기"""
+        h = self.ok()
+        h.HAction.Run('Delete')
+        for kind, v in blocks:
+            if kind == 'lines':
+                t = '\n'.join(v)
+                if formify:
+                    t = formify(t)
+                lv = [level_of(l) for l in t.split('\n')] if level_of else None
+                self.replace(t + '\n', levels=lv, had_block=False)
+            elif kind == 'title':
+                self.title_box(v, False, True)
+            elif kind == 'ref':
+                self.ref_box(v, '참고', False, True)
+            elif kind == 'box':
+                self.text_box(v, False, True)
+            elif kind in ('sub', 'roman'):
+                self.ref_box(v[1], v[0], False, True, dark=True)
+            elif kind == 'table':
+                self.text_to_table(v, False)
+                self._leave()
+                h.HAction.Run('BreakPara')
 
     def text_to_table(self, rows, had_block=True):
         """글(줄·칸 목록)을 지운 자리에 공문식 표로 넣기"""

@@ -710,3 +710,105 @@ def split_amount(s, ratios):
         txt = ', '.join('%s %s' % (nm, comma(('%.' + str(dp) + 'f') % v)) for nm, v in parts)
         return l[:m.start()] + n + m.group(2) + keep + '(' + txt + ')' + l[m.end():]
     return '\n'.join(line(l) if l.strip() else l for l in s.split('\n'))
+
+
+# ---------- 블록: 맨앞·맨뒤 어절, 무작위 정렬 ----------
+_LEAD = re.compile(r'^(\s*(?:[□■○●❍◦\-–·․※*▶▷◆◇]\s+)?)')
+
+
+def drop_first(l):
+    """줄 맨 앞 어절 하나 빼기 (글머리·들여쓰기는 남김)"""
+    p = _LEAD.match(l).group(1)
+    rest = l[len(p):]
+    return p + re.sub(r'^\S+\s*', '', rest, count=1)
+
+
+def drop_last(l):
+    """줄 맨 뒤 어절 하나 빼기"""
+    p = _LEAD.match(l).group(1)
+    rest = l[len(p):].rstrip()
+    return p + re.sub(r'\s*\S+$', '', rest, count=1)
+
+
+def shuffle_lines(s, rnd=None):
+    import random
+    ls = [l for l in s.split('\n') if l.strip()]
+    (rnd or random).shuffle(ls)
+    return '\n'.join(ls)
+
+
+# ---------- 키워드 서식: "네모: 내용" 처럼 적어 두고 한 번에 서식으로 ----------
+KW_BUL = {'네모': '□', '사각형': '□', '동그라미': '○', '원': '○', '바': '-', '작은': '-',
+          '별': '*', '주석': '*', '당구장': '※', '참조': '※'}
+KW_BOX = {'제목': 'title', '참고': 'ref', '상단박스': 'box', '글상자': 'box', '박스': 'box',
+          '소제목': 'sub', '로마소제목': 'roman', '표': 'table'}
+_KW = re.compile(r'^\s*(%s)\s*[:：]\s*(.*)$' % '|'.join(
+    sorted(list(KW_BUL) + list(KW_BOX), key=len, reverse=True)))
+KW_HELP = ('네모/사각형: 큰 내용(□) · 동그라미/원: 중간(○) · 바/작은: 작은(-) · 당구장/참조: ※ · 별/주석: *\n'
+           '제목: · 참고: · 상단박스: (글상자) · 소제목: (1 2 3 번호 상자) · 로마소제목: (Ⅰ Ⅱ)\n'
+           '표: 칸 : 칸 : 칸  (표: 줄이 이어지면 한 표, 빈 줄로 나눔)')
+
+
+def kw_blocks(s):
+    """[(종류, 내용)] — lines: [줄], title/ref: 글, box: [줄], sub/roman: (번호, 글), table: [[칸]]"""
+    out = []
+    n_sub = n_rom = 0
+
+    def add(kind, val):
+        if out and out[-1][0] == kind and kind in ('lines', 'table', 'box'):
+            out[-1][1].extend(val)
+        else:
+            out.append((kind, val))
+
+    for l in s.split('\n'):
+        m = _KW.match(l)
+        if not m:
+            if not l.strip():
+                if out and out[-1][0] in ('table', 'box'):
+                    out.append(('gap', None))
+                continue
+            add('lines', [l.rstrip()])
+            continue
+        k, body = m.group(1), m.group(2).strip()
+        if k in KW_BUL:
+            b = KW_BUL[k]
+            ind = {'□': '', '○': ' ', '-': '  '}.get(b, '   ')
+            add('lines', [ind + b + ' ' + body])
+        elif KW_BOX[k] == 'table':
+            add('table', [[c.strip() for c in re.split(r'\s*[:：]\s*', body)]])
+        elif KW_BOX[k] == 'sub':
+            n_sub += 1
+            out.append(('sub', (str(n_sub), body)))
+        elif KW_BOX[k] == 'roman':
+            n_rom += 1
+            out.append(('roman', (ROM[min(n_rom - 1, 11)], body)))
+        elif KW_BOX[k] == 'box':
+            add('box', [body])
+        else:
+            out.append((KW_BOX[k], body))
+    return [b for b in out if b[0] != 'gap']
+
+
+def kw_text(s):
+    """키워드 서식을 글로만 (웹·한글 없이)"""
+    res = []
+    for kind, v in kw_blocks(s):
+        if kind == 'lines':
+            res.extend(v)
+        elif kind == 'title':
+            res.append('[제목] ' + v)
+        elif kind == 'ref':
+            res.append('[참고] ' + v)
+        elif kind == 'box':
+            res.extend('[글상자] ' + x for x in v)
+        elif kind in ('sub', 'roman'):
+            res.append('%s. %s' % v)
+        elif kind == 'table':
+            res.extend('\t'.join(r) for r in v)
+    return '\n'.join(res)
+
+
+TOOLS['맨앞 어절 빼기'] = (map_lines(drop_first), '줄마다 맨 앞 낱말 하나 지우기 (남해군 123 → 123)', None)
+TOOLS['맨뒤 어절 빼기'] = (map_lines(drop_last), '줄마다 맨 뒤 낱말 하나 지우기', None)
+TOOLS['무작위 정렬'] = (shuffle_lines, '줄 순서를 섞기 (추첨·조 편성)', None)
+TOOLS['키워드 → 개조식'] = (kw_text, '"네모: 내용" "동그라미: 내용" → □ ○ - (한글에서는 [키워드 서식])', 'auto')

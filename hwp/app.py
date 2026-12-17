@@ -35,7 +35,9 @@ CONF = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'Gongmun
 SHRINK = {'보통 (긴 변 1600픽셀)': (1600, 80), '많이 (긴 변 1200픽셀)': (1200, 70), '조금 (긴 변 2400픽셀)': (2400, 85)}
 FILLS = [('하늘', (219, 229, 241)), ('파랑', (197, 217, 241)), ('회색', (229, 229, 229)), ('연회색', (242, 242, 242)),
          ('연두', (230, 245, 200)), ('노랑', (255, 242, 204)), ('살구', (251, 229, 214)), ('분홍', (252, 228, 228)),
-         ('연보라', (232, 224, 245))]
+         ('연보라', (232, 224, 245)), ('흰색', (255, 255, 255))]
+MARKS = [('노랑', (255, 242, 0)), ('주황', (255, 192, 128)), ('연두', (180, 240, 120)), ('하늘', (150, 220, 255)),
+         ('분홍', (255, 170, 210))]
 
 SPECIAL = list('ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ□■○●◎◇◆△▲▽▼☆★※＊·ㆍ‥…▶▸▷→←↑↓↔⇒⇔☞☎✓☑▣「」『』《》〈〉【】①②③④⑤⑥⑦⑧⑨⑩㉮㉯㉰㉱㈜℃㎡m²㎞㎏㎎㎖±×÷≤≥≠∼￦%‰')
 
@@ -45,6 +47,14 @@ HOTKEYS = [('1', '□'), ('2', '○'), ('3', '-'), ('4', '※'), ('5', '*'), ('T
 
 HELP = {
     '제목': '선택한 줄을 테두리·배경이 있는 제목 상자(표)로',
+    '키워드 서식 넣기': '"네모: 내용" "참고: 제목" "소제목: 개요" "표: 칸 : 칸" 줄들을 □○- · 참고 · 번호 상자 · 표로 한 번에',
+    '키워드 예제': '커서 자리에 키워드 예제 줄을 넣기 (드래그해서 [키워드 서식 넣기]로 연습)',
+    '자간 −1': '글자 사이를 1% 좁게 (줄이 한 글자 넘칠 때)',
+    '자간 +1': '글자 사이를 1% 넓게',
+    '자간 0': '자간을 0으로 되돌리기',
+    '어절 정리 해제': '[어절 정리]를 풀기: 글자 단위 줄바꿈 + 자간 0',
+    '반으로 가르기': '지금 칸을 세로로 두 칸으로 나누기',
+    '합치고 진하게': '드래그한 칸들을 합치고 바깥 테두리를 진하게 (조직도 상자)',
     '글상자': '선택한 줄을 위아래 굵은 선 회색 상자(표)로. 여러 줄은 한 상자에',
     '참고': '선택한 줄 앞에 [참고] 칸을 붙여 참고자료 머리로',
     '보고자': '오른쪽 정렬로 "작성일 + 부서·이름" 한 줄 넣기 (처음에 한 번 입력)',
@@ -292,8 +302,7 @@ class App:
 
     # ---------- 탭: 문서 ----------
     def tab_doc(self, nb):
-        f = tk.Frame(nb, bg='white', padx=4)
-        nb.add(f, text='문서')
+        f = self.scroll_tab(nb, '문서')
 
         g = self.section(f, '머리·상자')
         self.grid(g, ['제목', 'Ⅰ 소제목', '보고자', '글상자', '참고', '붙임', '끝.', '서식 맞추기'], 4,
@@ -325,8 +334,31 @@ class App:
         for c in range(4):
             g.columnconfigure(c, weight=1)
 
+        g = self.section(f, '형광 (드래그한 글)')
+        for i, (n, rgb) in enumerate(MARKS + [('지우기', None)]):
+            tk.Button(g, text=n, bg='#%02x%02x%02x' % rgb if rgb else 'white', fg=INK, font=FONT, relief='solid', bd=1,
+                      cursor='hand2', command=lambda r=rgb, n=n: self.mark(r, n)).grid(
+                row=0, column=i, sticky='nsew', padx=1, pady=1)
+            g.columnconfigure(i, weight=1)
+
+        g = self.section(f, '자간 (드래그한 글, 없으면 지금 문단)')
+        for i, (t, cmd) in enumerate([('자간 −1', lambda: self.space(-1)), ('자간 +1', lambda: self.space(1)),
+                                      ('자간 0', lambda: self.space(None)),
+                                      ('어절 정리 해제', lambda: self.hw('unkeep_words', '어절 정리를 풀었습니다 (자간 0)'))]):
+            self.btn(g, t, cmd, help_key=t).grid(row=0, column=i, sticky='nsew', padx=1, pady=1)
+            g.columnconfigure(i, weight=1)
+
         g = self.section(f, '바꾸기')
         self.grid(g, ['AI → 개조식', '공문 → AI', '엔터 정리', '여백 정리'], 2, strong={'AI → 개조식'})
+
+        g = self.section(f, '줄마다 (드래그한 줄)')
+        self.grid(g, ['맨앞 어절 빼기', '맨뒤 어절 빼기', '무작위 정렬'], 3)
+
+        g = self.section(f, '키워드 서식 ("네모: 내용" 처럼 적고 드래그)')
+        self.btn(g, '키워드 서식 넣기', self.kw_apply, True).grid(row=0, column=0, sticky='nsew', padx=1, pady=1)
+        self.btn(g, '설명·예제 넣기', self.kw_example, help_key='키워드 예제').grid(row=0, column=1, sticky='nsew', padx=1, pady=1)
+        for c in range(2):
+            g.columnconfigure(c, weight=1)
 
         g = self.section(f, '순번·정렬·기타')
         for col, (label, names) in enumerate([
@@ -426,6 +458,11 @@ class App:
                 ('너비 같게', 'TableDistributeCellWidth'), ('높이 같게', 'TableDistributeCellHeight')]
         for i, (t, a) in enumerate(acts):
             self.btn(g, t, lambda a=a, t=t: self.do_act(a, t + ' 했습니다', table=True)).grid(
+                row=i // 4, column=i % 4, sticky='nsew', padx=1, pady=1)
+        for j, (t, fn, done) in enumerate([('반으로 가르기', 'split_cells', '칸을 세로로 반 갈랐습니다'),
+                                           ('합치고 진하게', 'merge_box', '칸을 합치고 바깥 테두리를 진하게 했습니다')]):
+            i = len(acts) + j
+            self.btn(g, t, lambda fn=fn, done=done: self.hw(fn, done), help_key=t).grid(
                 row=i // 4, column=i % 4, sticky='nsew', padx=1, pady=1)
         for c in range(4):
             g.columnconfigure(c, weight=1)
@@ -612,6 +649,42 @@ class App:
         def f():
             self.hwp.wrap_style(kind)
             self.say(done + ' 적용했습니다\n되돌리려면 ↶')
+        self.guard(f)
+
+    def mark(self, rgb, n):
+        def f():
+            self.hwp.highlight(rgb)
+            self.say(('형광 %s 칠했습니다' % n if rgb else '형광을 지웠습니다') + '\n되돌리려면 ↶')
+        self.guard(f)
+
+    def space(self, d):
+        def f():
+            v = self.hwp.spacing(d)
+            self.say('자간 %d%% 로 했습니다\n되돌리려면 ↶' % v)
+        self.guard(f)
+
+    def kw_apply(self):
+        def f():
+            h = self.hwp
+            text = h.selected_text()
+            if not text.strip():
+                return self.say('"네모: 내용" 처럼 적은 줄들을 드래그해 주세요.\n' + T.KW_HELP, True)
+            blocks = T.kw_blocks(text.rstrip('\n'))
+            if not any(k != 'lines' for k, _ in blocks) and T.kw_text(text.rstrip('\n')) == text.rstrip('\n'):
+                return self.say('키워드가 없습니다.\n' + T.KW_HELP, True)
+            h.kw_apply(blocks, self.formify, T.level_of)
+            self.say('키워드 서식 %d덩이를 넣었습니다\n되돌리려면 ↶' % len(blocks))
+        self.guard(f)
+
+    KW_EXAMPLE = ('네모: 큰 내용\n동그라미: 중간 내용\n바: 작은 내용\n당구장: 참고할 점\n'
+                  '참고: 참고할 내용 제목\n상단박스: 시민을 위해서 일하기 위해 최선을 다하겠습니다.\n'
+                  '소제목: 개  요\n소제목: 세부사항\n로마소제목: 추진 계획\n'
+                  '표: 순번 : 이름 : 주소 : 비고\n표: 1 : 홍길동 : 영주시 : \n')
+
+    def kw_example(self):
+        def f():
+            self.hwp.insert_at_cursor(self.KW_EXAMPLE)
+            self.say('예제를 넣었습니다. 이 줄들을 드래그하고 [키워드 서식 넣기]를 누르세요.\n' + T.KW_HELP)
         self.guard(f)
 
     def cell_op(self, name, mode=None):
