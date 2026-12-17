@@ -20,6 +20,7 @@ import form as FM
 from excel_bridge import Xl, XlError
 import ai as AI
 import cells as C
+from compact import Compact
 
 GREEN = '#00463c'
 LIME = '#e6f5c8'
@@ -151,8 +152,7 @@ class App:
         self._sticky = 0
         root.title('공문 도우미')
         root.attributes('-topmost', True)
-        root.geometry(self.conf.get('geo', '320x730'))
-        root.minsize(290, 460)
+        self.FILLS, self.SPECIAL = FILLS, SPECIAL
         root.configure(bg='white')
         root.protocol('WM_DELETE_WINDOW', self.quit)
 
@@ -168,17 +168,21 @@ class App:
         # ----- 머리 -----
         top = tk.Frame(root, bg=GREEN)
         top.pack(fill='x')
-        tk.Label(top, text='공문 도우미', bg=GREEN, fg='white', font=FONT_BIG).pack(side='left', padx=8, pady=6)
+        tk.Label(top, text='공문 도우미', bg=GREEN, fg='white', font=('맑은 고딕', 11, 'bold')).pack(side='left', padx=6, pady=4)
+        self.modeb = tk.Label(top, text='', bg='white', fg=GREEN, font=FONT_B, cursor='hand2', padx=4)
+        self.modeb.pack(side='right', padx=(2, 4))
+        self.modeb.bind('<Button-1>', lambda e: self.set_mode('detail' if self.mode == 'compact' else 'compact'))
         self.pin = tk.BooleanVar(value=True)
-        tk.Checkbutton(top, text='맨 위', variable=self.pin, bg=GREEN, fg='white', selectcolor=GREEN,
+        tk.Checkbutton(top, text='맨위', variable=self.pin, bg=GREEN, fg='white', selectcolor=GREEN,
                        activebackground=GREEN, font=FONT,
                        command=lambda: root.attributes('-topmost', self.pin.get())).pack(side='right')
         self.conn = tk.Label(top, text='● 연결', bg=GREEN, fg='#ff9a8a', font=FONT_B, cursor='hand2')
         self.conn.pack(side='right', padx=4)
         self.conn.bind('<Button-1>', lambda e: self.connect())
 
-        # ----- 빠른 줄 -----
-        q = tk.Frame(root, bg='white')
+        # ----- 빠른 줄 (자세히 화면) -----
+        self.detail_f = tk.Frame(root, bg='white')
+        q = tk.Frame(self.detail_f, bg='white')
         q.pack(fill='x', padx=6, pady=(6, 2))
         for i, (t, cmd, strong) in enumerate([
                 ('↶ 되돌리기', lambda: self.do_act('Undo', '되돌렸습니다'), False),
@@ -192,7 +196,7 @@ class App:
         bot = tk.Frame(root, bg='white')
         bot.pack(fill='x', side='bottom')
         self.hk_on = tk.BooleanVar(value=self.conf.get('hotkeys', True))
-        hk = tk.Frame(bot, bg='white')
+        hk = self.hk_row = tk.Frame(bot, bg='white')
         hk.pack(fill='x', side='bottom')
         tk.Checkbutton(hk, text='단축키 Ctrl+Alt+숫자·글자', variable=self.hk_on, bg='white', font=FONT,
                        command=self.hotkey_toggle).pack(side='left', padx=4)
@@ -203,7 +207,7 @@ class App:
         self.msg.pack(fill='x', side='bottom')
         root.bind('<Configure>', self._wrap)
 
-        nb = ttk.Notebook(root)
+        nb = ttk.Notebook(self.detail_f)
         nb.pack(fill='both', expand=True, padx=6, pady=4)
         self.tab_doc(nb)
         self.tab_table(nb)
@@ -214,6 +218,9 @@ class App:
         self.form_bullets = None
         self._form_style()
         self.xl = Xl()
+        self.cp = Compact(self, root)
+        self.mode = None
+        self.set_mode(self.conf.get('mode', 'compact'), first=True)
 
         root.after(300, lambda: self.connect(quiet=True))
         self.hk_thread = None
@@ -1350,8 +1357,45 @@ class App:
             u.UnregisterHotKey(None, 100 + i)
         self.hk_tid = None
 
+    def set_mode(self, mode, first=False):
+        """compact: 좁은 버튼판(기본) / detail: 설명이 붙은 자세한 화면"""
+        r = self.root
+        if self.mode:
+            self.conf['geo_c' if self.mode == 'compact' else 'geo'] = r.geometry()
+        self.mode = mode
+        self.conf['mode'] = mode
+        if mode == 'compact':
+            self.detail_f.pack_forget()
+            self.hk_row.pack_forget()
+            self.cp.frame.pack(fill='both', expand=True)
+            self.modeb.configure(text='자세히')
+            r.minsize(220, 420)
+            g = self.conf.get('geo_c')
+            if not g:
+                sw, sh = r.winfo_screenwidth(), r.winfo_screenheight()
+                h = min(690, sh - 100)
+                g = '250x%d+%d+%d' % (h, max(0, sw - 262), 60)
+            r.geometry(g)
+        else:
+            self.cp.frame.pack_forget()
+            self.hk_row.pack(fill='x', side='bottom')
+            self.detail_f.pack(fill='both', expand=True)
+            self.modeb.configure(text='간단')
+            r.minsize(290, 460)
+            r.geometry(self.conf.get('geo', '320x730'))
+        if not first:
+            save_conf(self.conf)
+            self.say('간단 버튼판으로 바꿨습니다. 버튼에 마우스를 올리면 설명이 나옵니다.' if mode == 'compact'
+                     else '자세한 화면입니다. 위의 [간단]을 누르면 버튼판으로 돌아갑니다.')
+
+    def put_char(self, c):
+        self.guard(lambda: (self.hwp.insert_at_cursor(c), self.say('넣었습니다: ' + c)))
+
+    def open_web(self):
+        webbrowser.open(WEB)
+
     def quit(self):
-        self.conf['geo'] = self.root.geometry()
+        self.conf['geo_c' if self.mode == 'compact' else 'geo'] = self.root.geometry()
         save_conf(self.conf)
         self.hotkeys_stop()
         self.root.destroy()
