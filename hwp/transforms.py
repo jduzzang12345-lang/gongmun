@@ -611,7 +611,21 @@ def date_as(kind):
                 return '%d년 %d월 %d일' % (x.year, x.month, x.day)
             if kind == 'dot':
                 return '%d. %d. %d.' % (x.year, x.month, x.day)
+            w = DAY[x.weekday()]
+            if kind == 'dot0':
+                return '%d.%02d.%02d.' % (x.year, x.month, x.day)
+            if kind == 'dots0':
+                return '%d. %02d. %02d.' % (x.year, x.month, x.day)
+            if kind == 'slash':
+                return '%d/%02d/%02d' % (x.year, x.month, x.day)
+            if kind == 'isow':
+                return '%s(%s)' % (x.strftime('%Y-%m-%d'), w)
+            if kind == 'dotw':
+                return '%d. %d. %d.(%s)' % (x.year, x.month, x.day, w)
+            if kind == 'korw':
+                return '%d년 %d월 %d일 %s요일' % (x.year, x.month, x.day, w)
             return "'%02d. %d. %d.(%s)" % (x.year % 100, x.month, x.day, DAY[x.weekday()])
+        s = re.sub(r'((?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)\s*[월화수목금토일]요일', r'\1', s)
         return DATE_RE.sub(rep, s)
     return f
 
@@ -655,6 +669,12 @@ TOOLS['날짜 2026-01-01'] = (date_as('iso'), '여러 날짜 → 2026-01-01', No
 TOOLS['날짜 2026년 1월 1일'] = (date_as('kor'), '여러 날짜 → 2026년 1월 1일', None)
 TOOLS['날짜 요일 빼기'] = (date_as('dot'), '여러 날짜 → 2026. 1. 1.', None)
 TOOLS["날짜 '26. 1. 1."] = (date_as('short'), "여러 날짜 → '26. 1. 1.(목)", None)
+TOOLS['날짜 2026.01.01.'] = (date_as('dot0'), '여러 날짜 → 2026.01.01.', None)
+TOOLS['날짜 2026. 01. 01.'] = (date_as('dots0'), '여러 날짜 → 2026. 01. 01.', None)
+TOOLS['날짜 2026/01/01'] = (date_as('slash'), '여러 날짜 → 2026/01/01', None)
+TOOLS['날짜 2026-01-01(목)'] = (date_as('isow'), '여러 날짜 → 2026-01-01(목)', None)
+TOOLS['날짜 2026. 1. 1.(목)'] = (date_as('dotw'), '여러 날짜 → 2026. 1. 1.(목)', None)
+TOOLS['날짜 2026년 1월 1일 목요일'] = (date_as('korw'), '여러 날짜 → 2026년 1월 1일 목요일', None)
 TOOLS['PDF 정리'] = (pdf_clean, 'PDF 글: 끊긴 줄·이상한 공백·괄호 앞뒤 공백 한 번에', None)
 TOOLS['개수 세기'] = (count_each, '선택한 낱말이 각각 몇 개인지 아래 줄에', None)
 

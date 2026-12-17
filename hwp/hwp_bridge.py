@@ -357,6 +357,14 @@ BORDERS = {
 # 표지 칸: (높이 mm, 종류)
 COVER_ROWS = [(38, 'blank'), (2.2, 'bar'), (50, 'title'), (2.2, 'bar'), (88, 'date'), (32, 'logo')]
 BORDER_PART = {'아래 두 줄', '아래 굵게'}
+# 조직도 직급 상자: (배경, 글자색, 굵게)
+ORG_LEVEL = {
+    '장관': ((31, 56, 100), (255, 255, 255), True),
+    '차관': ((46, 117, 182), (255, 255, 255), True),
+    '실': ((89, 89, 89), (255, 255, 255), True),
+    '국': ((217, 217, 217), (0, 0, 0), True),
+    '과': (None, (0, 0, 0), False),
+}
 
 PAPER = {
     '공문 (위20 아래10 좌우20)': (20, 10, 20, 20, 10, 10),
@@ -1480,6 +1488,111 @@ class _More:
                 h.HAction.Run('TableRightCell')
         self._leave()
 
+
+    # ----- 조직도 그리기 판 (투명 격자표에 칸 합치기·선·색) -----
+    def grid_table(self, cols=14, rows=12):
+        """커서 자리에 선 없는(투명) 격자표: 칸을 드래그해 합치고 선을 그어 조직도를 그림"""
+        h = self.ok()
+        p = h.HParameterSet.HTableCreation
+        h.HAction.GetDefault('TableCreate', p.HSet)
+        p.Rows, p.Cols, p.WidthType, p.HeightType = rows, cols, 2, 0
+        _try(setattr, p.TableProperties, 'TreatAsChar', 1)
+        if not h.HAction.Execute('TableCreate', p.HSet):
+            raise RuntimeError('표를 만들 수 없는 위치입니다')
+        h.HAction.Run('TableCellBlock')
+        h.HAction.Run('TableCellBlockExtend')
+        h.HAction.Run('TableCellBlockExtend')
+        b = h.HParameterSet.HCellBorderFill
+        h.HAction.GetDefault('CellBorderFill', b.HSet)
+        for k in ('Top', 'Bottom', 'Left', 'Right', 'Horz', 'Vert'):
+            self._line(b, k, 0)
+        h.HAction.Execute('CellBorderFill', b.HSet)
+        _try(lambda: self._char('맑은 고딕', 9, False))
+        _try(lambda: self._align_center_block())
+        h.HAction.Run('Cancel')
+
+    def _align_center_block(self):
+        h = self.hwp
+        ps = h.HParameterSet.HParaShape
+        h.HAction.GetDefault('ParagraphShape', ps.HSet)
+        ps.AlignType = 3  # 가운데
+        h.HAction.Execute('ParagraphShape', ps.HSet)
+
+    def side_lines(self, sides, width=0.5, kind='Solid'):
+        """드래그한 칸 묶음의 바깥 쪽 sides('TBLR' 중 글자)에 선 긋기. kind='None'이면 지우기"""
+        h = self.ok()
+        p = h.HParameterSet.HCellBorderFill
+        h.HAction.GetDefault('CellBorderFill', p.HSet)
+        names = {'T': 'Top', 'B': 'Bottom', 'L': 'Left', 'R': 'Right', 'H': 'Horz', 'V': 'Vert'}
+        for ch in sides:
+            n = names[ch]
+            for t, wd, c in (('BorderType' + n, 'BorderWidth' + n, 'BorderColor' + n),
+                             ('Type' + n, 'Width' + n, 'Color' + n)):
+                self._set(p, t, h.HwpLineType(kind))
+                if kind != 'None':
+                    self._set(p, wd, h.HwpLineWidth('%smm' % width))
+                    self._set(p, c, h.RGBColor(0, 0, 0))
+        ok = h.HAction.Execute('CellBorderFill', p.HSet)
+        h.HAction.Run('Cancel')
+        if not ok:
+            raise RuntimeError('표 안에서 칸을 드래그한 뒤 눌러 주세요.')
+
+    def block_fill(self, rgb):
+        """드래그한 칸(없으면 지금 칸) 배경색. rgb=None 이면 배경 지우기"""
+        h = self.ok()
+        p = h.HParameterSet.HCellBorderFill
+        h.HAction.GetDefault('CellBorderFill', p.HSet)
+        f = p.FillAttr
+        if rgb:
+            self._set(f, 'type', h.BrushType('NullBrush|WinBrush'))
+            self._set(f, 'WinBrushFaceColor', h.RGBColor(*rgb))
+            self._set(f, 'WinBrushHatchColor', h.RGBColor(153, 153, 153))
+            self._set(f, 'WinBrushFaceStyle', h.HatchStyle('None'))
+            self._set(f, 'WindowsBrush', 1)
+        else:
+            self._set(f, 'type', h.BrushType('NullBrush'))
+            self._set(f, 'WindowsBrush', 0)
+        ok = h.HAction.Execute('CellBorderFill', p.HSet)
+        h.HAction.Run('Cancel')
+        if not ok:
+            raise RuntimeError('표 안에서 칸을 드래그한 뒤 눌러 주세요.')
+
+    def org_level(self, kind):
+        """드래그한 칸을 합쳐 직급 상자로: 장관·차관·실·국·과 (색·굵기·가운데)"""
+        h = self.ok()
+        fill, fg, bold = ORG_LEVEL[kind]
+        _try(lambda: h.HAction.Run('TableMergeCell'))
+        h.HAction.Run('TableCellBlock')
+        p = h.HParameterSet.HCellBorderFill
+        h.HAction.GetDefault('CellBorderFill', p.HSet)
+        for k in ('Top', 'Bottom', 'Left', 'Right'):
+            self._line(p, k, 0.4)
+        f = p.FillAttr
+        if fill:
+            self._set(f, 'type', h.BrushType('NullBrush|WinBrush'))
+            self._set(f, 'WinBrushFaceColor', h.RGBColor(*fill))
+            self._set(f, 'WinBrushHatchColor', h.RGBColor(153, 153, 153))
+            self._set(f, 'WinBrushFaceStyle', h.HatchStyle('None'))
+            self._set(f, 'WindowsBrush', 1)
+        else:
+            self._set(f, 'type', h.BrushType('NullBrush'))
+            self._set(f, 'WindowsBrush', 0)
+        h.HAction.Execute('CellBorderFill', p.HSet)
+        _try(lambda: self._cs(Bold=1 if bold else 0, TextColor=h.RGBColor(*fg)))
+        _try(lambda: self._align_center_block())
+        _try(lambda: self.cell_valign('center'))
+        h.HAction.Run('Cancel')
+
+    def unit_line(self, text='(단위: 원)'):
+        """표 위 빈 줄에 오른쪽 정렬 단위 글 (예: (단위: 원))"""
+        h = self.ok()
+        ps = h.HParameterSet.HParaShape
+        h.HAction.GetDefault('ParagraphShape', ps.HSet)
+        ps.AlignType = 2  # 오른쪽
+        ps.Indentation = 0
+        h.HAction.Execute('ParagraphShape', ps.HSet)
+        _try(lambda: self._char('맑은 고딕', 10, False))
+        self._insert(text)
 
 for _k, _v in list(vars(_More).items()):
     if callable(_v):

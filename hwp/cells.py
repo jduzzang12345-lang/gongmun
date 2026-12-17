@@ -295,3 +295,25 @@ OPS.update({
     '공백 빼기': (no_space, '칸 안의 띄어쓰기 모두 지우기'),
     '괄호 빼기': (unparen, '15(30%) → 15: 괄호와 그 안 글 지우기'),
 })
+
+
+def _share(M, axis):
+    """다중비율: 숫자 칸마다 같은 줄(axis='row') 또는 같은 열(axis='col') 합계 대비 비율을 아래 줄에 (31.1%)"""
+    out = copy(M)
+    cells = [(i, j, val(c)) for i, r in enumerate(M) for j, c in enumerate(r)
+             if val(c) is not None and '(' not in c and not _year(c)]
+    tot = {}
+    for i, j, v in cells:
+        k = i if axis == 'row' else j
+        tot[k] = tot.get(k, 0) + v
+    for i, j, v in cells:
+        t = tot[i if axis == 'row' else j]
+        if t:
+            out[i][j] = M[i][j].strip() + '\r\n(' + num(v / t * 100, 1) + '%)'
+    return out
+
+
+OPS.update({
+    '가로 비율': (lambda M: _share(M, 'row'), '숫자 칸마다 같은 줄 합계 대비 비율 37 → 37 (31.1%)'),
+    '세로 비율': (lambda M: _share(M, 'col'), '숫자 칸마다 같은 열 합계 대비 비율 37 → 37 (21.1%)'),
+})

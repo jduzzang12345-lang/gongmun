@@ -310,7 +310,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.17-d</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.17-e</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -1513,22 +1513,53 @@ const XCOPS={
  rnd:['랜덤 정렬','줄을 무작위로 섞기',(h,b)=>[h,shuffle(b)]],
  sum:['아래 합계','열마다 맨 아래에 합계 줄',(h,b)=>[h,[...b,b[0]?b[0].map((_,j)=>{const v=b.map(r=>xcNum(r[j])).filter(x=>x!==null);return j===0&&!v.length?'합계':v.length?comma(+v.reduce((a,c)=>a+c,0).toFixed(2)):''}):[]]]],
  avg:['아래 평균','열마다 맨 아래에 평균 줄',(h,b)=>[h,[...b,b[0]?b[0].map((_,j)=>{const v=b.map(r=>xcNum(r[j])).filter(x=>x!==null);return j===0&&!v.length?'평균':v.length?comma(+(v.reduce((a,c)=>a+c,0)/v.length).toFixed(2)):''}):[]]]],
+ nfill:['N번째 열 N+1 채우기','N번째 열 첫 칸 숫자(없으면 1)부터 1씩 늘려 채우기',(h,b,n)=>{const v=xcNum(b[0]?.[n-1]??'');let k=v===null?1:v;return [h,b.map(r=>{r=[...r];while(r.length<n)r.push('');r[n-1]=String(k++);return r})]}],
+ cm:['콤마 넣기','숫자에 세 자리 콤마 10000 → 10,000 (연도·전화번호는 그대로)',(h,b)=>[h,b.map(r=>r.map(c=>{const t=String(c).trim();return /^-?\d{4,}(\.\d+)?$/.test(t)&&!/^(19|20)\d{2}$/.test(t)?comma(t):c}))]],
+ lsum:['←합 (줄 합계를 왼쪽에)','줄마다 2열부터 숫자를 더해 1열에 (1열이 차 있으면 1열 오른쪽에 새 열)',(h,b)=>{const rs=r=>{const v=r.slice(1).map(xcNum).filter(x=>x!==null);return v.length?comma(+v.reduce((a,c)=>a+c,0).toFixed(4)):''};
+  const blank=b.every(r=>!String(r[0]??'').trim());if(blank)return [h,b.map(r=>{r=[...r];r[0]=rs(r);return r})];
+  return [h.map(r=>[r[0],'합계',...r.slice(1)]),b.map(r=>{const s=rs(r);return [r[0],s,...r.slice(1)]})]}],
+ usum:['↑합 (열 합계를 위에)','열마다 아래 숫자를 더해 첫 줄에 (첫 줄이 차 있으면 새 줄)',(h,b)=>{const w=Math.max(0,...b.map(r=>r.length));
+  const blankFirst=b.length>1&&b[0].slice(1).every(c=>!String(c??'').trim());const src=blankFirst?b.slice(1):b;
+  const row=Array.from({length:w},(_,j)=>{const v=src.map(r=>xcNum(r[j]??'')).filter(x=>x!==null);return j===0?(blankFirst&&String(b[0][0]??'').trim()?b[0][0]:'합계'):v.length?comma(+v.reduce((a,c)=>a+c,0).toFixed(4)):''});
+  return [h,blankFirst?[row,...b.slice(1)]:[row,...b]]}],
+ rpct:['가로 비율','숫자 칸마다 같은 줄 합계 대비 비율 37 → 37 (31.1%)',(h,b)=>[h,b.map(r=>{const v=r.map((c,j)=>j&&!/\(/.test(c)?xcNum(c):null);const t=v.reduce((a,c)=>a+(c||0),0);return r.map((c,j)=>v[j]!==null&&t?`${String(c).trim()} (${(v[j]/t*100).toFixed(1)}%)`:c)})]],
+ cpct:['세로 비율','숫자 칸마다 같은 열 합계 대비 비율 37 → 37 (21.1%)',(h,b)=>{const w=Math.max(0,...b.map(r=>r.length)),t=Array.from({length:w},(_,j)=>b.reduce((a,r)=>{const v=j&&!/\(/.test(r[j]??'')?xcNum(r[j]??''):null;return a+(v||0)},0));
+  return [h,b.map(r=>r.map((c,j)=>{const v=j&&!/\(/.test(c)?xcNum(c):null;return v!==null&&t[j]?`${String(c).trim()} (${(v/t[j]*100).toFixed(1)}%)`:c}))]}],
+ unpct:['괄호 빼기','37 (31.1%) → 37: 괄호와 그 안 글 지우기',(h,b)=>[h,b.map(r=>r.map(c=>String(c).replace(/\s*[(（][^()（）]*[)）]/g,'')))]],
+ delta:['증감 계산','뒤에서 둘째·셋째 열(이전·이후)로 맨 끝 열에 증감 (끝 열이 숫자로 차 있으면 새 열)',(h,b)=>{const mode=$('#xcdm').value;const w=Math.max(0,...b.map(r=>r.length));
+  const lastEmpty=b.every(r=>xcNum(r[w-1]??'')===null)||/증감|차이|비교/.test(String(h[0]?.[w-1]??''));let H=h.map(r=>[...r]),B=b.map(r=>{r=[...r];while(r.length<w)r.push('');return r});
+  if(!lastEmpty){H=H.map(r=>{while(r.length<w)r.push('');return [...r,'증감']});B=B.map(r=>[...r,''])}const L=B[0]?B[0].length:0;
+  const dec=(x,y)=>Math.max(...[x,y].map(s=>(String(s).replace(/,/g,'').split('.')[1]||'').replace(/\D.*/,'').length));
+  const unit=s=>(String(s).match(/[^\d.,\s-]+$/)||[''])[0];
+  B=B.map(r=>{const a=xcNum(r[L-3]??''),c=xcNum(r[L-2]??'');if(a===null||c===null)return r;const d=dec(r[L-3],r[L-2]),D=+(c-a).toFixed(d+4),u=unit(r[L-2])===unit(r[L-3])?unit(r[L-2]).replace('%',''):'';
+   const f=x=>comma(Math.abs(x).toFixed(d));let s;
+   if(mode==='B-A')s=(D<0?'-':'')+f(D)+u;else if(mode==='B-A △')s=(D<0?'△':'')+f(D)+u;
+   else if(mode==='B-A △%')s=a===0?'-':((c-a)<0?'△':'')+comma(Math.abs((c-a)/Math.abs(a)*100).toFixed(1))+'%';
+   else if(mode==='B-A △%p')s=(D<0?'△':'')+comma(Math.abs(D).toFixed(Math.max(d,1)))+'%p';
+   else if(mode==='▲▽')s=D?(D<0?'▽':'▲')+f(D)+u:'-';else s=D?(D<0?'↓':'↑')+f(D)+u:'-';
+   r=[...r];r[L-1]=s;return r});return [H,B]}],
+ pre:['앞에 붙이기','N번째 열 칸마다 앞에 [글] 붙이기 (예: 7 → 100이 7100)',(h,b,n)=>{const t=$('#xca').value;return [h,b.map(r=>{r=[...r];if(String(r[n-1]??'').trim())r[n-1]=t+r[n-1];return r})]}],
+ post:['뒤에 붙이기','N번째 열 칸마다 뒤에 [글] 붙이기',(h,b,n)=>{const t=$('#xca').value;return [h,b.map(r=>{r=[...r];if(String(r[n-1]??'').trim())r[n-1]=r[n-1]+t;return r})]}],
+ rep:['범위 안 바꾸기','붙여넣은 표 안에서만 [글]을 [바꿀 글]로 (비우면 지우기)',(h,b)=>{const a=$('#xca').value,c=$('#xcb').value;if(!a)return [h,b];return [h,b.map(r=>r.map(x=>String(x).split(a).join(c)))]}],
+ dfmt:['날짜 모양 바꾸기','모든 칸의 날짜를 고른 모양으로',(h,b)=>{const k=$('#xcdf').value,W='일월화수목금토';return [h,b.map(r=>r.map(c=>{const s=String(c).replace(/(\d{1,2}\s*일)\s*[일월화수목금토]요일/,'$1');const iso=xcDate(s);if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return c;
+  const [y,m,d]=iso.split('-').map(Number),w=W[new Date(y,m-1,d).getDay()],p=x=>String(x).padStart(2,'0');
+  return {dot0:`${y}.${p(m)}.${p(d)}.`,dots0:`${y}. ${p(m)}. ${p(d)}.`,dot:`${y}. ${m}. ${d}.`,iso:iso,slash:`${y}/${p(m)}/${p(d)}`,isow:`${iso}(${w})`,dotw:`${y}. ${m}. ${d}.(${w})`,kor:`${y}년 ${m}월 ${d}일`,korw:`${y}년 ${m}월 ${d}일 ${w}요일`}[k]}))]}],
  med:['아래 중위값','열마다 맨 아래에 중위값 줄',(h,b)=>[h,[...b,b[0]?b[0].map((_,j)=>{const v=b.map(r=>xcNum(r[j])).filter(x=>x!==null);return j===0&&!v.length?'중위값':v.length?comma(+median(v).toFixed(2)):''}):[]]]],
 };
-const XCG=[['정리',['date','blank','trim','digits','k1','m1','num']],['계산',['calc','age','sum','avg','med']],['정렬',['rank','first','rnd']]];
+const XCG=[['정리',['date','blank','trim','digits','k1','m1','num']],['계산',['calc','age','sum','avg','med']],['표 계산 (한글 표에서 복사해도 됨)',['nfill','cm','lsum','usum','rpct','cpct','unpct']],['정렬',['rank','first','rnd']]];
 let xcUndo=null;
 function xcTab(){const rows=xcRows();
  $('#tg').innerHTML=`<div class="biz"><div class="bz2"><div><h4>엑셀에서 범위를 복사(Ctrl+C) → 여기에 붙여넣기(Ctrl+V)</h4><textarea id="xcin" rows="12" placeholder="순번	소속	직급	이름	날짜&#10;1	행정안전부	주무관	공무원	2024년1월1일&#10;2	충주시	팀장		2024.2.2.">${esc(XC.raw)}</textarea>
   <label><input type="checkbox" id="xch"${XC.head?' checked':''}> 첫 줄은 항목(제목줄)</label><label>N = <input id="xcn" type="number" min="1" value="${XC.n}" style="width:4.5em"> 번째 열</label>
   ${XCG.map(([g,ks])=>`<h4 style="margin-top:8px">${g}</h4><div class="xb" style="margin-top:2px">${ks.map(k=>`<button class="sm${k==='date'||k==='blank'||k==='calc'||k==='rank'?' k':''}" data-xc="${k}" title="${esc(XCOPS[k][1])}">${XCOPS[k][0].replace('N번째',XC.n+'번째')}</button>`).join('')}</div>`).join('')}
-  <h4 style="margin-top:8px">세기</h4><div class="xb" style="margin-top:2px"><button class="sm k" id="xccnt">${XC.n}번째 열 각각 카운트</button><button class="sm" id="xcall">전체 각각 카운트</button></div></div>
+  <h4 style="margin-top:8px">증감 열</h4><div class="xb" style="margin-top:2px"><select id="xcdm"><option>B-A</option><option>B-A △</option><option>B-A △%</option><option>B-A △%p</option><option>▲▽</option><option>↑↓</option></select><button class="sm k" data-xc="delta" title="${esc(XCOPS.delta[1])}">증감 계산</button></div><h4 style="margin-top:8px">날짜 모양</h4><div class="xb" style="margin-top:2px"><select id="xcdf"><option value="dot0">2026.01.01.</option><option value="dots0">2026. 01. 01.</option><option value="dot">2026. 1. 1.</option><option value="iso">2026-01-01</option><option value="slash">2026/01/01</option><option value="isow">2026-01-01(목)</option><option value="dotw">2026. 1. 1.(목)</option><option value="kor">2026년 1월 1일</option><option value="korw">2026년 1월 1일 목요일</option></select><button class="sm" data-xc="dfmt" title="${esc(XCOPS.dfmt[1])}">날짜 모양 바꾸기</button></div><h4 style="margin-top:8px">붙이기·바꾸기</h4><div class="xb" style="margin-top:2px"><input id="xca" placeholder="글 (예: 7)" style="width:7em"><input id="xcb" placeholder="바꿀 글" style="width:7em"><button class="sm" data-xc="pre" title="${esc(XCOPS.pre[1])}">${XC.n}번째 열 앞에</button><button class="sm" data-xc="post" title="${esc(XCOPS.post[1])}">${XC.n}번째 열 뒤에</button><button class="sm" data-xc="rep" title="${esc(XCOPS.rep[1])}">표 안 바꾸기</button></div><h4 style="margin-top:8px">세기</h4><div class="xb" style="margin-top:2px"><button class="sm k" id="xccnt">${XC.n}번째 열 각각 카운트</button><button class="sm" id="xcall">전체 각각 카운트</button></div></div>
   <div><h4>미리보기 (<span id="xcnn">0</span>줄)</h4><div class="xp" id="xcpv" style="max-height:420px;overflow:auto"></div><div id="xcct"></div>
   <div class="xb"><button class="sm k" id="xccp">결과 복사 → 엑셀에 Ctrl+V</button><button class="sm" id="xcun">되돌리기</button><button class="sm" id="xcxl">표 만들기로 (서식 입혀 한글에)</button></div>
   <p class="note">엑셀 파일을 직접 고치지 않으므로 원본은 그대로입니다. 결과를 복사해 새 시트나 원래 자리에 붙여넣으세요. 엑셀 서식(색·테두리·글꼴)과 파일 취합은 한글 버튼판의 [엑셀 창]에서 합니다.</p></div></div></div>`;
  const pv=()=>{const rs=xcRows();$('#xcnn').textContent=Math.max(0,rs.length-(XC.head?1:0));$('#xcpv').innerHTML=rs.length?'<table class="mini">'+rs.slice(0,300).map((r,i)=>'<tr>'+r.map(c=>i===0&&XC.head?`<th>${esc(c)}</th>`:`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</table>':'<p class="note">왼쪽에 붙여넣으면 보입니다.</p>'};pv();
  $('#xcin').oninput=e=>{XC.raw=e.target.value;xcSave();pv()};
  $('#xch').onchange=e=>{XC.head=e.target.checked?1:0;xcSave();pv()};
- $('#xcn').oninput=e=>{XC.n=Math.max(1,parseInt(e.target.value,10)||1);xcSave();$('#tg').querySelectorAll('[data-xc]').forEach(b=>b.textContent=XCOPS[b.dataset.xc][0].replace('N번째',XC.n+'번째'));$('#xccnt').textContent=XC.n+'번째 열 각각 카운트'};
+ $('#xcn').oninput=e=>{XC.n=Math.max(1,parseInt(e.target.value,10)||1);xcSave();$('#tg').querySelectorAll('[data-xc]').forEach(b=>{const k=b.dataset.xc;if(k==='pre'||k==='post')b.textContent=XC.n+'번째 열 '+(k==='pre'?'앞에':'뒤에');else if(XCG.some(g=>g[1].includes(k)))b.textContent=XCOPS[k][0].replace('N번째',XC.n+'번째')});$('#xccnt').textContent=XC.n+'번째 열 각각 카운트'};
  $('#tg').querySelectorAll('[data-xc]').forEach(b=>b.onclick=()=>{const rs=xcRows();if(!rs.length)return toast('엑셀 범위를 먼저 붙여넣으세요');
   const h=XC.head?rs.slice(0,1):[],body=XC.head?rs.slice(1):rs;xcUndo=XC.raw;const [h2,b2]=XCOPS[b.dataset.xc][2](h.map(r=>[...r]),body.map(r=>[...r]),XC.n);
   const before=body.length;xcPut([...h2,...b2]);$('#xcin').value=XC.raw;pv();toast(XCOPS[b.dataset.xc][0].replace('N번째',XC.n+'번째')+' 했습니다'+(b2.length!==before?` (${before}줄 → ${b2.length}줄)`:''))});

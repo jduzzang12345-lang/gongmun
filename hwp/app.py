@@ -186,6 +186,10 @@ HELP = {
     '뒤에 붙이기': '선택한 칸마다 뒤에 같은 글을 붙입니다 (예: 명, 원)',
     '칸 안 바꾸기': '선택한 칸 안에서만 글을 찾아 바꿉니다',
     '캡션 넣기': '커서가 있는 표에 캡션(표 번호·제목 자리)을 답니다',
+    '조직도 그리기': '투명 격자표에 칸을 드래그해 합치고 선·다리·색을 입혀 복잡한 조직도를 직접 그립니다',
+    '단위 넣기': '표 위 빈 줄에 (단위: 원) 같은 글을 오른쪽 정렬로 넣습니다',
+    '가로 비율': '숫자 칸마다 같은 줄 합계 대비 비율을 아래에 (31.1%) 처럼 넣습니다',
+    '세로 비율': '숫자 칸마다 같은 열 합계 대비 비율을 아래에 넣습니다',
     '표 증감': '[2023 | 2024 | 증감] 세 칸을 ↘ 드래그 → 맨 끝 칸에 증감 계산',
     '순번 채우기': '표에서 ↘ 드래그: 왼쪽 위 칸 숫자부터 1씩 늘려 채우기',
     '칸 콤마': '표에서 ↘ 드래그: 숫자에 세 자리 콤마 10000 → 10,000',
@@ -1652,6 +1656,59 @@ class App:
         for c in range(4):
             g.columnconfigure(c, weight=1)
         tk.Label(w, text='한 줄에 4단까지, 남는 단은 다음 줄 가운데에 놓습니다.', bg='white', fg='#5d7a70', font=FONT).pack(padx=6, pady=(0, 6))
+
+    ORG_COLORS = [('살구', (252, 228, 214)), ('분홍', (251, 226, 236)), ('연두', (226, 239, 218)), ('민트', (204, 236, 224)),
+                  ('하늘', (222, 235, 247)), ('연노랑', (255, 242, 204)), ('남색', (31, 56, 100)), ('파랑', (46, 117, 182)),
+                  ('회색', (217, 217, 217)), ('흰색', None)]
+
+    def org_draw_win(self):
+        """조직도 그리기 판: 투명 격자표 → 칸 드래그 → 합치기·선·다리·색"""
+        w = self._win('조직도 그리기 판')
+        tk.Label(w, text='① 격자표 넣기 → ② 칸을 드래그 → ③ 버튼\n(빨간 점선은 화면에만 보이고 인쇄되지 않습니다)',
+                 bg='white', fg=INK, font=FONT, justify='left').pack(anchor='w', padx=6, pady=(4, 2))
+
+        def sec(title):
+            tk.Label(w, text=title, bg='white', fg='#00463c', font=FONT_B).pack(anchor='w', padx=6, pady=(4, 0))
+            g = tk.Frame(w, bg='white')
+            g.pack(fill='x', padx=6)
+            return g
+
+        def put(g, items, cols=4):
+            for i, (t, fn) in enumerate(items):
+                self.btn(g, t, fn).grid(row=i // cols, column=i % cols, sticky='nsew', padx=1, pady=1)
+            for c in range(cols):
+                g.columnconfigure(c, weight=1)
+
+        def call(fn, msg, *a):
+            def f():
+                getattr(self.hwp, fn)(*a)
+                self.say(msg + '\n되돌리려면 ↶')
+            return lambda: self.guard(f)
+
+        put(sec('① 투명 격자표 (가로 칸 수)'), [('%d칸' % n, call('grid_table', '%d칸 투명 격자표를 넣었습니다. 칸을 드래그해 합치세요.' % n, n, 12))
+                                          for n in (14, 19, 22, 24)])
+        put(sec('② 상자 (칸 드래그 → 합치고 테두리)'), [('합치고\n진하게', call('merge_box', '칸을 합치고 바깥 테두리를 진하게 했습니다'))] +
+            [(k, call('org_level', '%s 상자로 만들었습니다' % k, k)) for k in ('장관', '차관', '실', '국', '과')] +
+            [('합치기\n풀기', call('act', '칸 나누기 창을 열었습니다', 'TableSplitCell'))], cols=4)
+        lines = [('위', 'T'), ('아래', 'B'), ('왼쪽', 'L'), ('오른쪽', 'R'), ('가운데\n세로', 'V'), ('가운데\n가로', 'H'),
+                 ('┌┐ 다리', 'TLR'), ('└┘ 다리', 'BLR'), ('[ 모양', 'TBL'), ('] 모양', 'TBR')]
+        put(sec('③ 선 긋기 (드래그한 칸 묶음 바깥쪽)'), [(t, call('side_lines', '%s 선을 그었습니다' % t.replace('\n', ' '), k)) for t, k in lines] +
+            [('선\n지우기', call('side_lines', '선을 지웠습니다', 'TBLRHV', 0.12, 'None'))], cols=4)
+        put(sec('④ 칸 배경색'), [(n, call('block_fill', '배경색: ' + n, c)) for n, c in self.ORG_COLORS], cols=5)
+        tk.Label(w, text='다리: 위 상자 가운데에서 아래 상자들 가운데까지 한 줄을 드래그 → [┌┐ 다리]',
+                 bg='white', fg='#5d7a70', font=FONT, wraplength=330, justify='left').pack(anchor='w', padx=6, pady=(4, 6))
+
+    def unit_line(self):
+        t = simpledialog.askstring('단위 넣기', '표 위 빈 줄에 커서를 두고 단위를 적으세요', initialvalue=self.conf.get('unit', '(단위: 원)'), parent=self.root)
+        if not t:
+            return
+        self.conf['unit'] = t
+        save_conf(self.conf)
+
+        def f():
+            self.hwp.unit_line(t)
+            self.say('"%s" 를 오른쪽 정렬로 넣었습니다' % t)
+        self.guard(f)
 
     def seat_plan(self, name=False):
         def f():
