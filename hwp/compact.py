@@ -14,6 +14,9 @@ GREEN = '#00463c'
 LIME = '#e6f5c8'
 LINE = '#9aa5a2'
 CORAL = '#e0533d'
+SOFT = '#dff1e6'   # 강조 단추 (연초록)
+HEAD = '#eaf6ef'   # 탭 줄
+EDGE = '#c9ded3'   # 단추 테두리
 F1 = ('맑은 고딕', 9, 'bold')
 F2 = ('맑은 고딕', 8, 'bold')
 FBIG = ('맑은 고딕', 12, 'bold')
@@ -135,6 +138,14 @@ MARKS = [('노랑', (255, 242, 0)), ('주황', (255, 192, 128)), ('연두', (180
          ('분홍', (255, 170, 210))]
 
 
+def pastel(c):
+    """진한 바탕색 → (연한 바탕, 진한 글자색) 같은 색 계열로"""
+    r, g, b = (int(c[i:i + 2], 16) for i in (1, 3, 5))
+    lt = tuple(int(v + (255 - v) * 0.8) for v in (r, g, b))
+    dk = tuple(int(v * 0.62) for v in (r, g, b))
+    return '#%02x%02x%02x' % lt, '#%02x%02x%02x' % dk
+
+
 def hexc(rgb):
     return '#%02x%02x%02x' % rgb
 
@@ -165,10 +176,10 @@ class Compact:
         self.body = tk.Frame(self.frame, bg='white')
 
         # 아래 탭 고르기
-        bar = tk.Frame(self.frame, bg='#f2f4f3')
+        bar = tk.Frame(self.frame, bg=HEAD)
         bar.pack(fill='x', side='bottom', padx=3, pady=(2, 3))
         for i, (n, ic) in enumerate(PAGES):
-            l = tk.Label(bar, text='%s\n%s' % (ic, n), font=F2, bg='#f2f4f3', fg='#8a9592', cursor='hand2', pady=2)
+            l = tk.Label(bar, text='%s\n%s' % (ic, n), font=F2, bg=HEAD, fg='#5d7a70', cursor='hand2', pady=2)
             l.grid(row=i // 5, column=i % 5, sticky='nsew', padx=1, pady=1)
             l.bind('<Button-1>', lambda e, n=n: self.show(n))
             self.tabs[n] = l
@@ -207,11 +218,11 @@ class Compact:
             return self.a.set_mode('detail')
         if self.cur:
             pass
-            self.tabs[self.cur].configure(fg='#8a9592', bg='#f2f4f3')
+            self.tabs[self.cur].configure(fg='#5d7a70', bg=HEAD)
         self.cv.itemconfigure(self.win, window=self.pages[name])
         self.cv.yview_moveto(0)
         self.cv.after_idle(self._fit)
-        self.tabs[name].configure(fg='white', bg=GREEN)
+        self.tabs[name].configure(fg=GREEN, bg=SOFT)
         self.cur = name
         self.a.conf['page'] = name
 
@@ -234,15 +245,18 @@ class Compact:
 
     def tile(self, g, r, c, text, cmd, span=1, style='dark', key=None, bg=None, fg=None, font=None):
         """style: dark(검정) light(흰) green(강조) 또는 bg 색 지정"""
-        if bg is None:
-            bg = {'dark': INK, 'light': 'white', 'green': GREEN}[style]
+        plain = bg is None
+        if not plain and fg == 'white' and bg.startswith('#') and len(bg) == 7:   # 진한 색 단추 → 같은 색 연하게
+            bg, fg = pastel(bg)
+        if bg is None:   # 밝은 단추: 보통은 흰 바탕, 강조는 연초록
+            bg = {'dark': 'white', 'light': 'white', 'green': SOFT}[style]
         if fg is None:
-            fg = 'white' if style in ('dark', 'green') and bg in (INK, GREEN) else INK
+            fg = GREEN if style == 'green' else INK
         if font is None:
             font = F2 if '\n' in text or len(text) > 4 * span else F1
-        l = tk.Label(g, text=text, bg=bg, fg=fg, font=font, cursor='hand2', bd=1,
-                     relief='solid' if style == 'light' or bg not in (INK, GREEN) else 'flat',
-                     highlightthickness=0, pady=3, padx=0)
+        l = tk.Label(g, text=text, bg=bg, fg=fg, font=font, cursor='hand2', bd=0, relief='flat',
+                     highlightthickness=1, highlightbackground=(GREEN if style == 'green' else EDGE) if plain else bg,
+                     pady=3, padx=0)
         l.grid(row=r, column=c, columnspan=span, sticky='nsew', padx=1, pady=1)
         k = key or text.replace('\n', '')
         d = self.a.desc(k)
@@ -578,7 +592,7 @@ class Compact:
         a = self.a
         r = self.head(f, 0, 'ChatGPT로 보고서 초안 (요청문 → 답 복사 → G서식 변신)')
         r = self.rows(f, r, [
-            ('G서식 변신!', a.gpt_paste, 4, 'G서식 변신', 'dark', {'bg': '#111111', 'fg': 'white', 'font': ('맑은 고딕', 12, 'bold')}),
+            ('G서식 변신!', a.gpt_paste, 4, 'G서식 변신', 'dark', {'bg': '#ffd8cf', 'fg': '#b3261e', 'font': ('맑은 고딕', 12, 'bold')}),
             ('주의\n사항', a.gpt_warn, 2, 'AI 주의사항', 'dark', {'bg': '#d62c1a', 'fg': 'white'}),
             ('사업제목\n20개', lambda: a.gpt_window('사업 제목 20개'), 2, '사업 제목 20개', 'dark', {'bg': '#e8711c', 'fg': 'white'}),
             ('어투\n변환', lambda: a.gpt_window('어투 변환'), 2, '어투 변환', 'dark', {'bg': '#e8711c', 'fg': 'white'}),
@@ -705,7 +719,7 @@ class Compact:
         w.title('엑셀 버튼판')
         w.attributes('-topmost', True)
         w.configure(bg='white')
-        tk.Label(w, text='엑셀 버튼판', bg='#1d6f42', fg='white', font=('맑은 고딕', 10, 'bold'), pady=3).pack(fill='x')
+        tk.Label(w, text='엑셀 버튼판', bg='#e3f2e8', fg='#1d6f42', font=('맑은 고딕', 10, 'bold'), pady=3).pack(fill='x')
         f = tk.Frame(w, bg='white', padx=3, pady=2)
         f.pack(fill='both', expand=True)
         for c in range(self.COLS):

@@ -23,6 +23,8 @@ import cells as C
 from compact import Compact
 
 GREEN = '#00463c'
+HEAD = '#eaf6ef'   # 밝은 머리 줄
+SOFT = '#dff1e6'   # 밝은 강조 단추
 LIME = '#e6f5c8'
 CORAL = '#ff6f59'
 INK = '#1d2b28'
@@ -259,17 +261,17 @@ class App:
         st.map('TNotebook.Tab', background=[('selected', LIME)])
 
         # ----- 머리 -----
-        top = tk.Frame(root, bg=GREEN)
+        top = tk.Frame(root, bg=HEAD)
         top.pack(fill='x')
-        tk.Label(top, text='공문 도우미', bg=GREEN, fg='white', font=('맑은 고딕', 11, 'bold')).pack(side='left', padx=6, pady=4)
-        self.modeb = tk.Label(top, text='', bg='white', fg=GREEN, font=FONT_B, cursor='hand2', padx=4)
+        tk.Label(top, text='공문 도우미', bg=HEAD, fg=GREEN, font=('맑은 고딕', 11, 'bold')).pack(side='left', padx=6, pady=4)
+        self.modeb = tk.Label(top, text='', bg='white', fg=GREEN, font=FONT_B, cursor='hand2', padx=4, highlightthickness=1, highlightbackground='#b9dcc8')
         self.modeb.pack(side='right', padx=(2, 4))
         self.modeb.bind('<Button-1>', lambda e: self.set_mode('detail' if self.mode == 'compact' else 'compact'))
         self.pin = tk.BooleanVar(value=True)
-        tk.Checkbutton(top, text='맨위', variable=self.pin, bg=GREEN, fg='white', selectcolor=GREEN,
-                       activebackground=GREEN, font=FONT,
+        tk.Checkbutton(top, text='맨위', variable=self.pin, bg=HEAD, fg=GREEN, selectcolor='white',
+                       activebackground=HEAD, font=FONT,
                        command=lambda: root.attributes('-topmost', self.pin.get())).pack(side='right')
-        self.conn = tk.Label(top, text='● 연결', bg=GREEN, fg='#ff9a8a', font=FONT_B, cursor='hand2')
+        self.conn = tk.Label(top, text='● 연결', bg=HEAD, fg='#c0392b', font=FONT_B, cursor='hand2')
         self.conn.pack(side='right', padx=4)
         self.conn.bind('<Button-1>', lambda e: self.connect())
 
@@ -339,7 +341,7 @@ class App:
     # ---------- 만들기 도우미 ----------
     def btn(self, parent, text, cmd, strong=False, bg=None, fg=None, help_key=None):
         b = tk.Button(parent, text=text, command=cmd, font=FONT_B if strong else FONT,
-                      bg=bg or (GREEN if strong else 'white'), fg=fg or ('white' if strong else INK),
+                      bg=bg or (SOFT if strong else 'white'), fg=fg or (GREEN if strong else INK),
                       activebackground=LIME, relief='solid', bd=1, padx=2, pady=3, cursor='hand2')
         key = help_key or text
         d = self.desc(key)
@@ -411,8 +413,8 @@ class App:
         g = self.section(f, '글머리 (단계별 글꼴·내어쓰기 자동)')
         for i, b in enumerate(['□', '○', '-', '*', '※']):
             tk.Button(g, text=b, command=lambda n=b: self.run(n), font=('맑은 고딕', 13, 'bold'),
-                      bg=INK, fg='white', activebackground=GREEN, activeforeground='white',
-                      relief='flat', cursor='hand2').grid(row=0, column=i, sticky='nsew', padx=1, pady=1)
+                      bg='white', fg=INK, activebackground=LIME, activeforeground=INK,
+                      relief='solid', bd=1, cursor='hand2').grid(row=0, column=i, sticky='nsew', padx=1, pady=1)
             g.columnconfigure(i, weight=1)
         g2 = tk.Frame(g, bg='white')
         g2.grid(row=1, column=0, columnspan=5, sticky='nsew')
@@ -1574,7 +1576,7 @@ class App:
         w.title('단축키 모음')
         w.attributes('-topmost', True)
         w.configure(bg='white')
-        tk.Label(w, text='단축키 모음', bg=GREEN, fg='white', font=FONT_BIG, pady=4).pack(fill='x')
+        tk.Label(w, text='단축키 모음', bg=HEAD, fg=GREEN, font=FONT_BIG, pady=4).pack(fill='x')
         body = tk.Frame(w, bg='white', padx=8, pady=6)
         body.pack(fill='both', expand=True)
         for gi, (title, items) in enumerate(groups):
@@ -1627,7 +1629,7 @@ class App:
         w.configure(bg='white')
         if size:
             w.geometry(size)
-        tk.Label(w, text=title, bg=GREEN, fg='white', font=FONT_B, pady=3).pack(fill='x')
+        tk.Label(w, text=title, bg=HEAD, fg=GREEN, font=FONT_B, pady=3).pack(fill='x')
         return w
 
     def _text(self, w, value='', h=12):
