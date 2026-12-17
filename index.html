@@ -390,12 +390,12 @@ function gptDlg(name,memo){const sa=ed.selectionStart,sb=ed.selectionEnd,sel=mem
  const plan=!!(GP.plans[name]||TPL[name]);
  d.innerHTML=`<h3>ChatGPT 요청문 — ${esc(name)}</h3><p class="note">① [입력내용] 아래에 무엇을·언제·어디서·누가 적기 → ② 복사 + ChatGPT 열기 → ③ 답을 복사해 아래 칸에 붙여넣기 → ④ G서식 변신</p>
  <p style="color:#c0392b;font-weight:700;margin:4px 0">주의: 개인정보·비공개 내용은 넣지 마세요 (외부 AI로 보내집니다)</p>
- <textarea id="gpq" rows="12" style="width:100%"></textarea><div class="kb" style="justify-content:flex-start"><button class="sm k" id="gpo">② 복사 + ChatGPT 열기</button><button class="sm" id="gpc">복사만</button>${plan?'<button class="sm" id="gps">AI 없이 뼈대만</button>':''}</div>
+ <textarea id="gpq" rows="12" style="width:100%"></textarea><div class="kb" style="justify-content:flex-start"><a class="sm k" id="gpo" target="_blank" rel="noopener" href="https://chatgpt.com/" style="text-decoration:none;display:inline-flex;align-items:center">② 복사 + ChatGPT 열기 ↗</a><button class="sm" id="gpc">복사만</button>${plan?'<button class="sm" id="gps">AI 없이 뼈대만</button>':''}</div>
  <textarea id="gpa" rows="6" style="width:100%;margin-top:8px" placeholder="③ ChatGPT 답을 여기에 붙여넣기"></textarea>
  <div class="kb"><button class="sm k" id="gpg">④ G서식 변신 → 편집 칸 커서 자리</button><button class="sm" id="gpx">닫기</button></div>`;
  const q=d.querySelector('#gpq');q.value=gptPrompt(name,sel);
  const put=t=>{d.close();foc();snap();const keep=memo==null&&sb>sa&&ed.value.slice(sa,sb)===sel;const a=keep?sa:ed.selectionStart,b=keep?sb:ed.selectionEnd;ed.setRangeText((a?'\n':'')+t+'\n',a,b,'end');const p=ed.selectionStart;ed.value=renum(ed.value);ed.setSelectionRange(p,p);changed();toast('넣었습니다. 숫자·날짜를 꼭 확인하세요')};
- d.querySelector('#gpo').onclick=()=>aiOpen(q.value,'gpt');d.querySelector('#gpc').onclick=()=>copyText(q.value);
+ const go=d.querySelector('#gpo');go.onclick=e=>{go.href=aiUrl(q.value,'gpt');syncCopy(q.value);toast('요청문을 복사했습니다. ChatGPT 답을 복사해 ③에 붙여넣으세요')};d.querySelector('#gpc').onclick=()=>{toast(syncCopy(q.value)?'복사했습니다':'복사했습니다 (안 되면 글을 길게 눌러 복사)')};
  if(plan)d.querySelector('#gps').onclick=()=>put(kwText(GP.plans[name]||TPL[name]));
  d.querySelector('#gpg').onclick=()=>{const a=gptAnswer(d.querySelector('#gpa').value);if(!a)return toast('ChatGPT 답을 먼저 붙여넣으세요');put(kwText(a))};
  d.querySelector('#gpx').onclick=()=>d.close();d.showModal();
@@ -1016,12 +1016,16 @@ function aiSites(){const s=$('#aisite');s.innerHTML=(AI?'<option value="in">이 
  if(!AI&&aiSite==='in')aiSite='gpt';s.value=aiSite;if(s.value!==aiSite){s.value=s.options[0].value;aiSite=s.value}
  $('#aipaste').hidden=aiSite==='in';$('#ain').textContent=aiSite==='in'?'드래그로 고른 부분만, 안 고르면 전체를 고칩니다. 결과가 마음에 안 들면 되돌리기(Ctrl+Z).':'버튼 → 요청문이 복사되고 AI 창이 열립니다(무료). 답을 복사해 온 뒤 [복사한 AI 답 넣기]. 고른 부분만, 안 고르면 전체.'}
 $('#aisite').onchange=e=>{aiSite=e.target.value;try{localStorage.setItem('gm.aisite',aiSite)}catch(_){}aiSites()};
-async function aiOpen(prompt,site){site=site||aiSite;const S=SITES[site]||SITES.gpt;
- try{await navigator.clipboard.writeText(prompt)}catch(_){}
- const url=S[1]&&encodeURIComponent(prompt).length<7000?S[1](prompt):S[2];
- const w=window.open(url,'_blank','noopener');
- toast(S[1]&&url!==S[2]?'ChatGPT에 요청을 넣어 열었습니다. 답을 복사해 오세요':'요청문을 복사했습니다. 열린 창에 Ctrl+V 로 보내고, 답을 복사해 오세요');
- if(!w&&!document.hidden)setTimeout(()=>toast('새 창이 막혔습니다. '+S[2]+' 에 직접 가서 Ctrl+V'),1700)}
+function syncCopy(s){let ok=false;const h=document.querySelector('dialog[open]')||document.body,t=document.createElement('textarea');t.value=s;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;left:0;opacity:0;width:1px;height:1px';h.append(t);t.select();t.setSelectionRange(0,s.length);try{ok=document.execCommand('copy')}catch(_){}t.remove();try{navigator.clipboard.writeText(s).catch(()=>{})}catch(_){}return ok}
+function aiUrl(prompt,site){const S=SITES[site]||SITES.gpt;return S[1]&&encodeURIComponent(prompt).length<7000?S[1](prompt):S[2]}
+function aiLinkDlg(url,name){let d=document.getElementById('aild');if(!d){d=document.createElement('dialog');d.id='aild';d.className='kbd';document.body.append(d)}
+ d.innerHTML=`<h3>요청문을 복사했습니다</h3><p class="note">아래 버튼을 눌러 ${esc(name)}을(를) 여세요. 입력칸을 길게 눌러 <b>붙여넣기</b> 하면 됩니다.</p><div class="kb"><a class="sm k" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="${esc(url)}">${esc(name)} 열기 ↗</a><button class="sm" id="aildx">닫기</button></div>`;
+ d.querySelector('a').onclick=()=>setTimeout(()=>d.close(),300);d.querySelector('#aildx').onclick=()=>d.close();d.showModal()}
+function aiOpen(prompt,site){site=site||aiSite;const S=SITES[site]||SITES.gpt,url=aiUrl(prompt,site);
+ syncCopy(prompt);
+ let w=null;try{w=window.open(url,'_blank')}catch(_){}
+ if(w){try{w.opener=null}catch(_){}toast(S[1]&&url!==S[2]?'ChatGPT에 요청을 넣어 열었습니다. 답을 복사해 오세요':'요청문을 복사했습니다. 열린 창에 붙여넣기 하고, 답을 복사해 오세요')}
+ else aiLinkDlg(url,S[0].replace(/\s*\(.*\)/,''))}
 $('#aipaste').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(_){}
  if(!t.trim())return toast('복사한 답을 못 읽었습니다. 편집 칸 그 자리에 Ctrl+V 하고 "AI 답변 → 개조식"을 누르세요');
  t=t.replace(/^```[a-z]*\n?|\n?```\s*$/g,'').replace(/\s+$/,'');
