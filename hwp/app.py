@@ -142,6 +142,8 @@ HELP = {
     '자간 −1': '글자 사이를 1% 좁게 (줄이 한 글자 넘칠 때)',
     '자간 +1': '글자 사이를 1% 넓게',
     '자간 0': '자간을 0으로 되돌리기',
+    '자간 사냥': '마지막 줄에 몇 글자만 넘어간 문단을 찾아 자간을 1%씩 줄여 한 줄 당기기. 드래그하면 그 안만, 아니면 문서 전체',
+    '사냥 설정': '자간 사냥 기준: 몇 글자 이하 꼬리줄을, 자간 몇 %까지 줄여 당길지',
     '어절 정리 해제': '[어절 정리]를 풀기: 글자 단위 줄바꿈 + 자간 0',
     '반으로 가르기': '지금 칸을 세로로 두 칸으로 나누기',
     '합치고 진하게': '드래그한 칸들을 합치고 바깥 테두리를 진하게 (조직도 상자)',
@@ -444,6 +446,8 @@ class App:
                                       ('어절 정리 해제', lambda: self.hw('unkeep_words', '어절 정리를 풀었습니다 (자간 0)'))]):
             self.btn(g, t, cmd, help_key=t).grid(row=0, column=i, sticky='nsew', padx=1, pady=1)
             g.columnconfigure(i, weight=1)
+        self.btn(g, '자간 사냥 (꼬리 줄 당기기)', lambda: self.hunt(), True, help_key='자간 사냥').grid(row=1, column=0, columnspan=3, sticky='nsew', padx=1, pady=1)
+        self.btn(g, '사냥 설정', self.hunt_opt, help_key='사냥 설정').grid(row=1, column=3, sticky='nsew', padx=1, pady=1)
 
         g = self.section(f, '바꾸기')
         self.grid(g, ['AI → 개조식', '공문 → AI', '엔터 정리', '여백 정리'], 2, strong={'AI → 개조식'})
@@ -759,6 +763,33 @@ class App:
             v = self.hwp.spacing(d)
             self.say('자간 %d%% 로 했습니다\n되돌리려면 ↶' % v)
         self.guard(f)
+
+    def hunt(self, whole=None):
+        c = self.conf.get('hunt', {})
+        tmax, lim = int(c.get('tail', 5)), int(c.get('limit', -10))
+
+        def f():
+            ok, bad, seen = self.hwp.tail_hunt(tmax, lim, whole)
+            if not seen:
+                return self.say('%d글자 이하로 넘어간 줄이 없습니다 👍' % tmax)
+            m = '자간 사냥: %d문단을 한 줄 당겼습니다' % ok
+            if bad:
+                m += '\n%d문단은 자간 %d%%까지 줄여도 안 돼서 그대로 두었습니다' % (bad, lim)
+            self.say(m + '\n되돌리려면 ↶')
+        self.guard(f)
+
+    def hunt_opt(self):
+        from tkinter import simpledialog
+        c = self.conf.setdefault('hunt', {})
+        t = simpledialog.askinteger('자간 사냥', '마지막 줄이 몇 글자 이하면 당길까요? (1~15)', initialvalue=c.get('tail', 5), minvalue=1, maxvalue=15, parent=self.root)
+        if t is None:
+            return
+        l = simpledialog.askinteger('자간 사냥', '자간을 얼마까지 줄여도 될까요? (%, -1 ~ -20)', initialvalue=c.get('limit', -10), minvalue=-20, maxvalue=-1, parent=self.root)
+        if l is None:
+            return
+        c.update(tail=t, limit=l)
+        save_conf(self.conf)
+        self.say('자간 사냥: %d글자 이하 줄을 자간 %d%%까지 줄여 당깁니다' % (t, l))
 
     def kw_apply(self):
         def f():

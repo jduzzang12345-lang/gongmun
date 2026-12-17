@@ -540,6 +540,7 @@ class Compact:
             ('장평−', act('CharShapeWidthDecrease', '장평을 좁혔습니다'), 1, '장평 좁게'),
             ('자간−1', lambda: a.space(-1), 1, '자간 −1'), ('자간+1', lambda: a.space(1), 1, '자간 +1'),
             ('자간0', lambda: a.space(None), 1, '자간 0'),
+            ('자간\n사냥', lambda: a.hunt(), 1, '자간 사냥'), ('사냥\n설정', a.hunt_opt, 1, '사냥 설정'),
             ('서식\n지움', lambda: a.hw('plain_chars', '기본 글자로 바꿨습니다'), 1, '서식 지우기'),
             ('윗첨자\n*', lambda: a.hw('star_super', '윗첨자 * 를 넣었습니다'), 1, '윗첨자 *'),
             ('「 」', lambda: a.run('「 」')),

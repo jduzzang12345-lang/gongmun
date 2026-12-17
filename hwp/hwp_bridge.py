@@ -1240,6 +1240,97 @@ class _More:
             raise RuntimeError('여백을 바꾸지 못했습니다')
 
 
+    # ----- 자간 사냥: 마지막 줄에 몇 글자만 넘어간 문단을 찾아 자간을 줄여 한 줄 당기기 -----
+    def _ki(self):
+        try:
+            k = self.hwp.KeyIndicator()
+            return int(k[3]), int(k[5])
+        except Exception:
+            return None
+
+    def _para_lines(self):
+        """지금 문단의 (줄 수, 마지막 줄 글자 수). 쪽을 넘는 문단은 None"""
+        h = self.hwp
+        h.HAction.Run('MoveParaBegin')
+        a = self._ki()
+        h.HAction.Run('MoveParaEnd')
+        b = self._ki()
+        if not a or not b or a[0] != b[0]:
+            return None
+        end = h.GetPos()[2]
+        h.HAction.Run('MoveLineBegin')
+        tail = end - h.GetPos()[2]
+        return b[1] - a[1] + 1, tail
+
+    def _para_space(self, sp):
+        h = self.hwp
+        h.HAction.Run('MoveParaBegin')
+        h.HAction.Run('MoveSelParaEnd')
+        self._cs(**{'Spacing' + k: sp for k in ('Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User')})
+        h.HAction.Run('Cancel')
+
+    def _para_cur_space(self):
+        h = self.hwp
+        h.HAction.Run('MoveParaBegin')
+        h.HAction.Run('MoveSelParaEnd')
+        cs = h.HParameterSet.HCharShape
+        h.HAction.GetDefault('CharShape', cs.HSet)
+        h.HAction.Run('Cancel')
+        try:
+            return int(cs.SpacingHangul)
+        except Exception:
+            return 0
+
+    def tail_hunt(self, tail_max=5, limit=-10, whole=None):
+        """마지막 줄이 tail_max 글자 이하인 문단을 찾아 자간을 1%씩 줄여(최대 limit%) 한 줄 당김.
+        블록이 있으면 그 안의 문단만, 없으면 문서 본문 전체. 돌려줌: (고친 문단, 못 고친 문단, 살펴본 문단)"""
+        h = self.ok()
+        rng = None
+        if whole is not True and (self.selected_text() or '').strip():
+            try:
+                r = h.GetSelectedPos()
+                if r[0] and r[1] == r[4]:
+                    rng = (r[1], min(r[2], r[5]), max(r[2], r[5]))
+            except Exception:
+                rng = None
+        h.HAction.Run('Cancel')
+        if rng:
+            h.SetPos(rng[0], rng[1], 0)
+        else:
+            h.HAction.Run('MoveDocBegin')
+        lid = h.GetPos()[0]
+        fixed = failed = seen = 0
+        for _ in range(3000):
+            p = h.GetPos()
+            if p[0] != lid or (rng and p[1] > rng[2]):
+                break
+            info = self._para_lines()
+            if info and info[0] >= 2 and 0 < info[1] <= tail_max:
+                seen += 1
+                n0, cur = info[0], self._para_cur_space()
+                ok = False
+                sp = cur
+                while sp > limit:
+                    sp -= 1
+                    self._para_space(sp)
+                    i2 = self._para_lines()
+                    if i2 and i2[0] < n0:
+                        ok = True
+                        break
+                if ok:
+                    fixed += 1
+                else:
+                    self._para_space(cur)
+                    failed += 1
+            h.SetPos(p[0], p[1], 0)
+            before = h.GetPos()[1]
+            h.HAction.Run('MoveNextParaBegin')
+            q = h.GetPos()
+            if q[0] != lid or q[1] <= before:
+                break
+        return fixed, failed, seen
+
+
 for _k, _v in list(vars(_More).items()):
     if callable(_v):
         setattr(Hwp, _k, _v)
