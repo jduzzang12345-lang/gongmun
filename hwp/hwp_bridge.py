@@ -15,7 +15,7 @@ STYLE = {
 }
 
 
-_CELL = re.compile(r'\(([A-Z]+)(\d+)\)')  # KeyIndicator 의 칸 주소 (B2)
+_CELL = re.compile(r'(?<![A-Za-z])\(?([A-Z]{1,3})(\d{1,4})\)?(?![A-Za-z\d])')  # KeyIndicator 의 칸 주소: (B2) 또는 B2 (한글 버전마다 다름)
 
 
 class HwpError(Exception):
@@ -444,9 +444,18 @@ class _Extra:
         h = self.hwp
         s = h.CreateSet('ListParaPos')
         e = h.CreateSet('ListParaPos')
-        if not h.GetSelectedPosBySet(s, e):
-            return None
-        return int(s.Item('List')), int(e.Item('List'))
+        try:
+            if h.GetSelectedPosBySet(s, e):
+                return int(s.Item('List')), int(e.Item('List'))
+        except Exception:
+            pass
+        try:  # 칸 블록(F5)일 때 위 방법이 안 되는 한글 버전이 있음
+            r = h.GetSelectedPos()
+            if r and r[0]:
+                return int(r[1]), int(r[4])
+        except Exception:
+            pass
+        return None
 
     def block_cells(self):
         """선택한 칸들을 줄×칸 행렬로. [[(list_id, 글), ...], ...]"""
@@ -465,7 +474,11 @@ class _Extra:
         h.SetPos(b, 0, 0)
         p2 = self._addr()
         if not p1 or not p2:
-            raise RuntimeError('표 안에서 칸들을 드래그해 주세요.')
+            try:
+                ki = str(self.hwp.KeyIndicator()[-1])
+            except Exception:
+                ki = '?'
+            raise RuntimeError('칸 주소를 읽지 못했습니다 (한글 표시: %s). 이 문구를 알려 주세요.' % ki)
         r1, r2 = sorted((p1[0], p2[0]))
         c1, c2 = sorted((p1[1], p2[1]))
         grid = {}

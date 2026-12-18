@@ -896,7 +896,9 @@ class App:
                 N = C.OPS[name][0](M)
             n = h.write_cells(cells, N)
             if not n:
-                return self.say('바뀐 칸이 없습니다. 숫자가 있는 칸을 ↘ 로 드래그했는지 확인하세요.', True)
+                return self.say('바뀐 칸이 없습니다. 읽은 칸: %d줄 × %d칸 [%s]\n%s' % (
+                    len(M), max(len(r) for r in M), ' | '.join(c or '빈칸' for c in M[0][:6]),
+                    C.OPS[name][1] if name in C.OPS else '숫자가 있는 칸을 ↘ 로 드래그했는지 확인하세요.'), True)
             self.say('%s: %d칸을 고쳤습니다. (%d줄 × %d칸 선택)\n되돌리려면 ↶ 를 여러 번' % (
                 name + (' ' + mode if mode else ''), n, len(M), max(len(r) for r in M)))
         self.guard(f)
