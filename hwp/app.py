@@ -240,7 +240,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.18-a'
+VERSION = '2026.12.18-b'
 
 
 def _try_call(f, *a):

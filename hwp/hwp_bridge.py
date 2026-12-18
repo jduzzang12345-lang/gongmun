@@ -462,8 +462,9 @@ class _Extra:
         h = self.ok()
         lists = self._sel_lists()
         if lists is None:
+            diag = self._diag()
             if not h.HAction.Run('TableCellBlock'):
-                raise RuntimeError('표 안에서 칸들을 ↘ 방향으로 드래그한 뒤 눌러 주세요.')
+                raise RuntimeError('표 안에서 칸들을 ↘ 방향으로 드래그한 뒤 눌러 주세요.\n[점검] ' + diag)
             lists = self._sel_lists()
             if lists is None:
                 raise RuntimeError('선택한 칸을 읽지 못했습니다.')
@@ -497,6 +498,19 @@ class _Extra:
             raise RuntimeError('선택한 칸을 읽지 못했습니다.')
         h.SetPos(a, 0, 0)
         return rows
+
+    def _diag(self):
+        """칸을 못 읽었을 때 원인 찾기용: 연결된 문서·선택 상태·칸 주소"""
+        h = self.hwp
+        out = []
+        for k, f in (('문서', lambda: os.path.basename(h.Path) or '(새 문서)'), ('선택', lambda: h.SelectionMode),
+                     ('칸', lambda: h.KeyIndicator()[-1]), ('위치', lambda: tuple(h.GetPos())),
+                     ('창', lambda: h.XHwpDocuments.Count)):
+            try:
+                out.append('%s=%s' % (k, f()))
+            except Exception as e:
+                out.append('%s=?' % k)
+        return ', '.join(map(str, out))
 
     def _cell_text(self):
         h = self.hwp
