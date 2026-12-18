@@ -878,8 +878,16 @@ class App:
                 return
             arg = (old, new)
 
+        native = {'합→': 'TableFormulaSumHor', '합계 ↓': 'TableFormulaSumVer', '평균 ↓': 'TableFormulaAvgVer'}
+
         def f():
             h = self.hwp
+            if name in native:  # 한글에 들어 있는 블록 계산식 (가로/세로 합계·평균)을 먼저
+                try:
+                    if h.ok().HAction.Run(native[name]):
+                        return self.say('%s: 한글 계산식으로 넣었습니다. 숫자를 고치면 결과도 따라 바뀝니다.\n되돌리려면 ↶' % name)
+                except Exception:
+                    pass
             cells = h.block_cells()
             M = [[t for _, t in row] for row in cells]
             if name == '표 증감':
