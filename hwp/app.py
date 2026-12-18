@@ -240,6 +240,9 @@ HELP = {
 }
 
 
+VERSION = '2026.12.18-a'
+
+
 def _try_call(f, *a):
     try:
         return f(*a)
@@ -270,7 +273,7 @@ class App:
         self.hwp = Hwp()
         self.conf = load_conf()
         self._sticky = 0
-        root.title('공문 도우미')
+        root.title('공문 도우미 ' + VERSION)
         root.attributes('-topmost', True)
         self.FILLS, self.SPECIAL = FILLS, SPECIAL
         root.configure(bg='white')
@@ -289,6 +292,7 @@ class App:
         top = tk.Frame(root, bg=HEAD)
         top.pack(fill='x')
         tk.Label(top, text='공문 도우미', bg=HEAD, fg=GREEN, font=('맑은 고딕', 11, 'bold')).pack(side='left', padx=6, pady=4)
+        tk.Label(top, text=VERSION[5:], bg=HEAD, fg='#5d7a70', font=('맑은 고딕', 7)).pack(side='left')
         self.modeb = tk.Label(top, text='', bg='white', fg=GREEN, font=FONT_B, cursor='hand2', padx=4, highlightthickness=1, highlightbackground='#b9dcc8')
         self.modeb.pack(side='right', padx=(2, 4))
         self.modeb.bind('<Button-1>', lambda e: self.set_mode('detail' if self.mode == 'compact' else 'compact'))
