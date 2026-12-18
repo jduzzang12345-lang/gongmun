@@ -240,7 +240,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.18-b'
+VERSION = '2026.12.18-c'
 
 
 def _try_call(f, *a):
@@ -886,14 +886,35 @@ class App:
 
         def f():
             h = self.hwp
-            if name in native:  # 한글에 들어 있는 블록 계산식 (가로/세로 합계·평균)을 먼저
-                try:
-                    if h.ok().HAction.Run(native[name]):
-                        return self.say('%s: 한글 계산식으로 넣었습니다. 숫자를 고치면 결과도 따라 바뀝니다.\n되돌리려면 ↶' % name)
-                except Exception:
-                    pass
-            cells = h.block_cells()
+            try:
+                cells = h.block_cells()
+            except Exception:
+                if name in native:  # 칸을 못 읽으면 한글에 들어 있는 블록 계산식(가로/세로 합계·평균)으로
+                    try:
+                        if h.ok().HAction.Run(native[name]):
+                            return self.say('%s: 한글 계산식으로 넣었습니다. 결과가 안 보이면 빈 칸까지 같이 드래그하세요.\n되돌리려면 ↶' % name)
+                    except Exception:
+                        pass
+                raise
             M = [[t for _, t in row] for row in cells]
+            if name in ('합→', '합계 ↓'):  # 빈 칸 없이 숫자만 드래그했으면 바로 오른쪽/아래 칸에
+                full = all(C.val(r[-1]) is not None for r in M) if name == '합→' else \
+                    (len(M) > 1 and all(C.val(c) is not None or not c.strip() for c in M[-1]) and any(C.val(c) is not None for c in M[-1]))
+                if full:
+                    if name == '합→':
+                        vals = [C.num(sum(C.val(c) for c in r if C.val(c) is not None), C.decs(*r)) for r in M]
+                        n = h.write_beside(cells, vals, 'right')
+                    else:
+                        w = max(len(r) for r in M)
+                        vals = []
+                        for j in range(w):
+                            col = [r[j] for r in M if j < len(r)]
+                            vs = [C.val(c) for c in col if C.val(c) is not None]
+                            vals.append(C.num(sum(vs), C.decs(*col)) if vs else None)
+                        n = h.write_beside(cells, vals, 'down')
+                    if n:
+                        return self.say('%s: 드래그한 칸 바로 %s 칸 %d곳에 합계를 넣었습니다.\n되돌리려면 ↶' % (name, '오른쪽' if name == '합→' else '아래', n))
+                    return self.say('%s: 합계를 넣을 %s 칸이 없습니다. 빈 칸까지 같이 드래그하거나 표에 칸을 늘려 주세요.' % (name, '오른쪽' if name == '합→' else '아래'), True)
             if name == '표 증감':
                 if max(len(r) for r in M) < 3:
                     raise RuntimeError('[이전 | 이후 | 증감] 세 칸 이상을 ↘ 드래그해 주세요.')

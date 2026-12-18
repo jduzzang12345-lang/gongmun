@@ -499,6 +499,37 @@ class _Extra:
         h.SetPos(a, 0, 0)
         return rows
 
+    def write_beside(self, cells, vals, where='right'):
+        """블록 바로 오른쪽(줄마다) 또는 바로 아래(칸마다) 칸에 값 쓰기. 쓴 칸 수"""
+        h = self.ok()
+        n = 0
+        if where == 'right':
+            targets = [row[-1][0] for row in cells]
+            move = 'TableRightCell'
+        else:
+            targets = [lid for lid, _ in cells[-1]]
+            move = 'TableLowerCell'
+        for lid, v in zip(targets, vals):
+            if v is None:
+                continue
+            h.SetPos(lid, 0, 0)
+            a = self._addr()
+            if not h.HAction.Run(move):
+                continue
+            b = self._addr()
+            if not a or not b or (where == 'right' and (b[0] != a[0] or b[1] != a[1] + 1)) or \
+                    (where != 'right' and (b[1] != a[1] or b[0] <= a[0])):
+                continue
+            h.HAction.Run('MoveListBegin')
+            h.HAction.Run('MoveSelListEnd')
+            if (h.GetTextFile('TEXT', 'saveblock') or '').strip():
+                h.HAction.Run('Delete')
+            else:
+                h.HAction.Run('Cancel')
+            self._insert(v)
+            n += 1
+        return n
+
     def _diag(self):
         """칸을 못 읽었을 때 원인 찾기용: 연결된 문서·선택 상태·칸 주소"""
         h = self.hwp
