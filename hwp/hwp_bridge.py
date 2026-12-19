@@ -174,6 +174,13 @@ def _try(f, *a):
         return False
 
 
+def _try_val(f, *a):
+    try:
+        return f(*a)
+    except Exception:
+        return None
+
+
 class _Boxes:
     def _set(self, obj, name, val):
         _try(setattr, obj, name, val)
@@ -186,6 +193,10 @@ class _Boxes:
         p.Rows = 1
         p.Cols = cols
         p.HeightType = 0
+        if not widths_mm:
+            tw = _try_val(self._text_w_mm)
+            if tw:
+                widths_mm = [tw / cols] * cols
         if widths_mm:
             p.WidthType = 0
             p.WidthValue = h.MiliToHwpUnit(sum(widths_mm))
@@ -197,6 +208,17 @@ class _Boxes:
         _try(setattr, p.TableProperties, 'TreatAsChar', 1)
         if not h.HAction.Execute('TableCreate', p.HSet):
             raise RuntimeError('표를 만들 수 없는 위치입니다')
+
+    def _text_w_mm(self):
+        """지금 쪽의 글 들어가는 너비(mm) = 용지 폭 - 왼쪽·오른쪽 여백 - 제본 여백 (조금 여유)"""
+        h = self.hwp
+        sd = h.HParameterSet.HSecDef
+        h.HAction.GetDefault('PageSetup', sd.HSet)
+        d = sd.PageDef
+        pw = int(d.PaperHeight if int(getattr(d, 'Landscape', 0) or 0) else d.PaperWidth)
+        w = pw - int(d.LeftMargin) - int(d.RightMargin) - int(getattr(d, 'GutterLen', 0) or 0)
+        mm = w / 283.465 - 1.0
+        return mm if 40 < mm < 400 else None
 
     def _cell(self, fill=None, top=0.12, bottom=0.12, left=0.12, right=0.12, color=(0, 0, 0)):
         """현재 칸의 테두리(mm, 0이면 없음)와 배경색"""
@@ -259,8 +281,9 @@ class _Boxes:
         h.HAction.Execute('ParagraphShape', ps.HSet)
 
     def _leave(self):
-        """표 밖(표 바로 뒤)으로 나옵니다."""
+        """표 밖(표 바로 뒤)으로 나옵니다. 한글에 따라 표 앞에 서는 경우가 있어 문단 끝으로 옮김"""
         self.hwp.HAction.Run('CloseEx')
+        self.hwp.HAction.Run('MoveParaEnd')
 
     def _start(self, had_block):
         if had_block:
@@ -311,9 +334,11 @@ class _Boxes:
         self._start(had_block)
         navy = (31, 56, 100)
         lw = 12 if dark else 10 + 5 * len(label)
+        tw = _try_val(self._text_w_mm)
         try:
-            self._table(2)
-            _try(self._col_widths, [lw, None])
+            self._table(2, [lw, tw - lw] if tw else None)
+            if not tw:
+                _try(self._col_widths, [lw, None])
             _try(lambda: self._cell(fill=navy, top=0.4, bottom=0.4, left=0.4, right=0.4, color=navy))
             _try(self._align, True)
             _try(self._char, '맑은 고딕', 15, True)
