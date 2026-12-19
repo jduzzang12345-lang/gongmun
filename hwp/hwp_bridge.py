@@ -524,6 +524,51 @@ class _Extra:
         h.SetPos(a, 0, 0)
         return rows
 
+    def line_cells(self, axis='row'):
+        """커서가 있는 칸의 줄(row) 또는 칸 열(col) 전체: ([(list_id, 글), ...], 지금 칸 순번)"""
+        h = self.ok()
+        h.HAction.Run('Cancel')
+        cur = h.GetPos()[0]
+        a0 = self._addr()
+        if not a0:
+            raise RuntimeError('표 안 칸에 커서를 두고 눌러 주세요.')
+        h.HAction.Run('TableColBegin' if axis == 'row' else 'TableRowBegin')
+        out, seen = [], set()
+        for _ in range(300):
+            lid = h.GetPos()[0]
+            ad = self._addr()
+            if not ad or lid in seen or (axis == 'row' and ad[0] != a0[0]) or (axis != 'row' and ad[1] != a0[1]):
+                break
+            seen.add(lid)
+            out.append((lid, self._cell_text()))
+            if not h.HAction.Run('TableRightCell' if axis == 'row' else 'TableLowerCell'):
+                break
+        h.SetPos(cur, 0, 0)
+        ids = [l for l, _ in out]
+        return out, (ids.index(cur) if cur in ids else len(out) - 1)
+
+    def add_line_after(self, lid, axis='row'):
+        """lid 칸 뒤에 새 칸 열(axis=row) 또는 새 줄(axis=col)을 만들고 그 새 칸의 list_id"""
+        h = self.ok()
+        h.SetPos(lid, 0, 0)
+        if not h.HAction.Run('TableInsertRightColumn' if axis == 'row' else 'TableInsertLowerRow'):
+            raise RuntimeError('표에 칸을 더 만들 수 없습니다.')
+        h.SetPos(lid, 0, 0)
+        if not h.HAction.Run('TableRightCell' if axis == 'row' else 'TableLowerCell'):
+            raise RuntimeError('새 칸으로 가지 못했습니다.')
+        return h.GetPos()[0]
+
+    def write_at(self, lid, v):
+        h = self.ok()
+        h.SetPos(lid, 0, 0)
+        h.HAction.Run('MoveListBegin')
+        h.HAction.Run('MoveSelListEnd')
+        if (h.GetTextFile('TEXT', 'saveblock') or '').strip():
+            h.HAction.Run('Delete')
+        else:
+            h.HAction.Run('Cancel')
+        self._insert(v)
+
     def write_beside(self, cells, vals, where='right'):
         """블록 바로 오른쪽(줄마다) 또는 바로 아래(칸마다) 칸에 값 쓰기. 쓴 칸 수"""
         h = self.ok()

@@ -197,14 +197,14 @@ HELP = {
     '표 증감': '[2023 | 2024 | 증감] 세 칸을 ↘ 드래그 → 맨 끝 칸에 증감 계산',
     '순번 채우기': '표에서 ↘ 드래그: 왼쪽 위 칸 숫자부터 1씩 늘려 채우기',
     '칸 콤마': '표에서 ↘ 드래그: 숫자에 세 자리 콤마 10000 → 10,000',
-    '합계 ↓': '표에서 ↘ 드래그: 맨 아래 줄에 위 칸들의 합계',
+    '합계 ↓': '드래그 없이: 합계 넣을 빈 칸(또는 숫자 칸)에 커서만 두고 누르면 그 열 숫자 합. 빈 칸이 없으면 줄을 하나 늘려서',
     '역합계 ↑': '표에서 ↘ 드래그: 맨 윗줄(합계 줄)에 아래 칸들의 합계',
     '다중비율': '[구분 | 값 | 비율] ↘ 드래그: 맨 끝 칸에 각 값의 비율(%)',
     '곱': '[단가 | 개수 | 금액] ↘ 드래그: 금액 칸 = 단가 × 개수',
     '콤마 빼기': '10,000 → 10000',
     '평균 ↓': '맨 아래 줄에 위 칸들의 평균',
     '←합': '줄마다 맨 앞 칸(합계)에 뒤 칸들의 합',
-    '합→': '줄마다 맨 끝 칸에 앞 칸들의 합',
+    '합→': '드래그 없이: 합계 넣을 빈 칸(또는 숫자 칸)에 커서만 두고 누르면 그 줄 숫자 합. 빈 칸이 없으면 칸을 하나 늘려서',
     '÷천': '숫자를 1,000으로 나누기 (원 → 천원)',
     '×천': '숫자에 1,000 곱하기 (천원 → 원)',
     '값(비율%)': '15 → 15(30%): 선택한 숫자 합계 대비 비율을 괄호로',
@@ -241,7 +241,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.19-b'
+VERSION = '2026.12.19-c'
 
 
 def _try_call(f, *a):
@@ -890,6 +890,11 @@ class App:
             try:
                 cells = h.block_cells()
             except Exception:
+                if name in ('합→', '합계 ↓'):
+                    try:
+                        return self.quick_sum(name)
+                    except Exception:
+                        pass
                 if name in native:  # 칸을 못 읽으면 한글에 들어 있는 블록 계산식(가로/세로 합계·평균)으로
                     try:
                         if h.ok().HAction.Run(native[name]):
@@ -898,6 +903,8 @@ class App:
                         pass
                 raise
             M = [[t for _, t in row] for row in cells]
+            if name in ('합→', '합계 ↓') and len(M) == 1 and len(M[0]) == 1:
+                return self.quick_sum(name)
             if name in ('합→', '합계 ↓'):  # 빈 칸 없이 숫자만 드래그했으면 바로 오른쪽/아래 칸에
                 full = all(C.val(r[-1]) is not None for r in M) if name == '합→' else \
                     (len(M) > 1 and all(C.val(c) is not None or not c.strip() for c in M[-1]) and any(C.val(c) is not None for c in M[-1]))
@@ -915,6 +922,9 @@ class App:
                         n = h.write_beside(cells, vals, 'down')
                     if n:
                         return self.say('%s: 드래그한 칸 바로 %s 칸 %d곳에 합계를 넣었습니다.\n되돌리려면 ↶' % (name, '오른쪽' if name == '합→' else '아래', n))
+                    if len(cells) == 1 if name == '합→' else len(cells[0]) == 1:
+                        h.ok().SetPos(cells[0][0][0], 0, 0)
+                        return self.quick_sum(name)
                     return self.say('%s: 합계를 넣을 %s 칸이 없습니다. 빈 칸까지 같이 드래그하거나 표에 칸을 늘려 주세요.' % (name, '오른쪽' if name == '합→' else '아래'), True)
             if name == '표 증감':
                 if max(len(r) for r in M) < 3:
@@ -936,6 +946,31 @@ class App:
             self.say('%s: %d칸을 고쳤습니다. (%d줄 × %d칸 선택)\n되돌리려면 ↶ 를 여러 번' % (
                 name + (' ' + mode if mode else ''), n, len(M), max(len(r) for r in M)))
         self.guard(f)
+
+    def quick_sum(self, name):
+        """드래그 없이: 커서 칸이 비었으면 그 왼쪽(위) 숫자 합을 그 칸에,
+        숫자 칸이면 그 줄(열)의 다음 빈 칸에 합계. 빈 칸이 없으면 칸(줄)을 하나 늘려서."""
+        h = self.hwp
+        axis = 'row' if name == '합→' else 'col'
+        L, k = h.line_cells(axis)
+        texts = [t for _, t in L]
+        if not texts[k].strip():
+            j = k
+        else:
+            j = next((i for i in range(k + 1, len(texts)) if not texts[i].strip()), None)
+        src = texts[:j] if j is not None else texts
+        vs = [C.val(t) for t in src]
+        nums = [v for v in vs if v is not None]
+        if not nums:
+            return self.say('%s: 이 %s에서 더할 숫자를 찾지 못했습니다. (읽은 칸: %s)' % (
+                name, '줄' if axis == 'row' else '열', ' | '.join(t or '빈칸' for t in texts[:8])), True)
+        v = C.num(sum(nums), C.decs(*[t for t in src if C.val(t) is not None]))
+        added = j is None
+        target = h.add_line_after(L[-1][0], axis) if added else L[j][0]
+        h.write_at(target, v)
+        self.say('%s: 숫자 %d개를 더해 %s에 %s 을(를) 넣었습니다.%s\n되돌리려면 ↶' % (
+            name, len(nums), '새로 만든 칸' if added else ('지금 칸' if j == k else '%s 빈 칸' % ('오른쪽' if axis == 'row' else '아래')), v,
+            ' (빈 칸이 없어 %s을 하나 늘렸습니다)' % ('칸' if axis == 'row' else '줄') if added else ''))
 
     # ---------- AI ----------
     def tab_ai(self, nb):
