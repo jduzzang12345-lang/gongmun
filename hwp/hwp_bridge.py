@@ -1170,6 +1170,35 @@ LAYOUT_STYLE = {'box': dict(top=0.3, bottom=0.3, left=0.3, right=0.3),
 
 
 
+_PL_BULLET = re.compile(r'^([\s\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►\-–·․※*]|\d{1,3}[.)]|[가-하][.)]|\(\d{1,2}\)|\([가-하]\)|[①-⑳]|[Ⅰ-Ⅻ]\.)\s+)')
+_PL_LABEL = re.compile(r'^([^:：\n]{1,12}?)\s*[:：]\s+')
+
+
+def polish_prefix(text, label=True):
+    """둘째 줄을 맞출 앞부분: '␣○␣' (+ 짧은 항목명 '일 시 : ')"""
+    m = _PL_BULLET.match(text)
+    if not m:
+        return ''
+    pre = m.group(1)
+    if label:
+        lm = _PL_LABEL.match(text[len(pre):])
+        if lm and len(re.sub(r'\s', '', lm.group(1))) <= 6:
+            pre += lm.group(0)
+    return pre
+
+
+def polish_width(measure, pre, face, size, bold):
+    """앞부분 폭(pt): 이 PC의 실제 글꼴로, 없으면 한글 1칸·공백/영문 반 칸"""
+    if measure:
+        try:
+            w = measure(face, size, bold, pre)
+            if w and w > 0:
+                return w
+        except Exception:
+            pass
+    return sum(0.5 if (c in ' \t\u00a0-–·․*()' or c.isascii()) else 1.0 for c in pre) * size
+
+
 class _More:
     def photo_table(self, items, cols=2, caption=True, line='위아래 진하게', size='중', had_block=False):
         """items: [(그림 경로, 설명)] → 사진 cols장씩 + (설명 줄) 표"""
@@ -1783,6 +1812,65 @@ class _More:
         h.HAction.Execute('ParagraphShape', ps.HSet)
         h.HAction.Run('Cancel')
         h.HAction.Run('MoveDocBegin')
+
+    # ----- 문단 다듬기: 정렬·어절·내어쓰기(항목 자동 맞춤)·줄간격을 문서 본문 문단마다 -----
+    def polish_paras(self, align='JUSTIFY', word='KEEP', hang='auto', lh=0, limit=5000):
+        """align: JUSTIFY|LEFT|'' / word: KEEP|BREAK|'' / hang: auto|none|숫자(pt)|'' / lh: 0=그대로.
+        돌려줌: (다듬은 문단 수, 내어쓰기 맞춘 수)"""
+        h = self.ok()
+        h.HAction.Run('Cancel')
+        h.HAction.Run('MoveDocBegin')
+        lid = h.GetPos()[0]
+        n = nh = 0
+        for _ in range(limit):
+            if h.GetPos()[0] != lid:
+                break
+            h.HAction.Run('MoveParaBegin')
+            h.HAction.Run('MoveSelParaEnd')
+            text = (self.selected_text() or '').split('\n')[0]
+            h.HAction.Run('Cancel')
+            h.HAction.Run('MoveParaBegin')
+            if text.strip():
+                pre = polish_prefix(text, hang == 'auto')
+                try:
+                    ps = h.HParameterSet.HParaShape
+                    h.HAction.GetDefault('ParagraphShape', ps.HSet)
+                    if align and int(ps.AlignType) in (0, 1, 4):
+                        ps.AlignType = 0 if align == 'JUSTIFY' else 1
+                    if word:
+                        _try(setattr, ps, 'BreakNonLatinWord', 0 if word == 'KEEP' else 1)
+                    if lh:
+                        _try(setattr, ps, 'LineSpacingType', 0)
+                        ps.LineSpacing = int(lh)
+                    cur = int(ps.Indentation)
+                    if hang == 'none':
+                        if cur < 0:
+                            ps.Indentation = 0
+                    elif hang and pre:
+                        if hang == 'auto':
+                            cs = h.HParameterSet.HCharShape
+                            h.HAction.GetDefault('CharShape', cs.HSet)
+                            size = int(cs.Height) / 100.0
+                            w = polish_width(self.measure, pre, str(cs.FaceNameHangul), size, int(cs.Bold))
+                            w = w * int(getattr(cs, 'RatioHangul', 100) or 100) / 100.0 + len(pre) * size * int(getattr(cs, 'SpacingHangul', 0) or 0) / 100.0
+                        else:
+                            w = float(hang)
+                        v = -int(round(w * 100))
+                        if abs(v - cur) > 20:
+                            ps.Indentation = v
+                            nh += 1
+                    h.HAction.Execute('ParagraphShape', ps.HSet)
+                    n += 1
+                except Exception:
+                    pass
+            before = h.GetPos()[1]
+            h.HAction.Run('MoveNextParaBegin')
+            q = h.GetPos()
+            if q[0] != lid or q[1] <= before:
+                break
+        h.HAction.Run('MoveDocBegin')
+        return n, nh
+
 
 for _k, _v in list(vars(_More).items()):
     if callable(_v):

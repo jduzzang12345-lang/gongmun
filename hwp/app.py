@@ -187,6 +187,7 @@ HELP = {
     '칸 안 바꾸기': '선택한 칸 안에서만 글을 찾아 바꿉니다',
     '캡션 넣기': '커서가 있는 표에 캡션(표 번호·제목 자리)을 답니다',
     '서식 점검': '문서 전체 문단의 글꼴·크기·자간·장평·줄 간격·스타일·여백을 세어 서로 다른 것을 알려 줍니다',
+    '문단 다듬기': '문서 본문 문단마다 정렬·어절(단어 안 잘리게)·내어쓰기(□ ○ - 뒤 첫 글자에 맞춤)·줄 간격을 한 번에 맞춥니다',
     '여백 기준': '여백 기준 하나를 골라 문서 전체(모든 구역)를 그 여백으로 맞춥니다',
     '문서 취합': '부서에서 받은 한글 파일 여러 개를 새 문서 하나로 합칩니다 (용지·여백 통일, 부서 소제목, 새 쪽, 자간 정리)',
     '조직도 그리기': '투명 격자표에 칸을 드래그해 합치고 선·다리·색을 입혀 복잡한 조직도를 직접 그립니다',
@@ -240,7 +241,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.18-c'
+VERSION = '2026.12.19-a'
 
 
 def _try_call(f, *a):
@@ -619,7 +620,7 @@ class App:
         g = self.section(f, '문서 취합·서식 점검 (새 기능)')
         for i, (t, fn, k) in enumerate([('부서 문서 취합', self.gather_window, '문서 취합'), ('서식 점검', lambda: self.inspect_win(), '서식 점검'),
                                         ('여백 기준 맞추기', self.margin_win, '여백 기준'), ('조직도 그리기 판', self.org_draw_win, '조직도 그리기'),
-                                        ('단위 넣기 (단위: 원)', self.unit_line, '단위 넣기')]):
+                                        ('단위 넣기 (단위: 원)', self.unit_line, '단위 넣기'), ('문단 다듬기 (내어쓰기 자동)', self.polish_win, '문단 다듬기')]):
             self.btn(g, t, fn, i == 0, help_key=k).grid(row=i // 2, column=i % 2, sticky='nsew', padx=1, pady=1)
         for c in range(2):
             g.columnconfigure(c, weight=1)
@@ -1954,6 +1955,40 @@ class App:
             self.guard(f)
             w.destroy()
         self.btn(w, '맞추기', go, True).pack(fill='x', padx=6, pady=6)
+
+    def polish_win(self):
+        w = self._win('문단 다듬기 (문서 본문 전체)')
+        tk.Label(w, text='문서 본문 문단마다 아래 모양으로 맞춥니다. 글자·글꼴은 그대로입니다.\n(표 안 글은 그대로 · 가운데/오른쪽 정렬 제목은 정렬 유지 · 잘못되면 Ctrl+Z)',
+                 bg='white', fg=INK, font=FONT, justify='left').pack(anchor='w', padx=6, pady=4)
+        c = self.conf
+        opts = [('문단 정렬', 'pl_align', [('양쪽 정렬', 'JUSTIFY'), ('왼쪽 정렬', 'LEFT'), ('그대로', '')]),
+                ('어절 정리', 'pl_word', [('어절 유지 (단어 안 잘리게)', 'KEEP'), ('글자 단위 줄바꿈', 'BREAK'), ('그대로', '')]),
+                ('내어쓰기', 'pl_hang', [('항목 자동 맞춤 (Shift+Tab 효과)', 'auto'), ('12pt', '12'), ('20pt', '20'), ('안 함 (없애기)', 'none'), ('그대로', '')]),
+                ('줄 간격', 'pl_lh', [('그대로', '0'), ('130%', '130'), ('145%', '145'), ('160%', '160'), ('180%', '180')])]
+        vs = {}
+        for lab, key, items in opts:
+            r = tk.Frame(w, bg='white')
+            r.pack(fill='x', padx=6, pady=2)
+            tk.Label(r, text=lab, width=8, anchor='w', bg='white', fg=INK, font=FONT).pack(side='left')
+            names = [n for n, _ in items]
+            cur = c.get(key, items[0][1])
+            v = tk.StringVar(value=next((n for n, x in items if x == cur), names[0]))
+            ttk.Combobox(r, textvariable=v, values=names, state='readonly', font=FONT, width=28).pack(side='left', fill='x', expand=True)
+            vs[key] = (v, dict(items))
+
+        def go():
+            val = {k: m[v.get()] for k, (v, m) in vs.items()}
+            c.update(val)
+            save_conf(c)
+
+            def f():
+                n, nh = self.hwp.polish_paras(val['pl_align'], val['pl_word'], val['pl_hang'], int(val['pl_lh'] or 0))
+                self.say('문단 %d개를 다듬었습니다 (내어쓰기 맞춤 %d개). 마음에 안 들면 Ctrl+Z' % (n, nh))
+            self.guard(f)
+            w.destroy()
+        self.btn(w, '다듬기', go, True).pack(fill='x', padx=6, pady=6)
+        tk.Label(w, text='항목 자동 맞춤: □ ○ - ※ 1. 가. ① 뒤 첫 글자 자리를 이 PC의 실제 글꼴로 재서\n둘째 줄을 맞춥니다. "○ 일 시 : …"처럼 짧은 항목명이 있으면 : 뒤에 맞춥니다.',
+                 bg='white', fg='#666', font=FONT, justify='left').pack(anchor='w', padx=6, pady=(0, 6))
 
     def unit_line(self):
         t = simpledialog.askstring('단위 넣기', '표 위 빈 줄에 커서를 두고 단위를 적으세요', initialvalue=self.conf.get('unit', '(단위: 원)'), parent=self.root)

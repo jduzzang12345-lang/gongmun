@@ -108,6 +108,7 @@ table.mini{border-collapse:collapse;font-size:13px;width:100%}table.mini th,tabl
 .plate .half{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center}.plate .half+.half{border-top:1px dashed #bbb}
 .plate .up{transform:rotate(180deg)}.plate .nm{font-size:100pt;font-weight:700;letter-spacing:.2em;line-height:1.1}.plate .dp{font-size:28pt;color:#1f3864}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block}}
+.plr{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#fff;font-size:14px}.plpv{margin-top:8px;padding:10px 12px;background:#f6f8f7;border-radius:8px;font-family:'휴먼명조','HCR Batang',serif;line-height:1.6}
 @media(max-width:900px){.bz2{grid-template-columns:minmax(0,1fr)}}
 
 .hint{min-height:1.6em;margin:10px 0 0;color:var(--mute);font-size:14px}
@@ -310,7 +311,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.19-a</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.19-b</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -624,7 +625,7 @@ const plainL=l=>l.replace(/<[^>]+>/g,'').trim();
  const pur={l:'공문 순화',h:'금번→이번, 익일→다음 날, 송부→보냄, 개최코자→개최하고자 등 행정 용어를 쉬운 말로',f:purify};
  const tidy={tab:'글 다듬기',items:[sep('줄 정리'),...g('줄 정리'),pur,sep('붙이기·교체'),...g('붙이기·교체'),sep('순번·정렬'),...g('순번·정렬')]};
  const num={tab:'숫자·날짜',items:[...g('숫자·날짜'),sep('계산기'),{l:'날짜 계산기',h:'며칠 뒤·며칠 전(근무일만도), 두 날짜 사이 일수',act:()=>goBiz('date')}]};
- T.splice(0,T.length,{tab:'가이드',items:[]},frm,doc,tidy,num,{tab:'표·엑셀',xl:1,items:[]},{tab:'검사·파일',biz:1,subs:['chk','gat','photo','shrink','form'],items:[]},{tab:'업무 도구',biz:1,subs:['draft','rank','pct','merge','chart','badge','org','seat','date','reply','mm','memo'],items:[]})}
+ T.splice(0,T.length,{tab:'가이드',items:[]},frm,doc,tidy,num,{tab:'표·엑셀',xl:1,items:[]},{tab:'검사·파일',biz:1,subs:['chk','gat','para','photo','shrink','form'],items:[]},{tab:'업무 도구',biz:1,subs:['draft','rank','pct','merge','chart','badge','org','seat','date','reply','mm','memo'],items:[]})}
 const TI={'가이드':'?','문서 만들기':'▤','글머리·서식':'□','글 다듬기':'가','숫자·날짜':'1','표·엑셀':'▦','검사·파일':'✓','업무 도구':'✎'},TN={};
 const SH={'참고 □':'참고','□ 큰 항목':'□','○ 주요내용':'○','- 세부내용':'-','※ 참고':'※','* 주석':'*','글머리 지우기':'글머리\n지움','( ) 괄호':'( )','「 」 낫표':'「 」','AI 답변 → 개조식':'AI→개조식','Ⅰ 소제목':'Ⅰ 소제목',
  '금액 한글화':'금액한글','공문 날짜':'공문날짜','콤마 넣기':'콤마','콤마 빼기':'콤마빼기','증감 분석':'증감분석','증감 문장':'증감문장','증감 문장 소수':'증감소수','산출근거 계산':'산출근거','음수 → △':'음수→△','증감 ▲▼':'▲▼','금액 비율 분배':'금액비율','숫자 일괄 계산':'일괄계산',
@@ -1202,7 +1203,7 @@ function orgHTML(raw){const o=orgRows(raw);if(!o)return '';const {rows,n}=o,F="f
  rows.slice(1).forEach((r,i)=>{h+=`<tr>${r.map(c=>i===0?td(c,'#dbe5f1','#000000',1,11):td(c,'','#000000',0,11)).join('')}</tr>`});
  return h+'</table>'}
 
-const BZTOOLS=[['chk','문서 검사'],['gat','문서 취합'],['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['form','기관 양식'],['badge','명찰·명패'],['org','조직도'],['seat','회의실 배치도'],['date','날짜 계산기'],['reply','회신문'],['mm','메일 머지'],['memo','메모장']];
+const BZTOOLS=[['chk','문서 검사'],['gat','문서 취합'],['para','문단 다듬기'],['draft','초안 만들기'],['rank','직제순 정렬'],['pct','퍼센트 분석'],['merge','엑셀 취합'],['chart','그래프'],['photo','사진 표'],['shrink','용량 줄이기'],['form','기관 양식'],['badge','명찰·명패'],['org','조직도'],['seat','회의실 배치도'],['date','날짜 계산기'],['reply','회신문'],['mm','메일 머지'],['memo','메모장']];
 /* ---- 그래프 ---- */
 const CCOL=['#1f3864','#4f81bd','#9bbb59','#f79646','#8064a2','#4bacc6','#c0504d','#7f7f7f'];
 function chartData(raw,sortDesc){const rows=raw.split('\n').map(l=>l.trim()).filter(Boolean).map(rowCells);if(!rows.length)return null;
@@ -1280,6 +1281,65 @@ async function shrinkFile(f,max,q){const ext=(f.name.match(/\.([^.]+)$/)||['',''
   if(o&&o.length<e.data.length){Object.assign(e,{data:o,method:0,crc:crc32(o),us:o.length});n++}}
  return {blob:zipBuild(ents),n,before:f.size}}
 let SHR=[];
+/* ---- 문단 다듬기 (hwpx: 정렬·어절·내어쓰기 자동·줄간격) ---- */
+const PLB=/^([\s\u00a0\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►\-–·․※*]|\d{1,3}[.)]|[가-하][.)]|\(\d{1,2}\)|\([가-하]\)|[①-⑳]|[Ⅰ-Ⅻ]\.|[ⅰ-ⅻ]\.)[\s\u00a0]+)/;
+const xUnesc=s=>s.replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+function plWidth(pre,face,size,bold,sp,ratio){const t=pre.replace(/[ \u3000]/g,'\u00a0');let w=null;
+ if(face){const has=f=>{_hc.font=`${size}pt '${f}', monospace`;const a=_hc.measureText('가나다abc○□※').width;_hc.font=`${size}pt monospace`;return Math.abs(a-_hc.measureText('가나다abc○□※').width)>0.5};
+  try{if(has(face)){_hc.font=`${bold?'bold ':''}${size}pt '${face}'`;w=_hc.measureText(t).width*0.75}}catch(_){}}
+ if(w==null)w=[...t].reduce((a,ch)=>a+(/[\u00a0\-–·․*().0-9a-zA-Z]/.test(ch)?0.5:1),0)*size;
+ // 자간(%)·장평(%) 반영
+ return w*(ratio||100)/100+[...t].length*size*(sp||0)/100}
+async function hwpxPolish(f,o){const ext=(f.name.match(/\.([^.]+)$/)||['',''])[1].toLowerCase();
+ if(ext==='hwp')throw new Error('.hwp 파일은 바로 다듬을 수 없습니다. 한글에서 [파일 → 다른 이름으로 저장 → 형식 HWPX]로 저장한 뒤 그 파일을 고르세요 (또는 한글용 버튼판의 [문단 다듬기])');
+ if(ext!=='hwpx')throw new Error('.hwpx 파일만 다듬을 수 있습니다');
+ let ents;try{ents=unzipList(await f.arrayBuffer())}catch(_){throw new Error('파일을 열 수 없습니다 (손상됐거나 암호가 걸린 파일)')}
+ if(ents.some(e=>e.flag&1))throw new Error('암호가 걸린 파일은 다듬을 수 없습니다');
+ const rd=async e=>new TextDecoder().decode(e.method===8?await inflateRaw(e.data):e.data);
+ const put=(e,s)=>{const u=new TextEncoder().encode(s);Object.assign(e,{data:u,method:0,crc:crc32(u),us:u.length})};
+ const he=ents.find(e=>/Contents\/header\.xml$/i.test(e.name));if(!he)throw new Error('한글 문서 구조(header.xml)를 찾지 못했습니다');
+ let H=await rd(he);
+ const PP={};for(const m of H.matchAll(/<hh:paraPr id="(\d+)"[\s\S]*?<\/hh:paraPr>/g))PP[m[1]]=m[0];
+ const FACE={};const hf=(H.match(/<hh:fontface lang="HANGUL"[\s\S]*?<\/hh:fontface>/)||[''])[0];for(const m of hf.matchAll(/<hh:font id="(\d+)" face="([^"]*)"/g))FACE[m[1]]=m[2];
+ const CP={};for(const m of H.matchAll(/<hh:charPr id="(\d+)"([^>]*)>([\s\S]*?)<\/hh:charPr>/g)){const g=(re,d)=>{const x=m[3].match(re);return x?+x[1]:d};
+  CP[m[1]]={size:(+(m[2].match(/height="(\d+)"/)||[0,1000])[1])/100,face:FACE[g(/<hh:fontRef hangul="(\d+)"/,0)]||'',bold:/<hh:bold\b/.test(m[3]),sp:g(/<hh:spacing hangul="(-?\d+)"/,0),ratio:g(/<hh:ratio hangul="(\d+)"/,100)}}
+ let next=Math.max(-1,...Object.keys(PP).map(Number))+1;const made={},add=[];
+ const st={p:0,hang:0,changed:0,tbl:0,sample:[]};
+ const clone=(id,ch)=>{const key=id+'|'+JSON.stringify(ch);if(made[key])return made[key];let x=PP[id];if(!x)return id;const x0=x;
+  if(ch.align)x=x.replace(/(<hh:align horizontal=")(JUSTIFY|LEFT|DISTRIBUTE)(")/,`$1${ch.align}$3`);
+  if(ch.word)x=x.replace(/breakNonLatinWord="[A-Z_]+"/,`breakNonLatinWord="${ch.word}"`);
+  if(ch.intent!=null){const vals=[...x.matchAll(/<hc:intent value="(-?\d+)"/g)].map(m=>+m[1]);const r=vals.length>1&&vals[0]?vals[1]/vals[0]:2;let n=0;
+   x=x.replace(/<hc:intent value="-?\d+"/g,()=>`<hc:intent value="${n++===0?ch.intent:Math.round(ch.intent*r)}"`)}
+  if(ch.lh)x=x.replace(/<hh:lineSpacing type="PERCENT" value="\d+"/g,`<hh:lineSpacing type="PERCENT" value="${ch.lh}"`);
+  if(x===x0)return made[key]=id;
+  const nid=String(next++);add.push(x.replace(/^<hh:paraPr id="\d+"/,`<hh:paraPr id="${nid}"`));return made[key]=nid};
+ for(const e of ents){if(!/Contents\/section\d+\.xml$/i.test(e.name))continue;const S=await rd(e);
+  const tk=/<hp:(tbl|drawText)\b|<\/hp:(tbl|drawText)>|<hp:p\b[^>]*>|<\/hp:p>|<hp:run\b[^>]*charPrIDRef="(\d+)"|<hp:t(?:\s[^>]*)?>([\s\S]*?)<\/hp:t>/g;
+  let box=0,m;const stack=[],paras=[];
+  while((m=tk.exec(S))){const s=m[0];
+   if(m[1])box++;else if(m[2])box=Math.max(0,box-1);
+   else if(s.startsWith('<hp:p ')||s==='<hp:p>')stack.push({at:m.index,tag:s,text:'',cp:null,box});
+   else if(s==='</hp:p>'){const p=stack.pop();if(p)paras.push(p)}
+   else if(m[3]!=null){const p=stack[stack.length-1];if(p&&p.cp==null)p.cp=m[3]}
+   else if(m[4]!=null){const p=stack[stack.length-1];if(p)p.text+=xUnesc(m[4])}}
+  const rep=[];
+  for(const p of paras){const pid=(p.tag.match(/paraPrIDRef="(\d+)"/)||[])[1];if(pid==null||!PP[pid])continue;
+   if(p.box&&!o.tbl)continue;if(!p.text.trim())continue;st.p++;if(p.box)st.tbl++;
+   const x=PP[pid],ch={},cur=+((x.match(/<hc:intent value="(-?\d+)"/)||[0,0])[1]);
+   if(o.align)ch.align=o.align;if(o.word)ch.word=o.word;if(o.lh)ch.lh=o.lh;
+   const bm=p.text.match(PLB);if(bm&&o.hang==='auto'){const lm=p.text.slice(bm[1].length).match(/^([^:：\n]{1,12}?)[\s\u00a0]*[:：][\s\u00a0]+/);if(lm&&lm[1].replace(/\s/g,'').length<=6)bm[1]+=lm[0]}
+   if(o.hang==='none'){if(cur<0)ch.intent=0}
+   else if(o.hang&&bm){let w;if(o.hang==='auto'){const c=CP[p.cp]||{size:15};w=plWidth(bm[1],c.face,c.size,c.bold,c.sp,c.ratio)}else w=+o.hang;
+    ch.intent=-Math.round(w*100);if(Math.abs(ch.intent-cur)<=20)delete ch.intent;else st.hang++}
+   const nid=clone(pid,ch);if(nid!==pid){st.changed++;rep.push([p.at,p.tag,p.tag.replace(/paraPrIDRef="\d+"/,`paraPrIDRef="${nid}"`)]);
+    if(st.sample.length<6&&bm&&!p.box)st.sample.push({t:p.text.slice(0,120),pre:bm[1],c:CP[p.cp]||{}})}}
+  if(!rep.length)continue;let out=S;rep.sort((a,b)=>b[0]-a[0]);
+  for(const [at,a,b] of rep)out=out.slice(0,at)+b+out.slice(at+a.length);
+  out=out.replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g,''); // 한글이 열 때 줄을 다시 나눔
+  put(e,out)}
+ if(add.length){H=H.replace(/<\/hh:paraProperties>/,add.join('')+'</hh:paraProperties>').replace(/(<hh:paraProperties itemCnt=")\d+/,`$1${next}`);put(he,H)}
+ return {blob:zipBuild(ents),...st}}
+let PLR=[];
 /* ---- 문서 검사 (hwpx·hwp·pdf·글 → 오타·띄어쓰기·표기·자간·간격) ---- */
 const CKTYPO=[['되요','돼요'],['됬','됐'],['몇일','며칠'],['금새','금세'],['어떻해','어떻게'],['역활','역할'],['일일히','일일이'],['틈틈히','틈틈이'],['깨끗히','깨끗이'],['곰곰히','곰곰이'],['꼼꼼이','꼼꼼히'],['설겆이','설거지'],['왠만','웬만'],['웬지','왠지'],['할껄','할걸'],['읍니다','습니다'],['있슴','있음'],['없슴','없음'],['했슴','했음'],['됨니다','됩니다'],['됬다','됐다'],['오랫만','오랜만'],['희안','희한'],['궁시렁','구시렁'],['내노라','내로라'],['재작년도','재작년'],['결제 올','결재 올'],['요컨데','요컨대'],['댓가','대가'],['갯수','개수'],['촛점','초점'],['나룻터','나루터'],['뒷편','뒤편'],['윗층','위층'],['윗쪽','위쪽'],['아랫층','아래층'],['안밖','안팎'],['짜집기','짜깁기'],['어의없','어이없'],['도데체','도대체'],['연애인','연예인'],['애띤','앳된'],['통채로','통째로'],['개최코자','개최하고자'],['추진코자','추진하고자'],['협조코자','협조하고자']];
 const CKLV={1:'□■',2:'❍○●◦ㅇ',3:'․·‧∙-–',4:'※*'},CKLN={0:'본문',1:'□ 줄',2:'○ 줄',3:'- 줄',4:'※ 줄'};
@@ -1660,6 +1720,17 @@ function bizTab(){
   <div class="note" style="margin-top:8px"><b>왜 틀이 안 깨지나요?</b> 부서 문서를 그대로 복사해 붙이면 부서마다 다른 글꼴·자간·문단 모양이 섞입니다. 여기서는 <b>글만</b> 모아서 이 앱의 공문 서식(□ ○ - 크기·간격)으로 다시 짭니다.<br>
   <b>다음 순서</b> ① [합쳐서 편집 칸으로] → ② 아래 편집 칸에서 확인 → ③ [서식 복사] → 한글 새 문서에 Ctrl+V → ④ 버튼판 [자간 사냥]으로 꼬리 줄 정리<br>
   · 여백은 한글 새 문서에서 정합니다: 버튼판 [여백 기준 맞추기] 또는 한글 [쪽 → 편집 용지(F7)]에서 위 기준 숫자로.<br>· 표는 표로 다시 만들어지고(hwpx), 사진은 빠집니다. 표가 많은 문서는 한글 버튼판의 <b>[문서 취합]</b>(파일 그대로 이어 붙이기)을 쓰세요.<br>· 다음부터는 <b>[기관 양식]</b>에 취합 양식을 등록해 부서에 먼저 나눠 주면 훨씬 덜 깨집니다.</div></div></div>`;
+ if(s==='para')body=`<div class="bz2"><div><h4>① 다듬을 한글 파일 (.hwpx, 여러 개 가능)</h4><input type="file" id="plfi" multiple accept=".hwpx,.hwp">
+  <h4 style="margin-top:10px">② 문단 모양</h4>
+  <label>문단 정렬 <select id="pla">${[['JUSTIFY','양쪽 정렬'],['LEFT','왼쪽 정렬'],['','그대로']].map(([v,n])=>`<option value="${v}"${(BZ.pla??'JUSTIFY')===v?' selected':''}>${n}</option>`).join('')}</select></label>
+  <label>어절 정리 <select id="plw">${[['KEEP_WORD','어절 유지'],['BREAK_WORD','글자 단위 줄바꿈'],['','그대로']].map(([v,n])=>`<option value="${v}"${(BZ.plw??'KEEP_WORD')===v?' selected':''}>${n}</option>`).join('')}</select></label>
+  <label>내어쓰기 <select id="plh">${[['auto','항목 자동 맞춤'],['12','12pt'],['20','20pt'],['none','안 함 (내어쓰기 없애기)'],['','그대로']].map(([v,n])=>`<option value="${v}"${(BZ.plh??'auto')===v?' selected':''}>${n}</option>`).join('')}</select></label>
+  <label>줄 간격 <select id="pll">${[['','그대로'],['130','130%'],['145','145%'],['160','160%'],['180','180%']].map(([v,n])=>`<option value="${v}"${(BZ.pll??'')===v?' selected':''}>${n}</option>`).join('')}</select></label>
+  <label><input type="checkbox" id="plt"${BZ.plt?' checked':''}> 표·글상자 안 글도 다듬기</label>
+  <p class="note"><b>항목 자동 맞춤</b>: □ ○ - ※ 1. 가. ① 같은 기호로 시작하는 문단마다, 기호 바로 뒤 첫 글자 자리("○ 일 시 : "처럼 짧은 항목명이 있으면 : 뒤)를 그 문단의 실제 글꼴·크기·자간으로 재서 둘째 줄을 거기에 맞춥니다.<br>
+  가운데·오른쪽 정렬한 제목은 정렬을 바꾸지 않습니다. 글자·글꼴·표는 그대로이고, 새 파일(_다듬음)로 저장합니다. 파일은 이 기기 안에서만 처리합니다.</p>
+  <button class="k" id="plgo">다시 다듬기 (설정 바꾼 뒤)</button></div>
+  <div><h4>③ 결과</h4><div id="plout"></div></div></div>`;
  if(s==='shrink')body=`<div class="bz2"><div><h4>줄일 파일 고르기 (여러 개 가능)</h4><input type="file" id="sfi" multiple accept=".hwpx,.docx,.pptx,.xlsx,.jpg,.jpeg,.png,.hwp">
   <div class="xb"><label>사진 크기 <select id="ssz">${[['1600','보통 (긴 변 1600픽셀)'],['1200','많이 (긴 변 1200픽셀)'],['2400','조금 (긴 변 2400픽셀)']].map(([v,n])=>`<option value="${v}"${(BZ.ssz||'1600')===v?' selected':''}>${n}</option>`).join('')}</select></label></div>
   <p class="note">문서 속 사진을 줄여서 첨부 용량 제한에 맞춥니다. 사진이 문서에 보이는 크기는 그대로이고, 글·표는 바뀌지 않습니다.<br>
@@ -1768,6 +1839,20 @@ function bizTab(){
   $('#gcp').onclick=()=>{if(!ready())return;copyText(gtMerge(opt()))};
   $('#grp').onclick=()=>{if(!ready())return;copyText(GT.map(g=>`■ ${g.dept} (${g.name}) : ${g.R.length}건\n`+g.R.slice(0,80).map(r=>{const p=g.P[r.i];return `  - [${r.cat}] ${r.m}${r.len?' : '+p.t.slice(r.idx,r.idx+r.len)+(r.fix!=null?' → '+r.fix:''):''}`}).join('\n')).join('\n\n'))};
   draw()}
+ if(s==='para'){const opt=()=>({align:$('#pla').value,word:$('#plw').value,hang:$('#plh').value,lh:+$('#pll').value||0,tbl:$('#plt').checked});
+  const prev=r=>r.sample.length?`<div class="plpv">${r.sample.map(x=>{const w=plWidth(x.pre,x.c.face,x.c.size||15,x.c.bold,x.c.sp,x.c.ratio).toFixed(1);return `<p style="margin:0 0 4px;padding-left:${w}pt;text-indent:-${w}pt;text-align:justify;word-break:keep-all;font-size:11pt">${esc(x.t)}</p>`}).join('')}</div>`:'';
+  const draw=()=>{const o=$('#plout');if(!PLR.length){o.innerHTML='<p class="note">왼쪽에서 .hwpx 파일을 고르면 바로 다듬습니다.</p>';return}
+   o.innerHTML=PLR.map((r,i)=>r.err?`<div class="note">⚠ ${esc(r.name)}: ${esc(r.err)}</div>`:r.busy?`<div class="note">${esc(r.name)} 다듬는 중…</div>`:
+    `<div class="plr"><b>${esc(r.out)}</b><br>글 문단 ${r.p}개 중 <b>${r.changed}개</b> 다듬음 · 내어쓰기 맞춤 <b>${r.hang}개</b>${r.tbl?` · 표·글상자 안 ${r.tbl}개 포함`:''}
+     <div class="xb"><button class="sm k" data-sv="${i}">저장</button></div>${prev(r)}</div>`).join('')+
+    `<p class="note">미리보기는 대략적인 모양입니다. 실제 줄바꿈은 한글에서 열어 확인하세요. 이 화면(Claude 안)에서 저장이 막히면 설치한 공문 도우미 앱(<a href="https://jduzzang12345-lang.github.io/gongmun/" target="_blank" rel="noopener">열기</a>)이나 버튼판의 [문단 다듬기]를 쓰세요.</p>`;
+   o.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{const r=PLR[+b.dataset.sv];saveBlob(r.blob,r.out)})};
+  const run=async fs=>{const op=opt();for(const f of fs){const r={name:f.name,out:f.name.replace(/(\.[^.]+)$/,'_다듬음$1'),file:f,busy:1};PLR=PLR.filter(x=>x.name!==f.name);PLR.unshift(r);draw();
+    try{Object.assign(r,await hwpxPolish(f,op))}catch(x){r.err=x.message}delete r.busy;draw()}};
+  [['pla','pla'],['plw','plw'],['plh','plh'],['pll','pll']].forEach(([id,k])=>$('#'+id).onchange=e=>{BZ[k]=e.target.value;bzSave()});
+  $('#plt').onchange=e=>{BZ.plt=e.target.checked?1:0;bzSave()};
+  $('#plfi').onchange=e=>{const fs=[...e.target.files];e.target.value='';run(fs)};
+  $('#plgo').onclick=()=>{const fs=PLR.filter(r=>r.file).map(r=>r.file);if(!fs.length)return toast('먼저 파일을 고르세요');run(fs.reverse())};draw()}
  if(s==='shrink'){const draw=()=>{const o=$('#sout');if(!SHR.length){o.innerHTML='<p class="note">왼쪽에서 파일을 고르면 바로 줄입니다.</p>';return}
    o.innerHTML='<table class="mini"><tr><th>파일</th><th>전</th><th>후</th><th>사진</th><th></th></tr>'+SHR.map((r,i)=>r.err?`<tr><td>${esc(r.name)}</td><td colspan="4">${esc(r.err)}</td></tr>`:r.busy?`<tr><td>${esc(r.name)}</td><td colspan="4">줄이는 중…</td></tr>`:
     `<tr><td>${esc(r.out)}</td><td>${human(r.before)}</td><td><b>${human(r.blob.size)}</b> (${Math.round((1-r.blob.size/r.before)*100)}%↓)</td><td>${r.n}개</td><td><button class="sm k" data-sv="${i}">저장</button></td></tr>`).join('')+'</table>'+
