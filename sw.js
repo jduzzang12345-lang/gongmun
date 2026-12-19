@@ -1,5 +1,5 @@
 // 공문 도우미 오프라인 저장. 파일을 고치면 아래 버전 숫자를 올리세요.
-const C = 'gongmun-v36';
+const C = 'gongmun-v37';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -16,6 +16,7 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match('index.html')));
     return;
   }
+  if (/\.mp4$/.test(new URL(r.url).pathname)) return; // 영상은 저장하지 않음
   // 아이콘·글꼴 등: 저장본 먼저
   e.respondWith(caches.match(r).then(hit => hit || fetch(r).then(res => {
     if (res.ok || res.type === 'opaque') { const cp = res.clone(); caches.open(C).then(c => c.put(r, cp)); }
