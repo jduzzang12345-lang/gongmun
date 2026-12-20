@@ -1240,7 +1240,7 @@ LAYOUT_STYLE = {'box': dict(top=0.3, bottom=0.3, left=0.3, right=0.3),
 
 
 
-_PL_BULLET = re.compile(r'^([\s\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►\-–·․※*]|\d{1,3}[.)]|[가-하][.)]|\(\d{1,2}\)|\([가-하]\)|[①-⑳]|[Ⅰ-Ⅻ]\.)\s+)')
+_PL_BULLET = re.compile(r'^([\s\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►\-–·․※*]|\d{1,3}[.)]|[가-하][.)]|\(\d{1,2}\)|\([가-하]\)|[Ⅰ-Ⅻ]\.)\s+|[\s\u3000]*[①-⑳❶-❿]\s*)')
 _PL_LABEL = re.compile(r'^([^:：\n]{1,12}?)\s*[:：]\s+')
 
 
@@ -1884,63 +1884,88 @@ class _More:
         h.HAction.Run('MoveDocBegin')
 
     # ----- 문단 다듬기: 정렬·어절·내어쓰기(항목 자동 맞춤)·줄간격을 문서 본문 문단마다 -----
+    def _sel_paras(self):
+        """선택한 범위: (list, 첫 문단, 끝 문단). 선택이 없으면 None"""
+        h = self.hwp
+        try:
+            s = h.CreateSet('ListParaPos')
+            e = h.CreateSet('ListParaPos')
+            if h.GetSelectedPosBySet(s, e):
+                a, b = (int(s.Item('List')), int(s.Item('Para'))), (int(e.Item('List')), int(e.Item('Para')))
+                if a[0] == b[0]:
+                    return a[0], min(a[1], b[1]), max(a[1], b[1])
+        except Exception:
+            pass
+        try:
+            r = h.GetSelectedPos()
+            if r and r[0] and int(r[1]) == int(r[4]):
+                return int(r[1]), min(int(r[2]), int(r[5])), max(int(r[2]), int(r[5]))
+        except Exception:
+            pass
+        return None
+
     def polish_paras(self, align='JUSTIFY', word='KEEP', hang='auto', lh=0, limit=5000):
-        """align: JUSTIFY|LEFT|'' / word: KEEP|BREAK|'' / hang: auto|none|숫자(pt)|'' / lh: 0=그대로.
-        돌려줌: (다듬은 문단 수, 내어쓰기 맞춘 수)"""
+        """align: JUSTIFY|LEFT|'' / word: KEEP|BREAK|'' / hang: auto|auto0|none|숫자(pt)|'' / lh: 0=그대로.
+        글을 선택해 두면 선택한 문단만(표 칸 안도 됨), 아니면 문서 본문 전체.
+        돌려줌: (다듬은 문단 수, 내어쓰기 맞춘 수, 범위 설명)"""
         h = self.ok()
+        sel = self._sel_paras()
         h.HAction.Run('Cancel')
-        h.HAction.Run('MoveDocBegin')
-        lid = h.GetPos()[0]
+        if sel:
+            lid, p1, p2 = sel
+            where = '선택한 %d문단' % (p2 - p1 + 1)
+        else:
+            lid, p1, p2 = 0, 0, limit
+            where = '문서 전체'
         n = nh = 0
-        for _ in range(limit):
-            if h.GetPos()[0] != lid:
+        for pi in range(p1, p2 + 1):
+            if not h.SetPos(lid, pi, 0):
                 break
-            h.HAction.Run('MoveParaBegin')
+            q = h.GetPos()
+            if q[0] != lid or q[1] != pi:
+                break
             h.HAction.Run('MoveSelParaEnd')
             text = (self.selected_text() or '').split('\n')[0]
             h.HAction.Run('Cancel')
-            h.HAction.Run('MoveParaBegin')
-            if text.strip():
-                pre = polish_prefix(text, hang in ('auto', 'auto0'))
-                try:
-                    ps = h.HParameterSet.HParaShape
-                    h.HAction.GetDefault('ParagraphShape', ps.HSet)
-                    if align and int(ps.AlignType) in (0, 1, 4):
-                        ps.AlignType = 0 if align == 'JUSTIFY' else 1
-                    if word:
-                        _try(setattr, ps, 'BreakNonLatinWord', 0 if word == 'KEEP' else 1)
-                    if lh:
-                        _try(setattr, ps, 'LineSpacingType', 0)
-                        ps.LineSpacing = int(lh)
-                    cur = int(ps.Indentation)
-                    if hang == 'none':
-                        if cur < 0:
-                            ps.Indentation = 0
-                    elif hang and pre and not (hang == 'auto0' and cur < 0):
-                        if hang in ('auto', 'auto0'):
-                            cs = h.HParameterSet.HCharShape
-                            h.HAction.GetDefault('CharShape', cs.HSet)
-                            size = int(cs.Height) / 100.0
-                            w = polish_width(self.measure, pre, str(cs.FaceNameHangul), size, int(cs.Bold))
-                            w = w * int(getattr(cs, 'RatioHangul', 100) or 100) / 100.0 + len(pre) * size * int(getattr(cs, 'SpacingHangul', 0) or 0) / 100.0
-                        else:
-                            w = float(hang)
-                        v = -int(round(w * 100))
-                        if abs(v - cur) > 20:
-                            ps.Indentation = v
-                            nh += 1
-                    h.HAction.Execute('ParagraphShape', ps.HSet)
-                    n += 1
-                except Exception:
-                    pass
-            before = h.GetPos()[1]
-            h.HAction.Run('MoveNextParaBegin')
-            q = h.GetPos()
-            if q[0] != lid or q[1] <= before:
-                break
-        h.HAction.Run('MoveDocBegin')
-        return n, nh
-
+            h.SetPos(lid, pi, 0)
+            if not text.strip():
+                continue
+            pre = polish_prefix(text, hang in ('auto', 'auto0'))
+            try:
+                ps = h.HParameterSet.HParaShape
+                h.HAction.GetDefault('ParagraphShape', ps.HSet)
+                if align and int(ps.AlignType) in (0, 1, 4):
+                    ps.AlignType = 0 if align == 'JUSTIFY' else 1
+                if word:
+                    _try(setattr, ps, 'BreakNonLatinWord', 0 if word == 'KEEP' else 1)
+                if lh:
+                    _try(setattr, ps, 'LineSpacingType', 0)
+                    ps.LineSpacing = int(lh)
+                cur = int(ps.Indentation)
+                if hang == 'none':
+                    if cur < 0:
+                        ps.Indentation = 0
+                elif hang and pre:
+                    if hang in ('auto', 'auto0'):
+                        cs = h.HParameterSet.HCharShape
+                        h.HAction.GetDefault('CharShape', cs.HSet)
+                        size = int(cs.Height) / 100.0
+                        w = polish_width(self.measure, pre, str(cs.FaceNameHangul), size, int(cs.Bold))
+                        w = w * int(getattr(cs, 'RatioHangul', 100) or 100) / 100.0 + len(pre) * size * int(getattr(cs, 'SpacingHangul', 0) or 0) / 100.0
+                    else:
+                        w = float(hang)
+                    v = -int(round(w * 100))
+                    done = cur <= v * 0.8  # 이미 80% 이상 내어쓰기 된 문단
+                    if abs(v - cur) > 20 and not (hang == 'auto0' and done):
+                        ps.Indentation = v
+                        nh += 1
+                h.HAction.Execute('ParagraphShape', ps.HSet)
+                n += 1
+            except Exception:
+                pass
+        if not sel:
+            h.HAction.Run('MoveDocBegin')
+        return n, nh, where
 
 for _k, _v in list(vars(_More).items()):
     if callable(_v):

@@ -241,7 +241,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.20-a'
+VERSION = '2026.12.20-b'
 
 
 def _try_call(f, *a):
@@ -1993,7 +1993,7 @@ class App:
 
     def polish_win(self):
         w = self._win('문단 다듬기 (문서 본문 전체)')
-        tk.Label(w, text='문서 본문 문단마다 아래 모양으로 맞춥니다. 글자·글꼴은 그대로입니다.\n(표 안 글은 그대로 · 가운데/오른쪽 정렬 제목은 정렬 유지 · 잘못되면 Ctrl+Z)',
+        tk.Label(w, text='글을 드래그해 두면 그 문단만, 아니면 문서 본문 전체를 맞춥니다.\n(전체일 때 표 안 글은 그대로 · 가운데/오른쪽 정렬 제목은 정렬 유지 · 잘못되면 Ctrl+Z)',
                  bg='white', fg=INK, font=FONT, justify='left').pack(anchor='w', padx=6, pady=4)
         c = self.conf
         opts = [('문단 정렬', 'pl_align', [('양쪽 정렬', 'JUSTIFY'), ('왼쪽 정렬', 'LEFT'), ('그대로', '')]),
@@ -2017,8 +2017,8 @@ class App:
             save_conf(c)
 
             def f():
-                n, nh = self.hwp.polish_paras(val['pl_align'], val['pl_word'], val['pl_hang'], int(val['pl_lh'] or 0))
-                self.say('문단 %d개를 다듬었습니다 (내어쓰기 맞춤 %d개). 마음에 안 들면 Ctrl+Z' % (n, nh))
+                n, nh, where = self.hwp.polish_paras(val['pl_align'], val['pl_word'], val['pl_hang'], int(val['pl_lh'] or 0))
+                self.say('%s: 문단 %d개를 다듬었습니다 (내어쓰기 맞춤 %d개). 마음에 안 들면 Ctrl+Z' % (where, n, nh))
             self.guard(f)
             w.destroy()
         self.btn(w, '다듬기', go, True).pack(fill='x', padx=6, pady=6)
