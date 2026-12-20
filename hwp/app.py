@@ -187,6 +187,7 @@ HELP = {
     '칸 안 바꾸기': '선택한 칸 안에서만 글을 찾아 바꿉니다',
     '캡션 넣기': '커서가 있는 표에 캡션(표 번호·제목 자리)을 답니다',
     '서식 점검': '문서 전체 문단의 글꼴·크기·자간·장평·줄 간격·스타일·여백을 세어 서로 다른 것을 알려 줍니다',
+    '목차 쪽 번호': '목차(제목 …… 쪽) 줄마다 그 제목이 실제로 있는 쪽을 찾아 쪽 번호를 고칩니다. 문서를 고친 뒤 마지막에 누르세요',
     '문단 다듬기': '문서 본문 문단마다 정렬·어절(단어 안 잘리게)·내어쓰기(□ ○ - 뒤 첫 글자에 맞춤)·줄 간격을 한 번에 맞춥니다',
     '여백 기준': '여백 기준 하나를 골라 문서 전체(모든 구역)를 그 여백으로 맞춥니다',
     '문서 취합': '부서에서 받은 한글 파일 여러 개를 새 문서 하나로 합칩니다 (용지·여백 통일, 부서 소제목, 새 쪽, 자간 정리)',
@@ -241,7 +242,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.20-c'
+VERSION = '2026.12.20-d'
 
 
 def _try_call(f, *a):
@@ -620,7 +621,7 @@ class App:
         g = self.section(f, '문서 취합·서식 점검 (새 기능)')
         for i, (t, fn, k) in enumerate([('부서 문서 취합', self.gather_window, '문서 취합'), ('서식 점검', lambda: self.inspect_win(), '서식 점검'),
                                         ('여백 기준 맞추기', self.margin_win, '여백 기준'), ('조직도 그리기 판', self.org_draw_win, '조직도 그리기'),
-                                        ('단위 넣기 (단위: 원)', self.unit_line, '단위 넣기'), ('문단 다듬기 (내어쓰기 자동)', self.polish_win, '문단 다듬기')]):
+                                        ('단위 넣기 (단위: 원)', self.unit_line, '단위 넣기'), ('문단 다듬기 (내어쓰기 자동)', self.polish_win, '문단 다듬기'), ('목차 쪽 번호 맞추기', self.toc_pages, '목차 쪽 번호')]):
             self.btn(g, t, fn, i == 0, help_key=k).grid(row=i // 2, column=i % 2, sticky='nsew', padx=1, pady=1)
         for c in range(2):
             g.columnconfigure(c, weight=1)
@@ -1990,6 +1991,18 @@ class App:
             self.guard(f)
             w.destroy()
         self.btn(w, '맞추기', go, True).pack(fill='x', padx=6, pady=6)
+
+    def toc_pages(self):
+        def f():
+            n, total, rep = self.hwp.toc_pages()
+            miss = [t for t, o, x in rep if x is None]
+            w = self._win('목차 쪽 번호 맞추기')
+            lines = ['%s  %s → %s%s' % ('✔' if x is not None and str(x) == o else ('✎' if x is not None else '?'), t, o, x if x is not None else '못 찾음',
+                                     '' if x is None or str(x) == o else '  (고침)') for t, o, x in rep]
+            self._text(w, '\n'.join(lines), 20).pack(fill='both', expand=True, padx=6, pady=4)
+            self.say('목차 %d줄 중 %d줄의 쪽 번호를 고쳤습니다.%s 되돌리려면 Ctrl+Z' % (
+                total, n, ' 못 찾은 제목 %d개(?)는 본문 제목과 글자가 다른지 확인하세요.' % len(miss) if miss else ''))
+        self.guard(f)
 
     def polish_win(self):
         w = self._win('문단 다듬기 (문서 본문 전체)')

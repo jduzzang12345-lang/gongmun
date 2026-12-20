@@ -1272,6 +1272,31 @@ def polish_width(measure, pre, face, size, bold):
 TYPO_PAIRS = [('되요', '돼요'), ('됬', '됐'), ('몇일', '며칠'), ('금새', '금세'), ('어떻해', '어떻게'), ('역활', '역할'), ('일일히', '일일이'), ('틈틈히', '틈틈이'), ('깨끗히', '깨끗이'), ('곰곰히', '곰곰이'), ('꼼꼼이', '꼼꼼히'), ('설겆이', '설거지'), ('왠만', '웬만'), ('웬지', '왠지'), ('할껄', '할걸'), ('읍니다', '습니다'), ('있슴', '있음'), ('없슴', '없음'), ('했슴', '했음'), ('됨니다', '됩니다'), ('됬다', '됐다'), ('오랫만', '오랜만'), ('희안', '희한'), ('궁시렁', '구시렁'), ('내노라', '내로라'), ('재작년도', '재작년'), ('결제 올', '결재 올'), ('요컨데', '요컨대'), ('댓가', '대가'), ('갯수', '개수'), ('촛점', '초점'), ('나룻터', '나루터'), ('뒷편', '뒤편'), ('윗층', '위층'), ('윗쪽', '위쪽'), ('아랫층', '아래층'), ('안밖', '안팎'), ('짜집기', '짜깁기'), ('어의없', '어이없'), ('도데체', '도대체'), ('연애인', '연예인'), ('애띤', '앳된'), ('통채로', '통째로'), ('개최코자', '개최하고자'), ('추진코자', '추진하고자'), ('협조코자', '협조하고자')]
 
 
+_TOC_LINE = re.compile(r'^(.*?\S)(?:\t+|[ \u3000]*[.·…‥ㆍ\u2024\u2025\u2026\u00b7]{3,}[ \u3000]*)[ \u3000\t]*(\d{1,4})[ \u3000]*$')
+
+
+def toc_norm(t):
+    """비교용: 글머리·띄어쓰기·문장부호를 뺀 글 (영문은 소문자)"""
+    t = re.sub(r'^[\s\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►\-–·※*]|[Ⅰ-Ⅻ]\.?|\d{1,3}[.)]|[가-하][.)])[\s\u3000]*', '', t)
+    return re.sub(r'[^0-9A-Za-z가-힣一-龥]', '', t).lower()
+
+
+def toc_find(entries, paras):
+    """entries: [(idx, 제목)], paras: [(idx, 글, 쪽)] (목차 뒤 문단) → {idx: 쪽 또는 None}"""
+    out = {}
+    for i, title in entries:
+        t = toc_norm(title)
+        page = None
+        if len(t) >= 2:
+            for j, txt, pg in paras:
+                n = toc_norm(txt)
+                if n == t or (len(t) >= 4 and t in n and len(n) <= len(t) + 20) or (len(n) >= 6 and n in t and len(n) >= len(t) * 0.7):
+                    page = pg
+                    break
+        out[i] = page
+    return out
+
+
 class _More:
     def photo_table(self, items, cols=2, caption=True, line='위아래 진하게', size='중', had_block=False):
         """items: [(그림 경로, 설명)] → 사진 cols장씩 + (설명 줄) 표"""
@@ -1907,6 +1932,96 @@ class _More:
                 pass
         h.HAction.Run('MoveDocBegin')
         return n
+
+    def _body_paras(self, limit=20000):
+        """본문 문단: [(문단 번호, 글, 인쇄 쪽 번호)]"""
+        h = self.ok()
+        h.HAction.Run('Cancel')
+        out = []
+        for pi in range(limit):
+            if not h.SetPos(0, pi, 0):
+                break
+            q = h.GetPos()
+            if q[0] != 0 or q[1] != pi:
+                break
+            k = self._ki()
+            h.HAction.Run('MoveSelParaEnd')
+            t = (self.selected_text() or '').split('\n')[0]
+            h.HAction.Run('Cancel')
+            out.append((pi, t, k[0] if k else 0))
+        return out
+
+    def _find_page(self, title, after_para):
+        """표·글상자 안까지 찾기(한글 찾기 기능): 목차 뒤에서 제목이 있는 쪽"""
+        h = self.ok()
+        t = toc_norm(title)
+        words = sorted(re.findall(r'[0-9A-Za-z가-힣]{2,}', re.sub(r'^[\s\u3000]*\S[\s\u3000]+', '', title)), key=len, reverse=True)
+        if not words:
+            return None
+        h.HAction.Run('Cancel')
+        h.SetPos(0, after_para + 1, 0)
+        for _ in range(30):
+            fr = h.HParameterSet.HFindReplace
+            h.HAction.GetDefault('ForwardFind', fr.HSet)
+            fr.FindString = words[0]
+            for k, v in (('IgnoreMessage', 1), ('Direction', 0), ('FindRegExp', 0), ('MatchCase', 0)):
+                _try(setattr, fr, k, v)
+            if not h.HAction.Execute('ForwardFind', fr.HSet):
+                return None
+            pos = h.GetPos()
+            if pos[0] == 0 and pos[1] <= after_para:
+                return None  # 처음으로 돌아옴
+            k = self._ki()
+            h.HAction.Run('Cancel')
+            h.HAction.Run('MoveParaBegin')
+            h.HAction.Run('MoveSelParaEnd')
+            n = toc_norm((self.selected_text() or '').split('\n')[0])
+            h.HAction.Run('Cancel')
+            h.SetPos(*pos)
+            if n and (t in n or n in t):
+                return k[0] if k else None
+        return None
+
+    def toc_pages(self):
+        """목차(제목 …… 쪽) 줄의 쪽 번호를 실제 제목이 있는 쪽으로 고침.
+        돌려줌: (고친 수, 목차 줄 수, [(제목, 옛 쪽, 새 쪽 또는 None)])"""
+        h = self.ok()
+        P = self._body_paras()
+        toc = [(i, m.group(1), m.group(2)) for i, t, _ in P for m in [_TOC_LINE.match(t)] if m and toc_norm(m.group(1))]
+        if not toc:
+            raise RuntimeError('목차 줄(제목 …… 쪽 번호)을 찾지 못했습니다. 제목과 쪽 번호 사이에 점선(탭) 또는 …… 이 있어야 합니다.')
+        last = toc[-1][0]
+        found = toc_find([(i, t) for i, t, _ in toc], [(i, t, pg) for i, t, pg in P if i > last])
+        for i, t, _ in toc:
+            if found[i] is None and not re.match(r'^[\s\u3000]*[Ⅰ-Ⅻ]', t):
+                found[i] = _try_val(self._find_page, t, last)
+        # 소제목 다시 (찾기로 채워진 뒤)
+        keys = [i for i, _, _ in toc]
+        for k, i in enumerate(keys):
+            if found[i] is None:
+                found[i] = next((found[x] for x in keys[k + 1:] if found[x] is not None), None) \
+                    if re.match(r'^[\s\u3000]*[Ⅰ-Ⅻ]', dict((a, b) for a, b, _ in toc)[i]) else None
+        n = 0
+        rep = []
+        for i, t, old in toc:
+            new = found[i]
+            rep.append((t.strip(), old, new))
+            if new is None or str(new) == old:
+                continue
+            h.HAction.Run('Cancel')
+            h.SetPos(0, i, 0)
+            h.HAction.Run('MoveParaEnd')
+            for _ in range(len(old)):
+                h.HAction.Run('MoveSelLeft')
+            if (self.selected_text() or '').strip() != old:
+                h.HAction.Run('Cancel')
+                continue
+            h.HAction.Run('Delete')
+            self._insert(str(new))
+            n += 1
+        h.HAction.Run('Cancel')
+        h.SetPos(0, toc[0][0], 0)
+        return n, len(toc), rep
 
     def _sel_paras(self):
         """선택한 범위: (list, 첫 문단, 끝 문단). 선택이 없으면 None"""
