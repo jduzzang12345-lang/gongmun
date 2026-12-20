@@ -187,6 +187,7 @@ HELP = {
     '칸 안 바꾸기': '선택한 칸 안에서만 글을 찾아 바꿉니다',
     '캡션 넣기': '커서가 있는 표에 캡션(표 번호·제목 자리)을 답니다',
     '서식 점검': '문서 전체 문단의 글꼴·크기·자간·장평·줄 간격·스타일·여백을 세어 서로 다른 것을 알려 줍니다',
+    '문서 검사': '열린 문서의 오타·띄어쓰기·날짜·시각·숫자 표기·괄호 짝·자간을 찾아 목록으로. 두 번 누르면 그 자리로, 한 번에 고치기도 됩니다',
     '목차 쪽 번호': '목차(제목 …… 쪽) 줄마다 그 제목이 실제로 있는 쪽을 찾아 쪽 번호를 고칩니다. 문서를 고친 뒤 마지막에 누르세요',
     '문단 다듬기': '문서 본문 문단마다 정렬·어절(단어 안 잘리게)·내어쓰기(□ ○ - 뒤 첫 글자에 맞춤)·줄 간격을 한 번에 맞춥니다',
     '여백 기준': '여백 기준 하나를 골라 문서 전체(모든 구역)를 그 여백으로 맞춥니다',
@@ -242,7 +243,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.20-f'
+VERSION = '2026.12.20-g'
 
 
 def _try_call(f, *a):
@@ -621,7 +622,7 @@ class App:
         g = self.section(f, '문서 취합·서식 점검 (새 기능)')
         for i, (t, fn, k) in enumerate([('부서 문서 취합', self.gather_window, '문서 취합'), ('서식 점검', lambda: self.inspect_win(), '서식 점검'),
                                         ('여백 기준 맞추기', self.margin_win, '여백 기준'), ('조직도 그리기 판', self.org_draw_win, '조직도 그리기'),
-                                        ('단위 넣기 (단위: 원)', self.unit_line, '단위 넣기'), ('문단 다듬기 (내어쓰기 자동)', self.polish_win, '문단 다듬기'), ('목차 쪽 번호 맞추기', self.toc_pages, '목차 쪽 번호')]):
+                                        ('단위 넣기 (단위: 원)', self.unit_line, '단위 넣기'), ('문단 다듬기 (내어쓰기 자동)', self.polish_win, '문단 다듬기'), ('목차 쪽 번호 맞추기', self.toc_pages, '목차 쪽 번호'), ('문서 검사 (오타·띄어쓰기)', self.check_win, '문서 검사')]):
             self.btn(g, t, fn, i == 0, help_key=k).grid(row=i // 2, column=i % 2, sticky='nsew', padx=1, pady=1)
         for c in range(2):
             g.columnconfigure(c, weight=1)
@@ -1991,6 +1992,65 @@ class App:
             self.guard(f)
             w.destroy()
         self.btn(w, '맞추기', go, True).pack(fill='x', padx=6, pady=6)
+
+    def check_win(self):
+        def f():
+            items, where = self.hwp.doc_check()
+            w = self._win('문서 검사 (오타·띄어쓰기·표기·자간) — %s' % where)
+            cnt = {}
+            for it in items:
+                cnt[it['cat']] = cnt.get(it['cat'], 0) + 1
+            top = tk.Label(w, text=('%d건: ' % len(items) + ' · '.join('%s %d' % kv for kv in cnt.items())) if items else '찾은 것이 없습니다 👍',
+                           bg='white', fg=INK, font=FONT, anchor='w')
+            top.pack(fill='x', padx=6, pady=(6, 2))
+            fr = tk.Frame(w, bg='white')
+            fr.pack(fill='both', expand=True, padx=6)
+            tv = ttk.Treeview(fr, columns=('pg', 'cat', 'msg', 'fix'), show='headings', height=16)
+            for c, t, wd in (('pg', '쪽', 40), ('cat', '종류', 70), ('msg', '내용 (두 번 누르면 그 자리로)', 360), ('fix', '고칠 말', 120)):
+                tv.heading(c, text=t)
+                tv.column(c, width=wd, anchor='w' if c in ('msg', 'fix') else 'center')
+            sb = ttk.Scrollbar(fr, orient='vertical', command=tv.yview)
+            tv.configure(yscrollcommand=sb.set)
+            tv.pack(side='left', fill='both', expand=True)
+            sb.pack(side='right', fill='y')
+
+            def snip(it):
+                t, i = it['text'], it['idx']
+                return '%s … %s' % (it['msg'], t[max(0, i - 6):i + it['len'] + 6].strip())
+
+            def fill():
+                tv.delete(*tv.get_children())
+                for k, it in enumerate(items):
+                    tv.insert('', 'end', iid=str(k), values=(it['page'], it['cat'], snip(it),
+                                                            '✔ 고침' if it.get('done') else ('' if it['fix'] is None else '(빈칸 한 칸으로)' if it['fix'].strip() == '' else it['fix'])))
+            fill()
+
+            def chosen():
+                return [items[int(i)] for i in tv.selection()]
+
+            def go(e=None):
+                c = chosen()
+                if c:
+                    self.guard(lambda: self.hwp.go_item(c[0]))
+            tv.bind('<Double-1>', go)
+
+            def fix(sel):
+                def g():
+                    todo = [it for it in (chosen() if sel else items) if not it.get('done')]
+                    n = self.hwp.fix_items(todo)
+                    fill()
+                    self.say('%d곳을 고쳤습니다. 되돌리려면 Ctrl+Z (여러 번)' % n)
+                self.guard(g)
+            b = tk.Frame(w, bg='white')
+            b.pack(fill='x', padx=6, pady=6)
+            self.btn(b, '그 자리로 가기', go).pack(side='left', fill='x', expand=True, padx=1)
+            self.btn(b, '고른 것 고치기', lambda: fix(True)).pack(side='left', fill='x', expand=True, padx=1)
+            self.btn(b, '고칠 말 있는 것 모두 고치기', lambda: fix(False), True).pack(side='left', fill='x', expand=True, padx=1)
+            self.btn(b, '다시 검사', lambda: (w.destroy(), self.check_win())).pack(side='left', fill='x', expand=True, padx=1)
+            tk.Label(w, text='글을 드래그해 두고 열면 그 문단만 검사합니다. 표 안 글은 검사하지 않습니다(웹 문서 검사는 표 안까지).',
+                     bg='white', fg='#666', font=FONT).pack(anchor='w', padx=6, pady=(0, 6))
+            self.say('문서 검사: %d건 찾았습니다.' % len(items))
+        self.guard(f)
 
     def toc_pages(self):
         def f():

@@ -366,12 +366,13 @@ class Compact:
     def pg_chk(self, f):
         a = self.a
         g = self.sub(f, title='검사·맞춤')
-        self.rows(g, 0, [('★ 부서 문서 취합', a.gather_window, 6, '문서 취합', 'dark', {'bg': '#00463c', 'fg': 'white'}),
+        self.rows(g, 0, [('★ 문서 검사 (오타·띄어쓰기·표기)', a.check_win, 6, '문서 검사', 'dark', {'bg': '#00463c', 'fg': 'white'}),
+                         ('★ 부서 문서 취합', a.gather_window, 6, '문서 취합', 'dark', {'bg': '#00463c', 'fg': 'white'}),
                          ('서식 점검\n(글자·문단·쪽)', lambda: a.inspect_win(), 3, '서식 점검', 'green'), ('여백 기준\n맞추기', a.margin_win, 3, '여백 기준', 'green'),
                          ('문단 다듬기 (내어쓰기 자동)', a.polish_win, 6, '문단 다듬기', 'green'),
                          ('목차 쪽 번호 맞추기', a.toc_pages, 6, '목차 쪽 번호', 'green'),
                          ('자간 사냥 (꼬리 줄 당기기)', lambda: a.hunt(), 4, '자간 사냥', 'green'), ('사냥\n설정', a.hunt_opt, 2, '사냥 설정', 'light'),
-                         ('오타·자간 문서 검사 (웹에서 파일 넣기)', a.open_web, 6, '문서 검사', 'light')])
+                         ('웹 문서 검사 (PDF·파일 넣기)', a.open_web, 6, '문서 검사', 'light')])
         g = self.sub(f, title='사진 표 (설명 = 파일 이름 괄호 안 글)')
         self.rows(g, 0, [('사진 표\n만들기…', a.photo_window, 2, '사진 표', 'green'),
                          ('사진\n2장', lambda: a.photo_make(cols=2), 1, '사진 2장', 'light'),

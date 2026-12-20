@@ -2023,6 +2023,90 @@ class _More:
         h.SetPos(0, toc[0][0], 0)
         return n, len(toc), rep
 
+    # ----- 문서 검사: 오타·띄어쓰기·표기·자간 (열린 문서 본문, 또는 선택한 문단) -----
+    def doc_check(self, limit=20000):
+        """돌려줌: [dict(lid, para, page, cat, msg, idx, len, fix, orig, text)]"""
+        import checker
+        h = self.ok()
+        sel = self._sel_paras()
+        h.HAction.Run('Cancel')
+        lid, p1, p2 = sel if sel else (0, 0, limit)
+        out = []
+        for pi in range(p1, p2 + 1):
+            if not h.SetPos(lid, pi, 0) or tuple(h.GetPos()[:2]) != (lid, pi):
+                break
+            k = self._ki()
+            h.HAction.Run('MoveSelParaEnd')
+            t = (self.selected_text() or '').split('\n')[0]
+            h.HAction.Run('Cancel')
+            if not t.strip():
+                continue
+            pg = k[0] if k else 0
+            for cat, msg, i, n, fix in checker.check(t):
+                out.append(dict(lid=lid, para=pi, page=pg, cat=cat, msg=msg, idx=i, len=n, fix=fix, orig=t[i:i + n], text=t))
+            try:
+                h.SetPos(lid, pi, 0)
+                cs = h.HParameterSet.HCharShape
+                h.HAction.GetDefault('CharShape', cs.HSet)
+                sp = int(cs.SpacingHangul)
+                if sp <= -15 or sp >= 15:
+                    out.append(dict(lid=lid, para=pi, page=pg, cat='자간', msg='자간이 너무 %s (%d%%)' % ('좁습니다' if sp < 0 else '넓습니다', sp),
+                                    idx=0, len=0, fix=None, orig='', text=t))
+            except Exception:
+                pass
+        h.SetPos(lid, p1, 0)
+        return out, ('선택한 문단' if sel else '문서 전체')
+
+    def _select_item(self, it):
+        """검사 항목 글자를 선택 (표·그림이 앞에 있으면 위치가 8칸씩 밀리는 것까지 맞춰 봄)"""
+        h = self.ok()
+        for shift in (0, 8, 16, 24, 32):
+            h.HAction.Run('Cancel')
+            a = it['idx'] + shift
+            try:
+                h.SelectText(it['para'], a, it['para'], a + it['len'])
+            except Exception:
+                h.SetPos(it['lid'], it['para'], a)
+                for _ in range(it['len']):
+                    h.HAction.Run('MoveSelRight')
+            if not it['len'] or (self.selected_text() or '') == it['orig']:
+                return True
+        h.HAction.Run('Cancel')
+        h.SetPos(it['lid'], it['para'], it['idx'])
+        return False
+
+    def go_item(self, it):
+        h = self.ok()
+        h.HAction.Run('Cancel')
+        h.SetPos(it['lid'], it['para'], 0)
+        if it['len']:
+            self._select_item(it)
+
+    def fix_items(self, items):
+        """고칠 말이 있는 항목 고치기 (같은 문단은 뒤에서부터). 고친 수"""
+        h = self.ok()
+        n = 0
+        by = {}
+        for it in items:
+            if it.get('fix') is not None and it['len']:
+                by.setdefault((it['lid'], it['para']), []).append(it)
+        for key, its in by.items():
+            last = 10 ** 9
+            h.HAction.Run('Cancel')
+            h.SetPos(key[0], key[1], 0)
+            for it in sorted(its, key=lambda x: -x['idx']):
+                if it['idx'] + it['len'] > last:
+                    continue
+                if not self._select_item(it):
+                    continue
+                h.HAction.Run('Delete')
+                self._insert(it['fix'])
+                last = it['idx']
+                it['done'] = True
+                n += 1
+        h.HAction.Run('Cancel')
+        return n
+
     def _sel_paras(self):
         """선택한 범위: (list, 첫 문단, 끝 문단). 선택이 없으면 None"""
         h = self.hwp
