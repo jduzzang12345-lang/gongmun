@@ -312,7 +312,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.20-i</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.20-j</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -1365,7 +1365,7 @@ async function hwpxPolish(f,o){const ext=(f.name.match(/\.([^.]+)$/)||['',''])[1
 let TOCR=[];
 /* ---- 목차 쪽 번호 맞추기 (hwpx: 한글이 저장한 줄 위치로 실제 쪽 계산) ---- */
 const tocNorm=t=>t.replace(/^[\s\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►•∙‧\-–·※*]|[Ⅰ-Ⅻ]\.?|\d{1,3}[.)]|[가-하][.)])[\s\u3000]*/,'').replace(/[^0-9A-Za-z가-힣一-龥]/g,'').toLowerCase();
-const TOCL=/^(.*?\S)(?:\t+|[ \u3000]*[.·…‥ㆍ\u2024\u2025\u2026\u00b7]{3,}[ \u3000]*)[ \u3000\t]*(\d{1,4})[ \u3000]*$/;
+const TOCL=/^(.*?[^\s.·…‥ㆍ\u2024\u2025\u2026\u00b7])(?:[ \u3000]*\t+|[ \u3000]*(?:[…‥\u2025\u2026]{2,}|[.·ㆍ\u2024\u00b7…‥\u2025\u2026]{3,})[ \u3000]*)[ \u3000\t]*(\d{1,4})?[ \u3000]*$/;
 async function hwpxToc(f){if(!/\.hwpx$/i.test(f.name))throw new Error(/\.hwp$/i.test(f.name)?'.hwp는 한글에서 HWPX로 저장한 뒤 넣거나, 버튼판의 [목차 쪽 번호 맞추기]를 쓰세요':'.hwpx 파일만 됩니다');
  let ents;try{ents=unzipList(await f.arrayBuffer())}catch(_){throw new Error('파일을 열 수 없습니다')}
  const rd=async e=>new TextDecoder().decode(e.method===8?await inflateRaw(e.data):e.data);
@@ -1385,14 +1385,15 @@ async function hwpxToc(f){if(!/\.hwpx$/i.test(f.name))throw new Error(/\.hwp$/i.
  const toc=all.map((p,i)=>({p,i,m:p.text.match(TOCL)})).filter(x=>x.m&&x.p.top&&tocNorm(x.m[1]));
  if(!toc.length)throw new Error('목차 줄(제목 …… 쪽 번호)을 찾지 못했습니다');
  const last=toc[toc.length-1].i,rest=all.slice(last+1);
- for(const x of toc){const t=tocNorm(x.m[1]);x.title=x.m[1].trim();x.old=x.m[2];x.new=null;if(t.length<2)continue;
+ for(const x of toc){const t=tocNorm(x.m[1]);x.title=x.m[1].trim();x.old=x.m[2]||'';x.new=null;if(t.length<2)continue;
   const hit=rest.find(p=>{const n=tocNorm(p.text);return n&&(n===t||(t.length>=4&&n.includes(t)&&n.length<=t.length+20)||(n.length>=6&&t.includes(n)&&n.length>=t.length*.7))});
   if(hit)x.new=hit.pn}
  toc.forEach((x,k)=>{if(x.new==null&&/^[\s\u3000]*[Ⅰ-Ⅻ]/.test(x.title)){const nx=toc.slice(k+1).find(y=>y.new!=null);if(nx)x.new=nx.new}});
  let n=0;const edits=new Map();
  for(const x of toc){if(x.new==null||String(x.new)===x.old)continue;
-  const re=new RegExp('(^|[^0-9])'+x.old+'([ \\u3000]*)$'),tn=[...x.p.ts].reverse().find(t=>/\d/.test(t.tx));if(!tn||!re.test(tn.raw))continue;
-  (edits.get(x.p.sec)||edits.set(x.p.sec,[]).get(x.p.sec)).push([tn.at,tn.raw,tn.raw.replace(re,'$1'+x.new+'$2')]);x.done=1;n++}
+  let tn,nr;if(x.old){const re=new RegExp('(^|[^0-9])'+x.old+'([ \\u3000]*)$');tn=[...x.p.ts].reverse().find(t=>/\d/.test(t.tx));if(!tn||!re.test(tn.raw))continue;nr=tn.raw.replace(re,'$1'+x.new+'$2')}
+  else{tn=x.p.ts[x.p.ts.length-1];if(!tn)continue;nr=tn.raw.replace(/([ \u3000]*)$/,x.new+'$1')}
+  (edits.get(x.p.sec)||edits.set(x.p.sec,[]).get(x.p.sec)).push([tn.at,tn.raw,nr]);x.done=1;n++}
  for(const [e,rs] of edits){let S=e._S;rs.sort((a,b)=>b[0]-a[0]);for(const [at,a,b] of rs)S=S.slice(0,at)+b+S.slice(at+a.length);const u=new TextEncoder().encode(S);Object.assign(e,{data:u,method:0,crc:crc32(u),us:u.length})}
  secs.forEach(e=>delete e._S);
  return {blob:zipBuild(ents),n,rows:toc.map(x=>({title:x.title,old:x.old,new:x.new,done:x.done}))}}
@@ -1926,7 +1927,7 @@ function bizTab(){
   draw()}
  if(s==='toc'){$('#tcfi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const o=$('#tcout');o.innerHTML='<p class="note">읽는 중…</p>';
    try{const r=await hwpxToc(f),out=f.name.replace(/(\.[^.]+)$/,'_목차$1');
-    o.innerHTML=`<p><b>${r.rows.length}줄 중 ${r.n}줄</b>의 쪽 번호를 고쳤습니다.</p><table class="mini"><tr><th>목차 제목</th><th>전</th><th>실제</th></tr>${r.rows.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.old)}</td><td>${x.new==null?'<span style="color:#c0392b">못 찾음</span>':x.done?`<b style="color:#1d6f42">${x.new}</b>`:x.new}</td></tr>`).join('')}</table>
+    o.innerHTML=`<p><b>${r.rows.length}줄 중 ${r.n}줄</b>의 쪽 번호를 넣거나 고쳤습니다.</p><table class="mini"><tr><th>목차 제목</th><th>전</th><th>실제 쪽</th></tr>${r.rows.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.old)||'(없음)'}</td><td>${x.new==null?'<span style="color:#c0392b">못 찾음</span>':x.done?`<b style="color:#1d6f42">${x.new}</b>`:x.new}</td></tr>`).join('')}</table>
     ${r.rows.some(x=>x.new==null)?'<p class="note">못 찾음 = 본문에 같은 제목이 없음 (글자가 다르거나 그림·표 제목). 목차 쪽 글자를 본문 제목과 같게 고쳐 보세요.</p>':''}
     <div class="xb"><button class="k" id="tcsv">고친 파일 저장</button></div>`;$('#tcsv').onclick=()=>saveBlob(r.blob,out)}catch(x){o.innerHTML=`<p class="note">⚠ ${esc(x.message)}</p>`}}}
  if(s==='para'){const opt=()=>({align:$('#pla').value,word:$('#plw').value,hang:$('#plh').value,lh:+$('#pll').value||0,tbl:$('#plt').checked,fix:$('#plf').checked,gap:$('#plg').checked,sp:$('#pls').checked});

@@ -1290,7 +1290,7 @@ def polish_width(measure, pre, face, size, bold):
 TYPO_PAIRS = [('되요', '돼요'), ('됬', '됐'), ('몇일', '며칠'), ('금새', '금세'), ('어떻해', '어떻게'), ('역활', '역할'), ('일일히', '일일이'), ('틈틈히', '틈틈이'), ('깨끗히', '깨끗이'), ('곰곰히', '곰곰이'), ('꼼꼼이', '꼼꼼히'), ('설겆이', '설거지'), ('왠만', '웬만'), ('웬지', '왠지'), ('할껄', '할걸'), ('읍니다', '습니다'), ('있슴', '있음'), ('없슴', '없음'), ('했슴', '했음'), ('됨니다', '됩니다'), ('됬다', '됐다'), ('오랫만', '오랜만'), ('희안', '희한'), ('궁시렁', '구시렁'), ('내노라', '내로라'), ('재작년도', '재작년'), ('결제 올', '결재 올'), ('요컨데', '요컨대'), ('댓가', '대가'), ('갯수', '개수'), ('촛점', '초점'), ('나룻터', '나루터'), ('뒷편', '뒤편'), ('윗층', '위층'), ('윗쪽', '위쪽'), ('아랫층', '아래층'), ('안밖', '안팎'), ('짜집기', '짜깁기'), ('어의없', '어이없'), ('도데체', '도대체'), ('연애인', '연예인'), ('애띤', '앳된'), ('통채로', '통째로'), ('개최코자', '개최하고자'), ('추진코자', '추진하고자'), ('협조코자', '협조하고자')]
 
 
-_TOC_LINE = re.compile(r'^(.*?\S)(?:\t+|[ \u3000]*[.·…‥ㆍ\u2024\u2025\u2026\u00b7]{3,}[ \u3000]*)[ \u3000\t]*(\d{1,4})[ \u3000]*$')
+_TOC_LINE = re.compile(r'^(.*?[^\s.·…‥ㆍ\u2024\u2025\u2026\u00b7])(?:[ \u3000]*\t+|[ \u3000]*(?:[…‥\u2025\u2026]{2,}|[.·ㆍ\u2024\u00b7…‥\u2025\u2026]{3,})[ \u3000]*)[ \u3000\t]*(\d{1,4})?[ \u3000]*$')
 
 
 def toc_norm(t):
@@ -2005,7 +2005,7 @@ class _More:
         돌려줌: (고친 수, 목차 줄 수, [(제목, 옛 쪽, 새 쪽 또는 None)])"""
         h = self.ok()
         P = self._body_paras()
-        toc = [(i, m.group(1), m.group(2)) for i, t, _ in P for m in [_TOC_LINE.match(t)] if m and toc_norm(m.group(1))]
+        toc = [(i, m.group(1), m.group(2) or '') for i, t, _ in P for m in [_TOC_LINE.match(t.rstrip('\r'))] if m and toc_norm(m.group(1))]
         if not toc:
             raise RuntimeError('목차 줄(제목 …… 쪽 번호)을 찾지 못했습니다. 제목과 쪽 번호 사이에 점선(탭) 또는 …… 이 있어야 합니다.')
         last = toc[-1][0]
@@ -2029,12 +2029,13 @@ class _More:
             h.HAction.Run('Cancel')
             h.SetPos(0, i, 0)
             h.HAction.Run('MoveParaEnd')
-            for _ in range(len(old)):
-                h.HAction.Run('MoveSelLeft')
-            if (self.selected_text() or '').strip() != old:
-                h.HAction.Run('Cancel')
-                continue
-            h.HAction.Run('Delete')
+            if old:
+                for _ in range(len(old)):
+                    h.HAction.Run('MoveSelLeft')
+                if (self.selected_text() or '').strip() != old:
+                    h.HAction.Run('Cancel')
+                    continue
+                h.HAction.Run('Delete')
             self._insert(str(new))
             n += 1
         h.HAction.Run('Cancel')

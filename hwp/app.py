@@ -243,7 +243,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.20-i'
+VERSION = '2026.12.20-j'
 
 
 def _try_call(f, *a):
@@ -2057,10 +2057,10 @@ class App:
             n, total, rep = self.hwp.toc_pages()
             miss = [t for t, o, x in rep if x is None]
             w = self._win('목차 쪽 번호 맞추기')
-            lines = ['%s  %s → %s%s' % ('✔' if x is not None and str(x) == o else ('✎' if x is not None else '?'), t, o, x if x is not None else '못 찾음',
-                                     '' if x is None or str(x) == o else '  (고침)') for t, o, x in rep]
+            lines = ['%s  %s → %s%s' % ('✔' if x is not None and str(x) == o else ('✎' if x is not None else '?'), t, o or '(없음)', x if x is not None else '못 찾음',
+                                     '' if x is None or str(x) == o else ('  (넣음)' if not o else '  (고침)')) for t, o, x in rep]
             self._text(w, '\n'.join(lines), 20).pack(fill='both', expand=True, padx=6, pady=4)
-            self.say('목차 %d줄 중 %d줄의 쪽 번호를 고쳤습니다.%s 되돌리려면 Ctrl+Z' % (
+            self.say('목차 %d줄 중 %d줄의 쪽 번호를 넣거나 고쳤습니다.%s 되돌리려면 Ctrl+Z' % (
                 total, n, ' 못 찾은 제목 %d개(?)는 본문 제목과 글자가 다른지 확인하세요.' % len(miss) if miss else ''))
         self.guard(f)
 
