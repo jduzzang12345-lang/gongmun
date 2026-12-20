@@ -147,7 +147,7 @@ HELP = {
     '자간 +1': '글자 사이를 1% 넓게',
     '자간 0': '자간을 0으로 되돌리기',
     '표정리 All In One': '커서가 있는 표를 한 번에: 이상한 공백·배경색·형광 지움 → 맑은 고딕·가운데·진한 첫 줄(하늘색) → 공문식 테두리 → 너비를 본문 폭에 맞춤',
-    '자간 사냥': '마지막 줄에 몇 글자만 넘어간 문단을 찾아 자간을 1%씩 줄여 한 줄 당기기. 드래그하면 그 안만, 아니면 문서 전체',
+    '자간 사냥': '한 줄 맞춤(영주시 업무서식): 두 줄로 넘어간 문단을 자간을 1%씩 줄여(한도까지) 한 줄로. 한도까지 줄여도 길면 두 줄로 두고 둘째 줄을 글자 시작에 맞춤. 글머리(□ ○ -)는 자간 그대로. [사냥 설정]에서 꼬리 글자만 당기기로 바꿀 수 있음',
     '사냥 설정': '자간 사냥 기준: 몇 글자 이하 꼬리줄을, 자간 몇 %까지 줄여 당길지',
     '어절 정리 해제': '[어절 정리]를 풀기: 글자 단위 줄바꿈 + 자간 0',
     '반으로 가르기': '지금 칸을 세로로 두 칸으로 나누기',
@@ -245,7 +245,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.20-n'
+VERSION = '2026.12.20-o'
 
 
 def _try_call(f, *a):
@@ -823,30 +823,43 @@ class App:
 
     def hunt(self, whole=None):
         c = self.conf.get('hunt', {})
-        tmax, lim = int(c.get('tail', 5)), int(c.get('limit', -10))
+        tmax, lim = int(c.get('tail', 99)), int(c.get('limit', -10))
 
         def f():
             ok, bad, seen = self.hwp.tail_hunt(tmax, lim, whole)
+            yj = tmax >= 99
             if not seen:
-                return self.say('%d글자 이하로 넘어간 줄이 없습니다 👍' % tmax)
-            m = '자간 사냥: %d문단을 한 줄 당겼습니다' % ok
+                return self.say(('두 줄로 넘어간 문단이 없습니다 👍' if yj else '%d글자 이하로 넘어간 줄이 없습니다 👍' % tmax))
+            m = '자간 사냥%s: %d문단을 한 줄로 당겼습니다 (글머리 자간은 그대로)' % (' (한 줄 맞춤)' if yj else '', ok)
             if bad:
-                m += '\n%d문단은 자간 %d%%까지 줄여도 안 돼서 그대로 두었습니다' % (bad, lim)
+                m += '\n%d문단은 자간 %d%%까지 줄여도 길어서 두 줄로 두었습니다' % (bad, lim)
+                if yj:
+                    r = _try_call(self.hwp.polish_paras, '', '', 'auto0', 0)
+                    if r and r[1]:
+                        m += ' → 둘째 줄을 글자 시작에 맞춰 내어쓰기 %d문단' % r[1]
             self.say(m + '\n되돌리려면 ↶')
         self.guard(f)
 
     def hunt_opt(self):
         from tkinter import simpledialog
         c = self.conf.setdefault('hunt', {})
-        t = simpledialog.askinteger('자간 사냥', '마지막 줄이 몇 글자 이하면 당길까요? (1~15)', initialvalue=c.get('tail', 5), minvalue=1, maxvalue=15, parent=self.root)
-        if t is None:
+        yj = messagebox.askyesnocancel('자간 사냥 방식', '예 = 한 줄 맞춤 (영주시 업무서식)\n  한 줄에 다 들어가게 자간을 줄이고, 한도까지 줄여도 길면 두 줄 + 내어쓰기\n\n'
+                                       '아니요 = 꼬리 글자만 당기기\n  마지막 줄이 몇 글자 이하일 때만', parent=self.root)
+        if yj is None:
             return
+        if yj:
+            t = 99
+        else:
+            t = simpledialog.askinteger('자간 사냥', '마지막 줄이 몇 글자 이하면 당길까요? (1~15)', initialvalue=min(15, c.get('tail', 5)), minvalue=1, maxvalue=15, parent=self.root)
+            if t is None:
+                return
         l = simpledialog.askinteger('자간 사냥', '자간을 얼마까지 줄여도 될까요? (%, -1 ~ -20)', initialvalue=c.get('limit', -10), minvalue=-20, maxvalue=-1, parent=self.root)
         if l is None:
             return
         c.update(tail=t, limit=l)
         save_conf(self.conf)
-        self.say('자간 사냥: %d글자 이하 줄을 자간 %d%%까지 줄여 당깁니다' % (t, l))
+        self.say(('자간 사냥: 한 줄 맞춤 (영주시 업무서식) — 자간 %d%%까지 줄여 한 줄로, 안 되면 두 줄 + 내어쓰기' % l) if t >= 99 else
+                 ('자간 사냥: %d글자 이하 줄을 자간 %d%%까지 줄여 당깁니다' % (t, l)))
 
     def kw_apply(self):
         def f():
@@ -2020,7 +2033,7 @@ class App:
                 if o['hunt']:
                     try:
                         cc = self.conf.get('hunt', {})
-                        ok, _, _ = h.tail_hunt(int(cc.get('tail', 5)), int(cc.get('limit', -10)), True)
+                        ok, _, _ = h.tail_hunt(int(cc.get('tail', 99)), int(cc.get('limit', -10)), True)
                         msg += '\n자간 사냥: %d문단 꼬리 줄을 당겼습니다.' % ok
                     except Exception:
                         pass

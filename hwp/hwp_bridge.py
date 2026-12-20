@@ -1523,17 +1523,29 @@ class _More:
         tail = end - h.GetPos()[2]
         return b[1] - a[1] + 1, tail
 
-    def _para_space(self, sp):
+    def _sel_body(self):
+        """지금 문단에서 글머리·이름표(□ ○ - ① 사업비 :) 뒤부터 끝까지 고르기 → 글머리 자간은 그대로 (줄 맞춤 유지)"""
         h = self.hwp
         h.HAction.Run('MoveParaBegin')
+        lid, pi = h.GetPos()[0], h.GetPos()[1]
         h.HAction.Run('MoveSelParaEnd')
+        t = (self.selected_text() or '').split('\n')[0].rstrip('\r')
+        h.HAction.Run('Cancel')
+        n = len(polish_prefix(t, True)) if t else 0
+        if n >= len(t):
+            n = 0
+        h.SetPos(lid, pi, n)
+        h.HAction.Run('MoveSelParaEnd')
+
+    def _para_space(self, sp):
+        h = self.hwp
+        self._sel_body()
         self._cs(**{'Spacing' + k: sp for k in ('Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User')})
         h.HAction.Run('Cancel')
 
     def _para_cur_space(self):
         h = self.hwp
-        h.HAction.Run('MoveParaBegin')
-        h.HAction.Run('MoveSelParaEnd')
+        self._sel_body()
         cs = h.HParameterSet.HCharShape
         h.HAction.GetDefault('CharShape', cs.HSet)
         h.HAction.Run('Cancel')
@@ -1543,8 +1555,9 @@ class _More:
             return 0
 
     def tail_hunt(self, tail_max=5, limit=-10, whole=None):
-        """마지막 줄이 tail_max 글자 이하인 문단을 찾아 자간을 1%씩 줄여(최대 limit%) 한 줄 당김.
-        블록이 있으면 그 안의 문단만, 없으면 문서 본문 전체. 돌려줌: (고친 문단, 못 고친 문단, 살펴본 문단)"""
+        """넘어간 줄을 자간을 1%씩 줄여(최대 limit%) 한 줄 당김. 글머리·이름표는 자간을 건드리지 않음.
+        tail_max: 마지막 줄이 이 글자 이하인 문단만 (99 이상 = 영주시 업무서식: 줄어들 수 있으면 모두 한 줄로)
+        블록이 있으면 그 안의 문단만, 없으면 문서 본문 전체 (표 뒤 문단도). 돌려줌: (고친 문단, 못 고친 문단, 살펴본 문단)"""
         h = self.ok()
         rng = None
         if whole is not True and (self.selected_text() or '').strip():
@@ -1555,18 +1568,17 @@ class _More:
             except Exception:
                 rng = None
         h.HAction.Run('Cancel')
-        if rng:
-            h.SetPos(rng[0], rng[1], 0)
-        else:
-            h.HAction.Run('MoveDocBegin')
-        lid = h.GetPos()[0]
+        lid, p0, p1 = (rng[0], rng[1], rng[2]) if rng else (0, 0, 10 ** 6)
         fixed = failed = seen = 0
-        for _ in range(3000):
-            p = h.GetPos()
-            if p[0] != lid or (rng and p[1] > rng[2]):
+        anyt = tail_max >= 99
+        for pi in range(p0, min(p1 + 1, p0 + 20000)):
+            if not h.SetPos(lid, pi, 0):
+                break
+            q = h.GetPos()
+            if q[0] != lid or q[1] != pi:
                 break
             info = self._para_lines()
-            if info and info[0] >= 2 and 0 < info[1] <= tail_max:
+            if info and info[0] >= 2 and 0 < info[1] and (anyt or info[1] <= tail_max):
                 seen += 1
                 n0, cur = info[0], self._para_cur_space()
                 ok = False
@@ -1583,12 +1595,6 @@ class _More:
                 else:
                     self._para_space(cur)
                     failed += 1
-            h.SetPos(p[0], p[1], 0)
-            before = h.GetPos()[1]
-            h.HAction.Run('MoveNextParaBegin')
-            q = h.GetPos()
-            if q[0] != lid or q[1] <= before:
-                break
         return fixed, failed, seen
 
 
