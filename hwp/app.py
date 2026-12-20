@@ -8,6 +8,7 @@ import os
 import sys
 import threading
 import queue
+import time
 import webbrowser
 import tkinter as tk
 from tkinter import ttk, simpledialog, filedialog, messagebox
@@ -20,6 +21,7 @@ import form as FM
 from excel_bridge import Xl, XlError
 import ai as AI
 import cells as C
+import gather_util
 from compact import Compact
 
 GREEN = '#00463c'
@@ -191,7 +193,7 @@ HELP = {
     '목차 쪽 번호': '목차(제목 …… 쪽) 줄마다 그 제목이 실제로 있는 쪽을 찾아 쪽 번호를 고칩니다. 문서를 고친 뒤 마지막에 누르세요',
     '문단 다듬기': '문서 본문 문단마다 정렬·어절(단어 안 잘리게)·내어쓰기(□ ○ - 뒤 첫 글자에 맞춤)·줄 간격을 한 번에 맞춥니다',
     '여백 기준': '여백 기준 하나를 골라 문서 전체(모든 구역)를 그 여백으로 맞춥니다',
-    '문서 취합': '부서에서 받은 한글 파일 여러 개를 새 문서 하나로 합칩니다 (용지·여백 통일, 부서 소제목, 새 쪽, 자간 정리)',
+    '문서 취합': '부서에서 받은 한글 파일 여러 개를 새 문서 하나로 합칩니다 (용지·여백 통일, 부서 소제목, 새 쪽, 자간 정리). 저장한 명단(직제순·팀별) 순서로 정렬하고, [제출 현황 체크]로 안 낸 부서를 O·X 표와 엑셀로 확인합니다.',
     '조직도 그리기': '투명 격자표에 칸을 드래그해 합치고 선·다리·색을 입혀 복잡한 조직도를 직접 그립니다',
     '단위 넣기': '표 위 빈 줄에 (단위: 원) 같은 글을 오른쪽 정렬로 넣습니다',
     '가로 비율': '숫자 칸마다 같은 줄 합계 대비 비율을 아래에 (31.1%) 처럼 넣습니다',
@@ -243,7 +245,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.20-l'
+VERSION = '2026.12.20-m'
 
 
 def _try_call(f, *a):
@@ -1796,7 +1798,7 @@ class App:
         items = []
         tk.Label(w, text='① [파일 추가]로 부서 파일을 고르고 (여러 개 한 번에)\n② 순서·부서명 확인 (부서명은 두 번 클릭해 고치기)\n③ [새 문서로 합치기]',
                  bg='white', fg=INK, font=FONT, justify='left').pack(anchor='w', padx=6, pady=(4, 2))
-        lb = tk.Listbox(w, height=8, font=FONT, relief='solid', bd=1, activestyle='none')
+        lb = tk.Listbox(w, height=6, font=FONT, relief='solid', bd=1, activestyle='none')
         lb.pack(fill='both', expand=True, padx=6)
 
         def show(sel=None):
@@ -1806,11 +1808,7 @@ class App:
             if sel is not None and items:
                 lb.selection_set(max(0, min(sel, len(items) - 1)))
 
-        def dept_of(p):
-            n = os.path.splitext(os.path.basename(p))[0]
-            n = re.sub(r'^\d+[._\-\s]*', '', n)
-            n = re.sub(r'\s*\(.*?\)\s*', ' ', re.sub(r'[_\-]+', ' ', n)).strip()
-            return n[:20] or os.path.basename(p)
+        dept_of = gather_util.dept_from_name
 
         def add():
             ps = filedialog.askopenfilenames(parent=w, title='부서 파일 고르기',
@@ -1852,6 +1850,96 @@ class App:
             self.btn(g, t, fn, i == 0).grid(row=0, column=i, sticky='nsew', padx=1)
             g.columnconfigure(i, weight=1)
         c = self.conf.setdefault('gather', {})
+        # ── 취합 순서 · 제출 현황 ──
+        of = tk.LabelFrame(w, text=' 취합 순서 · 제출 현황 (명단 순서로 정렬, 안 낸 부서 확인) ', bg='white', fg=INK, font=FONT)
+        of.pack(fill='x', padx=6, pady=(4, 0))
+        lists = c.setdefault('lists', {})
+        pr = tk.Frame(of, bg='white')
+        pr.pack(fill='x', padx=4, pady=2)
+        tk.Label(pr, text='저장한 명단', bg='white', fg=INK, font=FONT).pack(side='left')
+        pv = tk.StringVar(value=c.get('list_name', next(iter(lists), '')))
+        pcb = ttk.Combobox(pr, textvariable=pv, values=list(lists), font=FONT, width=14)
+        pcb.pack(side='left', padx=4)
+        ot = tk.Text(of, height=5, font=FONT, relief='solid', bd=1, wrap='none')
+        ot.pack(fill='x', padx=4)
+        ot.insert('1.0', c.get('list_text', ''))
+        tk.Label(of, text='한 줄에 한 부서 (예: 직제순). 파일 이름에 부서명이 있으면 알아봅니다. 예: 업무계획(관광진흥과).hwpx',
+                 bg='white', fg='#5d7a70', font=FONT, wraplength=330, justify='left').pack(anchor='w', padx=4)
+
+        def names():
+            return gather_util.parse_list(ot.get('1.0', 'end'))
+
+        def keep():
+            c['list_text'] = ot.get('1.0', 'end').strip()
+            c['list_name'] = pv.get().strip()
+            save_conf(self.conf)
+
+        def p_load():
+            k = pv.get().strip()
+            if k not in lists:
+                return self.say('저장한 명단이 없습니다. 명단을 적고 [저장]을 누르세요.', True)
+            ot.delete('1.0', 'end')
+            ot.insert('1.0', lists[k])
+            keep()
+            self.say("'%s' 명단을 불러왔습니다." % k)
+
+        def p_save():
+            t = ot.get('1.0', 'end').strip()
+            if not t:
+                return self.say('명단을 먼저 적어 주세요 (한 줄에 한 부서).', True)
+            k = pv.get().strip() or simpledialog.askstring('명단 이름', '이름 (예: 직제순, 팀별 취합)', initialvalue='직제순', parent=w)
+            if not k:
+                return
+            lists[k.strip()] = t
+            pv.set(k.strip())
+            pcb['values'] = list(lists)
+            keep()
+            self.say("'%s'(으)로 저장했습니다. 다음부터 [불러오기]만 누르면 됩니다." % k.strip())
+
+        def p_del():
+            k = pv.get().strip()
+            if k in lists and messagebox.askyesno('명단 삭제', "'%s' 명단을 지울까요?" % k, parent=w):
+                lists.pop(k)
+                pcb['values'] = list(lists)
+                pv.set(next(iter(lists), ''))
+                keep()
+
+        def o_sort():
+            if not items:
+                return self.say('먼저 [파일 추가]로 부서 파일을 고르세요.', True)
+            ns = names()
+            if not ns:
+                return self.say('명단을 먼저 적거나 [불러오기] 하세요.', True)
+            items[:], un = gather_util.sort_items(items, ns)
+            keep()
+            show(0)
+            self.say('명단 순서로 정렬했습니다.' + (' (명단에 없는 파일 %d개는 맨 뒤)' % un if un else ''))
+
+        def o_gana():
+            items.sort(key=lambda x: x[1])
+            show(0)
+
+        def o_check():
+            ns = names()
+            if not ns:
+                return self.say('명단을 먼저 적거나 [불러오기] 하세요.', True)
+            files = [p for p, _ in items]
+            base = os.path.dirname(files[0]) if files else ''
+            if not files:
+                base = filedialog.askdirectory(parent=w, title='부서 파일이 모인 폴더 고르기')
+                if not base:
+                    return
+                files = [os.path.join(base, f) for f in sorted(os.listdir(base)) if os.path.isfile(os.path.join(base, f))
+                         and not f.startswith(('~$', '.')) and not f.startswith('취합현황')]
+            keep()
+            self.status_win(ns, files, base)
+
+        br = tk.Frame(of, bg='white')
+        br.pack(fill='x', padx=4, pady=(2, 4))
+        for i, (t, fn, k) in enumerate([('불러오기', p_load, 0), ('저장', p_save, 0), ('삭제', p_del, 0),
+                                         ('명단 순서로 정렬', o_sort, 1), ('가나다순', o_gana, 0), ('제출 현황 체크', o_check, 1)]):
+            self.btn(br, t, fn, bool(k)).grid(row=i // 3, column=i % 3, sticky='nsew', padx=1, pady=1)
+            br.columnconfigure(i % 3, weight=1)
         tv = tk.StringVar(value=c.get('title', ''))
         r = tk.Frame(w, bg='white')
         r.pack(fill='x', padx=6, pady=(4, 0))
@@ -1914,6 +2002,52 @@ class App:
         self.btn(w, '새 문서로 합치기', go, True).pack(fill='x', padx=6, pady=6)
         tk.Label(w, text='※ 원본 파일은 바뀌지 않습니다. 용지·여백은 새 문서 기준으로 맞춰집니다.\n※ 표·사진은 그대로 들어옵니다.',
                  bg='white', fg='#5d7a70', font=FONT, justify='left').pack(anchor='w', padx=6, pady=(0, 6))
+
+    def status_win(self, names, files, base=''):
+        """제출 현황: 명단 ↔ 파일 이름 → O·X 표, 엑셀 저장, 미제출 복사"""
+        rows, extra = gather_util.status(names, files)
+        miss = [n for n, fs in rows if not fs]
+        w = self._win('제출 현황 (취합 순서 ↔ 받은 파일)')
+        tk.Label(w, text='제출 %d · 미제출 %d%s' % (len(rows) - len(miss), len(miss), ('  →  ' + ', '.join(miss)) if miss else ''),
+                 bg='white', fg='#c0392b' if miss else '#1d6f42', font=(FONT[0], FONT[1] + 1, 'bold'), wraplength=360, justify='left').pack(anchor='w', padx=6, pady=4)
+        tr = ttk.Treeview(w, columns=('n', 'd', 'o', 'f'), show='headings', height=min(16, max(4, len(rows))))
+        for k, t, wd in (('n', '순서', 40), ('d', '명단', 110), ('o', '제출', 50), ('f', '제출 파일', 220)):
+            tr.heading(k, text=t)
+            tr.column(k, width=wd, anchor='center' if k in 'no' else 'w')
+        tr.tag_configure('x', background='#fdecea', foreground='#c0392b')
+        tr.tag_configure('o', background='#e6f4ea')
+        for i, (n, fs) in enumerate(rows):
+            tr.insert('', 'end', values=(i + 1, n, 'O' if fs else 'X', ', '.join(fs) or '-'), tags=('o' if fs else 'x',))
+        tr.pack(fill='both', expand=True, padx=6)
+        if extra:
+            tk.Label(w, text='명단에 없는 파일: ' + ', '.join(extra), bg='white', fg='#5d7a70', font=FONT,
+                     wraplength=360, justify='left').pack(anchor='w', padx=6, pady=2)
+
+        def to_xlsx():
+            stamp = time.strftime('%Y%m%d_%H%M')
+            p = filedialog.asksaveasfilename(parent=w, title='제출 현황 엑셀 저장', initialdir=base or None,
+                                             initialfile='취합현황(%s).xlsx' % stamp, defaultextension='.xlsx',
+                                             filetypes=[('엑셀', '*.xlsx')])
+            if not p:
+                return
+            out, marks = gather_util.status_rows(rows, extra)
+            try:
+                gather_util.write_xlsx(p, out, marks)
+            except Exception as e:
+                return self.say('저장하지 못했습니다: %s' % e, True)
+            self.say('제출 현황을 저장했습니다: %s' % p)
+            _try_call(os.startfile, p)
+
+        def copy_miss():
+            w.clipboard_clear()
+            w.clipboard_append('[미제출 부서] %s (%d곳)' % (', '.join(miss), len(miss)))
+            self.say('미제출 부서를 복사했습니다. 메신저에 붙여넣으세요.')
+        g = tk.Frame(w, bg='white')
+        g.pack(fill='x', padx=6, pady=6)
+        self.btn(g, '엑셀로 저장', to_xlsx, True).grid(row=0, column=0, sticky='nsew', padx=1)
+        self.btn(g, '미제출 부서 복사', copy_miss).grid(row=0, column=1, sticky='nsew', padx=1)
+        g.columnconfigure(0, weight=1)
+        g.columnconfigure(1, weight=1)
 
     FMT_ORDER = ['용지', '여백(위·아래·왼·오른 mm)', '스타일', '글꼴', '글자 크기', '자간', '장평', '줄 간격', '문단 위·아래 간격', '정렬']
 
