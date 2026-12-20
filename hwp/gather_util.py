@@ -127,3 +127,60 @@ def status_rows(rows, extra=()):
     if extra:
         out.append(['명단에 없는 파일', str(len(extra)), ', '.join(extra)])
     return out, marks
+
+
+IMG_EXT = ('.jpg', '.jpeg', '.png', '.gif', '.bmp', '.tif', '.tiff', '.webp')
+
+
+def merge_pdf(paths, out):
+    """PDF·사진 파일을 순서대로 PDF 하나로 (사진은 A4 한 쪽에 맞춤). → (쪽 수, 못 넣은 파일들)"""
+    import io
+    from pypdf import PdfReader, PdfWriter
+    wr = PdfWriter()
+    n, bad = 0, []
+    for p in paths:
+        ext = os.path.splitext(p)[1].lower()
+        try:
+            if ext == '.pdf':
+                rd = PdfReader(p)
+                if rd.is_encrypted:
+                    rd.decrypt('')
+                for pg in rd.pages:
+                    wr.add_page(pg)
+                    n += 1
+            elif ext in IMG_EXT:
+                from PIL import Image
+                im = Image.open(p)
+                im = im.convert('RGB')
+                land = im.width > im.height
+                W, H = (1754, 1240) if land else (1240, 1754)  # A4 150dpi
+                m = 60
+                k = min((W - 2 * m) / im.width, (H - 2 * m) / im.height, 2.0)
+                im2 = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))))
+                pg = Image.new('RGB', (W, H), 'white')
+                pg.paste(im2, ((W - im2.width) // 2, (H - im2.height) // 2))
+                b = io.BytesIO()
+                pg.save(b, 'PDF', resolution=150)
+                b.seek(0)
+                for x in PdfReader(b).pages:
+                    wr.add_page(x)
+                    n += 1
+            else:
+                bad.append(os.path.basename(p))
+        except Exception:
+            bad.append(os.path.basename(p) + (' (암호)' if ext == '.pdf' else ''))
+    if not n:
+        raise RuntimeError('합칠 PDF·사진이 없습니다')
+    with open(out, 'wb') as f:
+        wr.write(f)
+    return n, bad
+
+
+def order_paths(paths, names, mode='list'):
+    """취합 순서로 파일 정렬: mode list(명단)·gana(가나다)·pick(고른 순)"""
+    items = [(p, dept_from_name(p)) for p in paths]
+    if mode == 'gana':
+        items.sort(key=lambda x: x[1])
+    elif mode == 'list' and names:
+        items, _ = sort_items(items, names)
+    return [p for p, _ in items]

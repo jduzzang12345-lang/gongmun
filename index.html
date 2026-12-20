@@ -312,7 +312,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.20-m</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.20-n</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -1284,7 +1284,7 @@ async function shrinkFile(f,max,q){const ext=(f.name.match(/\.([^.]+)$/)||['',''
 let SHR=[];
 /* ---- 문단 다듬기 (hwpx: 정렬·어절·내어쓰기 자동·줄간격) ---- */
 const PLB=/^([\s\u00a0\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►•∙‧\-–·․※*]|\d{1,3}[.)]|[가-하][.)]|\(\d{1,2}\)|\([가-하]\)|[Ⅰ-Ⅻ]\.|[ⅰ-ⅻ]\.)[\s\u00a0]+|[\s\u00a0\u3000]*[①-⑳❶-❿][\s\u00a0]*)/;
-const xUnesc=s=>s.replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+const xUnesc=s=>s.replace(/<[^>]+>/g,'').replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(_,d)=>String.fromCodePoint(+d)).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
 function plWidth(pre,face,size,bold,sp,ratio){const t=pre.replace(/[ \u3000]/g,'\u00a0');let w=null;
  if(face){const has=f=>{_hc.font=`${size}pt '${f}', monospace`;const a=_hc.measureText('가나다abc○□※').width;_hc.font=`${size}pt monospace`;return Math.abs(a-_hc.measureText('가나다abc○□※').width)>0.5};
   try{if(has(face)){_hc.font=`${bold?'bold ':''}${size}pt '${face}'`;w=_hc.measureText(t).width*0.75}}catch(_){}}
@@ -1553,13 +1553,57 @@ function gaList(){return [...new Set(($('#gol')?.value||'').split(/\r?\n/).map(x
 function gaMatch(names,fn){const f=gaNorm(fn);let best=-1,bl=0;names.forEach((n,i)=>{const k=gaNorm(n);if(k&&f.includes(k)&&k.length>bl){best=i;bl=k.length}});return best}
 function gaStatus(names,files){const rows=names.map(n=>({n,f:[]}));files.forEach(fn=>{const i=gaMatch(names,fn);if(i>=0)rows[i].f.push(fn)});return rows}
 function gaExtra(names,files){return files.filter(fn=>gaMatch(names,fn)<0)}
+/* 엑셀(xlsx) 첫 시트 읽기 → 2차원 배열 (날짜 서식은 YYYY-MM-DD 글로) */
+async function xlsxRead(buf){const ents=unzipList(buf),get=async n=>{const e=ents.find(x=>x.name.toLowerCase()===n.toLowerCase());return e?new TextDecoder().decode(e.method===8?await inflateRaw(e.data):e.data):''};
+ const ss=[...(await get('xl/sharedStrings.xml')).matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>[...m[1].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(t=>xUnesc(t[1])).join(''));
+ let sp='xl/worksheets/sheet1.xml';const wb=await get('xl/workbook.xml'),rid=(wb.match(/<sheet\b[^>]*r:id="([^"]+)"/)||[])[1];
+ if(rid){const rl=await get('xl/_rels/workbook.xml.rels'),t=(rl.match(new RegExp('<Relationship\\b[^>]*Id="'+rid+'"[^>]*Target="([^"]+)"'))||rl.match(new RegExp('<Relationship\\b[^>]*Target="([^"]+)"[^>]*Id="'+rid+'"'))||[])[1];if(t)sp=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'')}
+ const st=await get('xl/styles.xml'),cf={};[...st.matchAll(/<numFmt\b[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g)].forEach(m=>cf[m[1]]=m[2]);
+ const xfs=((st.match(/<cellXfs\b[\s\S]*?<\/cellXfs>/)||[''])[0].match(/<xf\b[^>]*>/g)||[]).map(x=>{const id=+((x.match(/numFmtId="(\d+)"/)||[0,0])[1]);return (id>=14&&id<=22)||(id>=45&&id<=47)||(cf[id]&&/[ymd]/i.test(cf[id].replace(/"[^"]*"|\[[^\]]*\]/g,'')))});
+ const S=await get(sp);if(!S)throw new Error('시트를 찾지 못했습니다');const rows=[];
+ for(const rm of S.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)){const ri=+((rm[1].match(/\br="(\d+)"/)||[0,rows.length+1])[1])-1,row=[];
+  for(const c of rm[2].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){const at=c[1],ref=(at.match(/\br="([A-Z]+)\d+"/)||[])[1];let ci=row.length;if(ref){ci=0;for(const ch of ref)ci=ci*26+ch.charCodeAt(0)-64;ci--}
+   const t=(at.match(/\bt="(\w+)"/)||[])[1],si=+((at.match(/\bs="(\d+)"/)||[0,0])[1]),body=c[2]||'',v=(body.match(/<v>([\s\S]*?)<\/v>/)||[])[1];let val='';
+   if(t==='s')val=ss[+v]??'';else if(t==='inlineStr')val=[...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(x=>xUnesc(x[1])).join('');else if(t==='str'||t==='e')val=xUnesc(v||'');else if(t==='b')val=v==='1'?'TRUE':'FALSE';
+   else if(v!=null){const n=+v;if(xfs[si]&&isFinite(n)){const d=new Date(Math.round((n-25569)*864e5)),z=k=>String(k).padStart(2,'0');val=`${d.getUTCFullYear()}-${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())}`+(n%1?` ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`:'')}else val=isFinite(n)?n:v}
+   row[ci]=val}
+  rows[ri]=Array.from(row,x=>x??'')}
+ return Array.from(rows,r=>r||[])}
+async function csvRead(f){const b=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(b);if(t.includes('\ufffd'))try{t=new TextDecoder('euc-kr').decode(b)}catch(_){}
+ t=t.replace(/^\ufeff/,'');const out=[];let row=[],cur='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+  else if(ch==='"')q=true;else if(ch===','){row.push(cur);cur=''}else if(ch==='\n'){row.push(cur.replace(/\r$/,''));out.push(row);row=[];cur=''}else cur+=ch}
+ if(cur||row.length){row.push(cur);out.push(row)}return out.map(r=>r.map(v=>/^-?\d+(\.\d+)?$/.test(v)?+v:v))}
+/* 취합 순서(명단·가나다·고른 순)로 파일 정렬 */
+function gaOrder(files){const m=$('#gom')?.value||'list',ns=gaList(),L=files.map((f,k)=>({f,k,d:gtDept(f.name)}));
+ if(m==='gana')L.sort((a,b)=>a.d.localeCompare(b.d,'ko'));else if(m==='list'&&ns.length){const pos=x=>{const i=gaMatch(ns,x.f.name);if(i>=0)x.d=ns[i];return i<0?1e6:i};L.forEach(x=>x.p=pos(x));L.sort((a,b)=>a.p-b.p||a.k-b.k)}
+ return L}
+const PDFLIB='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+async function pdfMerge(L){if(!window.PDFLib)await ldScript(PDFLIB).catch(()=>{throw new Error('PDF 합치기 도구를 불러오지 못했습니다 (인터넷 연결 확인)')});
+ const {PDFDocument}=PDFLib,out=await PDFDocument.create(),bad=[];let n=0;
+ for(const x of L){const f=x.f,ext=(f.name.match(/\.([^.]+)$/)||['',''])[1].toLowerCase();try{
+  if(ext==='pdf'){const src=await PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true});const pg=await out.copyPages(src,src.getPageIndices());pg.forEach(p=>out.addPage(p));n+=pg.length}
+  else{let img;const b=new Uint8Array(await f.arrayBuffer());if(ext==='jpg'||ext==='jpeg')img=await out.embedJpg(b);else if(ext==='png')img=await out.embedPng(b);
+   else{const bm=await createImageBitmap(f),cv=document.createElement('canvas');cv.width=bm.width;cv.height=bm.height;cv.getContext('2d').drawImage(bm,0,0);img=await out.embedPng(new Uint8Array(await (await new Promise(r=>cv.toBlob(r,'image/png'))).arrayBuffer()))}
+   const land=img.width>img.height,W=land?842:595,H=land?595:842,m=28,k=Math.min((W-2*m)/img.width,(H-2*m)/img.height,1.5),w=img.width*k,h=img.height*k;
+   out.addPage([W,H]).drawImage(img,{x:(W-w)/2,y:(H-h)/2,width:w,height:h});n++}}catch(e){bad.push(f.name+(/encrypt|password/i.test(e.message)?' (암호)':''))}}
+ if(!n)throw new Error('합칠 PDF·사진이 없습니다');return {blob:new Blob([await out.save()],{type:'application/pdf'}),n,bad}}
+async function xlMerge(L,head,dept){const out=[],bad=[];let files=0,cols=0;
+ for(const x of L){const f=x.f;let R;try{R=/\.csv$/i.test(f.name)?await csvRead(f):await xlsxRead(await f.arrayBuffer())}catch(e){bad.push(f.name);continue}
+  R=R.filter(r=>r.some(v=>v!==''&&v!=null));if(!R.length)continue;
+  if(!files)R.slice(0,head).forEach((r,i)=>out.push(dept?[i===0?'부서':'',...r]:[...r]));
+  R.slice(head).forEach(r=>out.push(dept?[x.d,...r]:[...r]));files++}
+ if(!files)throw new Error('합칠 엑셀 표가 없습니다 (.xls 옛 형식은 엑셀에서 .xlsx로 저장한 뒤 넣어 주세요)');
+ out.forEach(r=>cols=Math.max(cols,r.length));const W=Array.from({length:cols},(_,j)=>Math.min(40,Math.max(8,...out.slice(0,60).map(r=>String(r[j]??'').length*1.6+2))));
+ return {blob:xlsxMake(out,[],{head,widths:W,sheet:'취합'}),files,rows:out.length-head,bad}}
 /* 작은 엑셀(xlsx) 만들기: rows = 글 2차원 배열, mark = 행마다 1(초록 O) 2(빨강 X) */
-function xlsxMake(rows,mark=[]){const X=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');const col=i=>String.fromCharCode(65+i);
- const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="18" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="3" width="44" customWidth="1"/></cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map((v,j)=>{const st=i===0?1:(j===1&&mark[i-1]===1)?2:(j===1&&mark[i-1]===2)?3:0;return `<c r="${col(j)}${i+1}" t="inlineStr"${st?` s="${st}"`:''}><is><t>${X(v)}</t></is></c>`}).join('')}</row>`).join('')}</sheetData></worksheet>`;
+function xlsxMake(rows,mark=[],o={}){const X=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');const col=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s};
+ const W=o.widths||[18,10,44],head=o.head??1;
+ const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map((v,j)=>{if(v==null||v==='')return '';const st=i<head?1:(j===1&&mark[i-1]===1)?2:(j===1&&mark[i-1]===2)?3:0;
+  return typeof v==='number'&&isFinite(v)?`<c r="${col(j)}${i+1}"${st?` s="${st}"`:''}><v>${v}</v></c>`:`<c r="${col(j)}${i+1}" t="inlineStr"${st?` s="${st}"`:''}><is><t xml:space="preserve">${X(v)}</t></is></c>`}).join('')}</row>`).join('')}</sheetData></worksheet>`;
  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><color rgb="FF1D6F42"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><color rgb="FFC0392B"/><name val="맑은 고딕"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDE7F0"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6F4EA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDECEA"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"><alignment horizontal="center"/></xf><xf fontId="2" fillId="3" applyFont="1" applyFill="1"><alignment horizontal="center"/></xf><xf fontId="3" fillId="4" applyFont="1" applyFill="1"><alignment horizontal="center"/></xf></cellXfs></styleSheet>`;
  const F={'[Content_Types].xml':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
   '_rels/.rels':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-  'xl/workbook.xml':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="취합현황" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+  'xl/workbook.xml':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${X(o.sheet||'취합현황')}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
   'xl/_rels/workbook.xml.rels':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
   'xl/worksheets/sheet1.xml':sheet,'xl/styles.xml':styles};
  const E=new TextEncoder();return new Blob([zipBuild(Object.entries(F).map(([n,t])=>{const d=E.encode(t);return {nameB:E.encode(n),data:d,method:0,crc:crc32(d),us:d.length,time:0,date:0x5a21,flag:0x800,ext:0}}))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
@@ -1822,6 +1866,13 @@ function bizTab(){
   <p class="note">우리 기관 직제 순서로 부서를 한 번 적고 <b>[이 이름으로 저장]</b>(예: 직제순, 팀별)해 두면 다음부터 불러오기만 하면 됩니다. 파일 이름에 부서명이 들어 있으면 그 부서로 알아봅니다. 예: 업무계획(관광진흥과).hwpx</p>
   <div class="xb"><button class="sm k" id="gsort">이 순서로 정렬</button><button class="sm k" id="gchk">제출 현황 체크 (O·X)</button></div>
   <div id="gst"></div></details>
+  <details class="gmx" open><summary><b>엑셀·PDF·사진도 하나로 합치기</b> <small>(위 취합 순서대로)</small></summary>
+  <input type="file" id="gxf" multiple accept=".xlsx,.xlsm,.csv,.pdf,.jpg,.jpeg,.png,.gif,.webp,.bmp">
+  <p class="note">엑셀(xlsx·csv)은 <b>엑셀 하나</b>로(첫 시트, 제목줄은 한 번만), PDF·사진은 <b>PDF 하나</b>로 합칩니다. 파일은 이 기기 안에서만 처리합니다.</p>
+  <label>엑셀 제목줄 수 <input type="number" id="gxh" min="0" max="20" value="${BZ.gxh??1}" style="width:4em"></label>
+  <label><input type="checkbox" id="gxd"${BZ.gxd!==0?' checked':''}> 엑셀 맨 앞에 부서 칸 넣기</label>
+  <div id="gxl"></div>
+  <div class="xb"><button class="sm k" id="gxp">PDF 하나로 저장</button><button class="sm k" id="gxx">엑셀 하나로 저장</button><button class="sm" id="gxc">목록 비우기</button></div></details>
   <label>여백 기준 <select id="gmg">${[['20·10·20·20','공문 (위20 아래10 좌우20)'],['15·15·20·20','보고서 (위15 아래15 좌우20)'],['10·10·15·15','좁게 (위아래10 좌우15)'],['20·15·30·30','한글 기본 (20 15 30 30)'],['','기준 없음']].map(([v,n])=>`<option value="${v}"${(BZ.gmg??'20·10·20·20')===v?' selected':''}>${n}</option>`).join('')}</select></label>
   <p class="note">③에서 부서마다 <b>글꼴·글자 크기·자간·장평·줄 간격·스타일·여백</b>을 보여 줍니다. ⚠ = 한 문서 안에서 여러 가지를 썼거나, 다른 부서와 다르거나, 여백이 기준과 다른 것.</p>
   <h4 style="margin-top:10px">② 합치는 방법</h4>
@@ -1980,6 +2031,17 @@ function bizTab(){
    $('#gsm').onclick=()=>copyText(`[미제출 부서] ${miss.map(r=>r.n).join(', ')} (${miss.length}곳)`);
    $('#gsc').onclick=()=>copyText(['취합순서\t제출여부\t제출파일',...rows.map(r=>`${r.n}\t${r.f.length?'O':'X'}\t${r.f.join(', ')||'-'}`)].join('\n'));
    toast(`제출 ${ok} · 미제출 ${miss.length}`)};
+  /* 엑셀·PDF·사진 합치기 */
+  let GX=[];const gxStamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`};
+  const gxDraw=()=>{const L=gaOrder(GX);$('#gxl').innerHTML=L.length?'<table class="mini" style="width:100%"><tr><th>순서</th><th>부서</th><th>파일</th></tr>'+L.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.d)}</td><td style="text-align:left">${esc(x.f.name)}</td></tr>`).join('')+'</table>':''};
+  $('#gxf').onchange=e=>{GX.push(...e.target.files);e.target.value='';gxDraw();toast(GX.length+'개 파일')};
+  $('#gom').addEventListener('change',gxDraw);$('#gol').addEventListener('input',()=>{if(GX.length)gxDraw()});
+  $('#gxc').onclick=()=>{GX=[];gxDraw()};
+  $('#gxh').onchange=()=>{BZ.gxh=+$('#gxh').value||0;bzSave()};$('#gxd').onchange=()=>{BZ.gxd=$('#gxd').checked?1:0;bzSave()};
+  $('#gxp').onclick=async()=>{const L=gaOrder(GX).filter(x=>/\.(pdf|jpe?g|png|gif|webp|bmp)$/i.test(x.f.name));if(!L.length)return toast('PDF나 사진 파일을 먼저 고르세요');
+   toast('합치는 중…');try{const r=await pdfMerge(L);await saveBlob(r.blob,`취합(${gxStamp()}).pdf`);toast(`${L.length-r.bad.length}개 파일 → PDF ${r.n}쪽`+(r.bad.length?` (못 넣음: ${r.bad.join(', ')})`:''))}catch(e){toast(e.message)}};
+  $('#gxx').onclick=async()=>{const L=gaOrder(GX).filter(x=>/\.(xlsx|xlsm|csv)$/i.test(x.f.name));if(!L.length)return toast(GX.some(x=>/\.xls$/i.test(x.name))?'.xls 옛 형식은 엑셀에서 .xlsx로 저장한 뒤 넣어 주세요':'엑셀(xlsx·csv) 파일을 먼저 고르세요');
+   try{const r=await xlMerge(L,Math.max(0,+$('#gxh').value||0),$('#gxd').checked);await saveBlob(r.blob,`취합(${gxStamp()}).xlsx`);toast(`엑셀 ${r.files}개 → ${r.rows}줄`+(r.bad.length?` (못 읽음: ${r.bad.join(', ')})`:''))}catch(e){toast(e.message)}};
   $('#gfi').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;$('#gsum').innerHTML='<p class="note">읽는 중…</p>';
    for(const f of fs){try{const P=await ckFile(f);let L=null;if(/\.hwpx$/i.test(f.name))try{L=await gtHwpx(await f.arrayBuffer())}catch(_){}GT.push({k:GTK0++,name:f.name,dept:gtDept(f.name),P,R:ckRun(P),L:L||P.map(p=>p.t)})}catch(er){GT.push({k:GTK0++,name:f.name,dept:gtDept(f.name),P:[],R:[],err:er.message||String(er)})}}
    e.target.value='';draw();toast(fs.length+'개 문서를 읽었습니다')};

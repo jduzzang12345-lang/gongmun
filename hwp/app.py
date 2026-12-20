@@ -245,7 +245,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.20-m'
+VERSION = '2026.12.20-n'
 
 
 def _try_call(f, *a):
@@ -1934,10 +1934,43 @@ class App:
             keep()
             self.status_win(ns, files, base)
 
+        def pick_files(title, types):
+            ps = filedialog.askopenfilenames(parent=w, title=title, filetypes=types + [('모든 파일', '*.*')])
+            if not ps:
+                return None
+            keep()
+            return gather_util.order_paths([os.path.normpath(p) for p in ps], names(), 'list' if names() else 'pick')
+
+        def m_pdf():
+            ps = pick_files('PDF·사진 파일 고르기 (여러 개)', [('PDF·사진', '*.pdf *.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp')])
+            if not ps:
+                return
+            out = filedialog.asksaveasfilename(parent=w, title='합친 PDF 저장', initialdir=os.path.dirname(ps[0]),
+                                               initialfile='취합(%s).pdf' % time.strftime('%Y%m%d_%H%M'),
+                                               defaultextension='.pdf', filetypes=[('PDF', '*.pdf')])
+            if not out:
+                return
+            try:
+                n, bad = gather_util.merge_pdf(ps, out)
+            except Exception as e:
+                return self.say('PDF로 합치지 못했습니다: %s' % e, True)
+            self.say('PDF·사진 %d개 → PDF %d쪽으로 합쳤습니다 (명단 순서).%s' % (len(ps) - len(bad), n, ('\n못 넣은 파일: ' + ', '.join(bad)) if bad else ''), bool(bad))
+            _try_call(os.startfile, out)
+
+        def m_xl():
+            ps = pick_files('엑셀 파일 고르기 (여러 개)', [('엑셀', '*.xlsx *.xls *.xlsm *.csv')])
+            if not ps:
+                return
+            self.say('엑셀을 합치는 중입니다… (%d개 파일, 명단 순서)' % len(ps))
+            self.root.update_idletasks()
+            self.xrun(lambda: '엑셀: 파일 %d개에서 %d줄을 새 통합문서로 모았습니다 (명단 순서).' % tuple(
+                reversed(self.xl.gather(ps, self.xstart.get(), self.xname.get()))), None)
+
         br = tk.Frame(of, bg='white')
         br.pack(fill='x', padx=4, pady=(2, 4))
         for i, (t, fn, k) in enumerate([('불러오기', p_load, 0), ('저장', p_save, 0), ('삭제', p_del, 0),
-                                         ('명단 순서로 정렬', o_sort, 1), ('가나다순', o_gana, 0), ('제출 현황 체크', o_check, 1)]):
+                                         ('명단 순서로 정렬', o_sort, 1), ('가나다순', o_gana, 0), ('제출 현황 체크', o_check, 1),
+                                         ('엑셀 하나로', m_xl, 0), ('PDF·사진 하나로', m_pdf, 0)]):
             self.btn(br, t, fn, bool(k)).grid(row=i // 3, column=i % 3, sticky='nsew', padx=1, pady=1)
             br.columnconfigure(i % 3, weight=1)
         tv = tk.StringVar(value=c.get('title', ''))
