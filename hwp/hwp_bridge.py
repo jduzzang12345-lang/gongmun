@@ -1901,7 +1901,7 @@ class _More:
             h.HAction.Run('Cancel')
             h.HAction.Run('MoveParaBegin')
             if text.strip():
-                pre = polish_prefix(text, hang == 'auto')
+                pre = polish_prefix(text, hang in ('auto', 'auto0'))
                 try:
                     ps = h.HParameterSet.HParaShape
                     h.HAction.GetDefault('ParagraphShape', ps.HSet)
@@ -1916,8 +1916,8 @@ class _More:
                     if hang == 'none':
                         if cur < 0:
                             ps.Indentation = 0
-                    elif hang and pre:
-                        if hang == 'auto':
+                    elif hang and pre and not (hang == 'auto0' and cur < 0):
+                        if hang in ('auto', 'auto0'):
                             cs = h.HParameterSet.HCharShape
                             h.HAction.GetDefault('CharShape', cs.HSet)
                             size = int(cs.Height) / 100.0
