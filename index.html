@@ -312,7 +312,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.20-f</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.20-h</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -1329,7 +1329,7 @@ async function hwpxPolish(f,o){const ext=(f.name.match(/\.([^.]+)$/)||['',''])[1
    else if(s==='<hp:lineseg'){const p=stack[stack.length-1];if(p)p.ls++}}
   SEC.push({e,S,paras})}
  // 이 문서가 이미 쓰는 내어쓰기 값 (같은 글머리·같은 크기끼리 가장 많이 쓴 값)
- const EX={},exKey=(pre,p)=>pre.replace(/\u00a0/g,' ')+'|'+((CP[p.cp]||{}).size||0);
+ const EX={},exKey=(pre,p)=>pre.replace(/\u00a0/g,' ').replace(/[가-힣A-Za-z0-9]/g,'가')+'|'+((CP[p.cp]||{}).size||0);
  for(const {paras} of SEC)for(const p of paras){const pid=(p.tag.match(/paraPrIDRef="(\d+)"/)||[])[1];if(!PP[pid])continue;const cur=+((PP[pid].match(/<hc:intent value="(-?\d+)"/)||[0,0])[1]);
   const pr=preOf(p.text);if(!pr||cur>=0)continue;for(const k of new Set([exKey(pr.full,p),pr.full===pr.b?exKey(pr.b,p):'']))if(k){(EX[k]=EX[k]||{});EX[k][cur]=(EX[k][cur]||0)+1}}
  const exVal=k=>{const d=EX[k];if(!d)return null;return +Object.entries(d).sort((a,b)=>b[1]-a[1])[0][0]};
@@ -1337,14 +1337,14 @@ async function hwpxPolish(f,o){const ext=(f.name.match(/\.([^.]+)$/)||['',''])[1
   const rep=[];
   for(const p of paras){const pid=(p.tag.match(/paraPrIDRef="(\d+)"/)||[])[1];if(pid==null||!PP[pid])continue;
    if(p.box&&!o.tbl)continue;if(!p.text.trim())continue;st.p++;if(p.box)st.tbl++;
-   let ed={};if(o.fix){const P1=[{t:p.text,sp:null}],rs=ckText(P1).filter(r=>r.fix!=null&&r.len&&!/순화|괄호/.test(r.cat)).sort((a,b)=>b.idx-a.idx);let last=1e9;
+   let ed={};if(o.fix){const P1=[{t:p.text,sp:null}],rs=ckText(P1).filter(r=>r.fix!=null&&r.len&&!/순화|괄호/.test(r.cat)&&!plKeep(p.text,r)).sort((a,b)=>b.idx-a.idx);let last=1e9;
     for(const r of rs){if(r.idx+r.len>last)continue;const n=p.ts.find(n=>n.plain&&r.idx>=n.from&&r.idx+r.len<=n.from+n.tx.length);
      if(!n){st.nofix++;continue}last=r.idx;const k=p.ts.indexOf(n);let t=ed[k]??n.tx;const a=r.idx-n.from;
      if(st.fixes.length<80)st.fixes.push([p.text.slice(Math.max(0,r.idx-8),r.idx+r.len+8),r.fix,r.m]);t=t.slice(0,a)+r.fix+t.slice(a+r.len);ed[k]=t;st.fixed++}
     for(const k in ed){const n=p.ts[k];rep.push([n.at,n.raw,ed[k].replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')])}}
    const x=PP[pid],ch={},cur=+((x.match(/<hc:intent value="(-?\d+)"/)||[0,0])[1]);
    if(o.gap&&!p.box&&/^[\s\u3000]*[□■◆Ⅰ-Ⅻ]/.test(p.text)&&p.at>0){const pv=+((x.match(/<hc:prev value="(-?\d+)"/)||[0,0])[1]);if(pv<600)ch.prev=600}
-   if(o.align)ch.align=o.align;if(o.word)ch.word=o.word;if(o.lh)ch.lh=o.lh;
+   const one=p.ls===1;if(o.align&&!one)ch.align=o.align;if(o.word&&!one)ch.word=o.word;if(o.lh)ch.lh=o.lh;
    const AU=/^auto/.test(o.hang),pr=preOf(p.text),bm=pr?[pr.full,AU?pr.full:pr.b]:null;
    if(o.hang==='none'){if(cur<0)ch.intent=0}
    else if(o.hang&&bm&&!(o.hang==='auto0'&&(cur<0||(p.ls===1)))){let v;
@@ -1396,6 +1396,9 @@ async function hwpxToc(f){if(!/\.hwpx$/i.test(f.name))throw new Error(/\.hwp$/i.
  for(const [e,rs] of edits){let S=e._S;rs.sort((a,b)=>b[0]-a[0]);for(const [at,a,b] of rs)S=S.slice(0,at)+b+S.slice(at+a.length);const u=new TextEncoder().encode(S);Object.assign(e,{data:u,method:0,crc:crc32(u),us:u.length})}
  secs.forEach(e=>delete e._S);
  return {blob:zipBuild(ents),n,rows:toc.map(x=>({title:x.title,old:x.old,new:x.new,done:x.done}))}}
+/* 한 번에 다듬기에서 자동으로는 안 고치는 것: 사람이 일부러 맞춘 모양 */
+function plKeep(t,r){if(/겹쳤/.test(r.m)){const after=t.slice(r.idx+r.len);if(r.len>=3||/^[※*]/.test(after))return true}
+ if(/날짜/.test(r.m)&&/\([^)]*$/.test(t.slice(0,r.idx)))return true;return false}
 let PLR=[];
 /* 전·후 비교: 글자 단위 차이 */
 function txDiff(a,b){if(a===b)return [[0,a]];let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;let j=0;while(j<a.length-i&&j<b.length-i&&a[a.length-1-j]===b[b.length-1-j])j++;
@@ -1800,9 +1803,9 @@ function bizTab(){
   <div><h4>② 결과</h4><div id="tcout"><p class="note">왼쪽에서 파일을 고르세요.</p></div></div></div>`;
  if(s==='para')body=`<div class="bz2"><div><h4>① 다듬을 한글 파일 (.hwpx, 여러 개 가능)</h4><p class="note">파일을 넣으면 <b>오타·띄어쓰기 → 어절 정리 → 내어쓰기 → 간격</b>을 한 번에 고쳐 새 파일로 줍니다.</p><input type="file" id="plfi" multiple accept=".hwpx,.hwp">
   <h4 style="margin-top:10px">② 문단 모양</h4>
-  <label>문단 정렬 <select id="pla">${[['JUSTIFY','양쪽 정렬'],['LEFT','왼쪽 정렬'],['','그대로']].map(([v,n])=>`<option value="${v}"${(BZ.pla??'JUSTIFY')===v?' selected':''}>${n}</option>`).join('')}</select></label>
+  <label>문단 정렬 <select id="pla">${[['','그대로 (사람이 정한 정렬 유지)'],['JUSTIFY','양쪽 정렬'],['LEFT','왼쪽 정렬']].map(([v,n])=>`<option value="${v}"${(BZ.pla2??'')===v?' selected':''}>${n}</option>`).join('')}</select></label>
   <label>어절 정리 <select id="plw">${[['KEEP_WORD','어절 유지'],['BREAK_WORD','글자 단위 줄바꿈'],['','그대로']].map(([v,n])=>`<option value="${v}"${(BZ.plw??'KEEP_WORD')===v?' selected':''}>${n}</option>`).join('')}</select></label>
-  <label>내어쓰기 <select id="plh">${[['auto0','안 된 곳만 맞춤 (잘 된 곳은 그대로)'],['auto','전체 다시 맞춤 (문서 기준으로 통일)'],['12','12pt'],['20','20pt'],['none','안 함 (내어쓰기 없애기)'],['','그대로']].map(([v,n])=>`<option value="${v}"${(BZ.plh??'auto0')===v?' selected':''}>${n}</option>`).join('')}</select></label>
+  <label>내어쓰기 <select id="plh">${[['auto0','안 된 곳만 맞춤 (잘 된 곳은 그대로)'],['auto','전체 다시 맞춤 (문서 기준으로 통일)'],['12','12pt'],['20','20pt'],['none','안 함 (내어쓰기 없애기)'],['','그대로']].map(([v,n])=>`<option value="${v}"${(BZ.plh2??'auto0')===v?' selected':''}>${n}</option>`).join('')}</select></label>
   <label>줄 간격 <select id="pll">${[['','그대로'],['130','130%'],['145','145%'],['160','160%'],['180','180%']].map(([v,n])=>`<option value="${v}"${(BZ.pll??'')===v?' selected':''}>${n}</option>`).join('')}</select></label>
   <label><input type="checkbox" id="plt"${BZ.plt?' checked':''}> 표·글상자 안 글도 다듬기</label>
   <h4 style="margin-top:10px">③ 오타·가독성</h4>
@@ -1937,7 +1940,7 @@ function bizTab(){
    o.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{const r=PLR[+b.dataset.sv];saveBlob(r.blob,r.out)})};
   const run=async fs=>{const op=opt();for(const f of fs){const r={name:f.name,out:f.name.replace(/(\.[^.]+)$/,'_다듬음$1'),file:f,busy:1};PLR=PLR.filter(x=>x.name!==f.name);PLR.unshift(r);draw();
     try{Object.assign(r,await hwpxPolish(f,op))}catch(x){r.err=x.message}delete r.busy;draw()}const o=$('#plout');if(o)o.scrollIntoView({behavior:'smooth',block:'start'})};
-  [['pla','pla'],['plw','plw'],['plh','plh'],['pll','pll']].forEach(([id,k])=>$('#'+id).onchange=e=>{BZ[k]=e.target.value;bzSave()});
+  [['pla','pla2'],['plw','plw'],['plh','plh2'],['pll','pll']].forEach(([id,k])=>$('#'+id).onchange=e=>{BZ[k]=e.target.value;bzSave()});
   [['plt','plt'],['plf','plf'],['plg','plg'],['pls','pls']].forEach(([id,k])=>$('#'+id).onchange=e=>{BZ[k]=e.target.checked?1:0;bzSave()});
   $('#plfi').onchange=e=>{const fs=[...e.target.files];e.target.value='';run(fs)};
   $('#plgo').onclick=()=>{const fs=PLR.filter(r=>r.file).map(r=>r.file);if(!fs.length)return toast('먼저 파일을 고르세요');run(fs.reverse())};draw()}

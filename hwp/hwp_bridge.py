@@ -2154,6 +2154,7 @@ class _More:
                 pre = polish_prefix(t, True)
                 if not pre:
                     continue
+                pre = re.sub(r'[가-힣A-Za-z0-9]', '가', pre)
                 try:
                     ps = h.HParameterSet.HParaShape
                     h.HAction.GetDefault('ParagraphShape', ps.HSet)
@@ -2181,21 +2182,21 @@ class _More:
             try:
                 ps = h.HParameterSet.HParaShape
                 h.HAction.GetDefault('ParagraphShape', ps.HSet)
-                if align and int(ps.AlignType) in (0, 1, 4):
-                    ps.AlignType = 0 if align == 'JUSTIFY' else 1
-                if word:
-                    _try(setattr, ps, 'BreakNonLatinWord', 0 if word == 'KEEP' else 1)
                 if lh:
                     _try(setattr, ps, 'LineSpacingType', 0)
                     ps.LineSpacing = int(lh)
                 cur = int(ps.Indentation)
-                if hang == 'auto0' and pre and cur >= 0:  # 한 줄짜리 문단은 내어쓰기가 보이지 않으니 그대로
-                    a = self._ki()
-                    h.HAction.Run('MoveParaEnd')
-                    b = self._ki()
-                    h.SetPos(lid, pi, 0)
-                    if a and b and a == b:
-                        pre = ''
+                a = self._ki()
+                h.HAction.Run('MoveParaEnd')
+                b = self._ki()
+                h.SetPos(lid, pi, 0)
+                one = bool(a and b and a == b)  # 한 줄짜리: 줄바꿈이 없어 정렬·어절·내어쓰기가 보이지 않으니 그대로
+                if one and hang == 'auto0':
+                    pre = ''
+                if align and not one and int(ps.AlignType) in (0, 1, 4):
+                    ps.AlignType = 0 if align == 'JUSTIFY' else 1
+                if word and not one:
+                    _try(setattr, ps, 'BreakNonLatinWord', 0 if word == 'KEEP' else 1)
                 if hang == 'none':
                     if cur < 0:
                         ps.Indentation = 0
@@ -2203,7 +2204,7 @@ class _More:
                     if auto:
                         cs = h.HParameterSet.HCharShape
                         h.HAction.GetDefault('CharShape', cs.HSet)
-                        d = ex.get((pre, int(cs.Height)))
+                        d = ex.get((re.sub(r'[가-힣A-Za-z0-9]', '가', pre), int(cs.Height)))
                         if d:
                             v = max(d.items(), key=lambda kv: kv[1])[0]
                         else:
