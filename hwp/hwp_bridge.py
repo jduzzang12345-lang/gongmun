@@ -1299,6 +1299,44 @@ def toc_norm(t):
     return re.sub(r'[^0-9A-Za-z가-힣一-龥]', '', t).lower()
 
 
+_TOC_LAB = re.compile(r'^(붙임|별지|별첨|서식|참고|별표)(\d{1,3})')
+
+
+def _bigr(s):
+    return [s[i:i + 2] for i in range(len(s) - 1)] or [s]
+
+
+def toc_dice(a, b):
+    """두 글의 비슷한 정도 0~1 (두 글자씩 겹치는 비율)"""
+    A, B = _bigr(a), _bigr(b)
+    pool = list(B)
+    hit = 0
+    for x in A:
+        if x in pool:
+            pool.remove(x)
+            hit += 1
+    return 2 * hit / (len(A) + len(B))
+
+
+def toc_score(t, n):
+    """목차 제목 t 와 본문 글 n(둘 다 toc_norm) → 비슷하면 점수(>0), 아니면 0
+    붙임 번호가 같으면 글자가 조금 달라도(학년도/년도) 찾음"""
+    if not t or not n:
+        return 0
+    if n == t or (len(t) >= 4 and t in n and len(n) <= len(t) + 20) or (len(n) >= 6 and n in t and len(n) >= len(t) * 0.7):
+        return 2
+    lt, ln = _TOC_LAB.match(t), _TOC_LAB.match(n)
+    if lt:
+        if not ln or ln.group(0) != lt.group(0):
+            return 0
+        d = toc_dice(t[len(lt.group(0)):], n[len(ln.group(0)):]) if len(n) > len(ln.group(0)) + 1 else 0.5
+        return 1 + d if d >= 0.3 else 0
+    if len(t) >= 6:
+        d = toc_dice(t, n[:len(t) + 20])
+        return d if d >= 0.75 else 0
+    return 0
+
+
 def toc_find(entries, paras):
     """entries: [(idx, 제목)], paras: [(idx, 글, 쪽)] (목차 뒤 문단) → {idx: 쪽 또는 None}"""
     out = {}
@@ -1306,11 +1344,14 @@ def toc_find(entries, paras):
         t = toc_norm(title)
         page = None
         if len(t) >= 2:
+            best = 0
             for j, txt, pg in paras:
-                n = toc_norm(txt)
-                if n == t or (len(t) >= 4 and t in n and len(n) <= len(t) + 20) or (len(n) >= 6 and n in t and len(n) >= len(t) * 0.7):
+                sc = toc_score(t, toc_norm(txt))
+                if sc >= 2:
                     page = pg
                     break
+                if sc > best:
+                    best, page = sc, pg
         out[i] = page
     return out
 
@@ -1973,9 +2014,13 @@ class _More:
         """표·글상자 안까지 찾기(한글 찾기 기능): 목차 뒤에서 제목이 있는 쪽"""
         h = self.ok()
         t = toc_norm(title)
+        lab = _TOC_LAB.match(t)
         words = sorted(re.findall(r'[0-9A-Za-z가-힣]{2,}', re.sub(r'^[\s\u3000]*\S[\s\u3000]+', '', title)), key=len, reverse=True)
+        if lab:
+            words = [lab.group(0)]
         if not words:
             return None
+        best, page = 0, None
         h.HAction.Run('Cancel')
         h.SetPos(0, after_para + 1, 0)
         for _ in range(30):
@@ -1985,10 +2030,10 @@ class _More:
             for k, v in (('IgnoreMessage', 1), ('Direction', 0), ('FindRegExp', 0), ('MatchCase', 0)):
                 _try(setattr, fr, k, v)
             if not h.HAction.Execute('ForwardFind', fr.HSet):
-                return None
+                break
             pos = h.GetPos()
             if pos[0] == 0 and pos[1] <= after_para:
-                return None  # 처음으로 돌아옴
+                break  # 처음으로 돌아옴
             k = self._ki()
             h.HAction.Run('Cancel')
             h.HAction.Run('MoveParaBegin')
@@ -1996,9 +2041,12 @@ class _More:
             n = toc_norm((self.selected_text() or '').split('\n')[0])
             h.HAction.Run('Cancel')
             h.SetPos(*pos)
-            if n and (t in n or n in t):
+            sc = 2 if n and (t in n or n in t) else toc_score(t, n)
+            if sc >= 2:
                 return k[0] if k else None
-        return None
+            if sc > best:
+                best, page = sc, (k[0] if k else None)
+        return page
 
     def toc_pages(self):
         """목차(제목 …… 쪽) 줄의 쪽 번호를 실제 제목이 있는 쪽으로 고침.
