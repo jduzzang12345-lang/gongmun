@@ -707,19 +707,37 @@ class _Extra:
                  TextColor=h.RGBColor(0, 0, 0), ShadeColor=0xFFFFFFFF, OutlineType=0, ShadowType=0)
 
     def keep_words(self):
-        """줄 끝에서 낱말이 잘리지 않게(어절 단위) + 자간 -10%"""
+        """줄 끝에서 낱말이 잘리지 않게(어절 단위) + 자간 -10%.
+        글머리(• ○ - 등)와 항목명(지원대상 : )은 자간을 그대로 둬서 첫 글자 자리·내어쓰기 줄이 어긋나지 않게"""
         h = self.ok()
-        if not (self.selected_text() or '').strip():
-            self.select_paragraph()
-        ps = h.HParameterSet.HParaShape
-        h.HAction.GetDefault('ParagraphShape', ps.HSet)
-        for k, v in (('BreakNonLatinWord', 0), ('BreakLatinWord', 0)):
+        sel = self._sel_paras()
+        if not sel:
+            pos = h.GetPos()
+            sel = (pos[0], pos[1], pos[1])
+        lid, p1, p2 = sel
+        h.HAction.Run('Cancel')
+        for pi in range(p1, p2 + 1):
+            if not h.SetPos(lid, pi, 0):
+                break
+            h.HAction.Run('MoveSelParaEnd')
+            t = (self.selected_text() or '').split('\n')[0]
+            ps = h.HParameterSet.HParaShape
+            h.HAction.GetDefault('ParagraphShape', ps.HSet)
+            for k, v in (('BreakNonLatinWord', 0), ('BreakLatinWord', 0)):
+                _try(setattr, ps, k, v)
+            h.HAction.Execute('ParagraphShape', ps.HSet)
+            h.HAction.Run('Cancel')
+            n = len(polish_prefix(t, True)) if t else 0
+            if n >= len(t.rstrip()):
+                continue
             try:
-                setattr(ps, k, v)
+                h.SelectText(pi, n, pi, len(t))
             except Exception:
-                pass
-        h.HAction.Execute('ParagraphShape', ps.HSet)
-        self._cs(**{'Spacing' + k: -10 for k in ('Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User')})
+                h.SetPos(lid, pi, n)
+                h.HAction.Run('MoveSelParaEnd')
+            self._cs(**{'Spacing' + k: -10 for k in ('Hangul', 'Latin', 'Hanja', 'Japanese', 'Other', 'Symbol', 'User')})
+            h.HAction.Run('Cancel')
+        h.SetPos(lid, p1, 0)
 
     def star_super(self):
         """커서 자리에 윗첨자 * 넣기"""
@@ -1240,7 +1258,7 @@ LAYOUT_STYLE = {'box': dict(top=0.3, bottom=0.3, left=0.3, right=0.3),
 
 
 
-_PL_BULLET = re.compile(r'^([\s\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►\-–·․※*]|\d{1,3}[.)]|[가-하][.)]|\(\d{1,2}\)|\([가-하]\)|[Ⅰ-Ⅻ]\.)\s+|[\s\u3000]*[①-⑳❶-❿]\s*)')
+_PL_BULLET = re.compile(r'^([\s\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►•∙‧\-–·․※*]|\d{1,3}[.)]|[가-하][.)]|\(\d{1,2}\)|\([가-하]\)|[Ⅰ-Ⅻ]\.)\s+|[\s\u3000]*[①-⑳❶-❿]\s*)')
 _PL_LABEL = re.compile(r'^([^:：\n]{1,12}?)\s*[:：]\s+')
 
 
@@ -1277,7 +1295,7 @@ _TOC_LINE = re.compile(r'^(.*?\S)(?:\t+|[ \u3000]*[.·…‥ㆍ\u2024\u2025\u202
 
 def toc_norm(t):
     """비교용: 글머리·띄어쓰기·문장부호를 뺀 글 (영문은 소문자)"""
-    t = re.sub(r'^[\s\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►\-–·※*]|[Ⅰ-Ⅻ]\.?|\d{1,3}[.)]|[가-하][.)])[\s\u3000]*', '', t)
+    t = re.sub(r'^[\s\u3000]*(?:[□■◆◇○●◦ㅇ❍❏▪▶►•∙‧\-–·※*]|[Ⅰ-Ⅻ]\.?|\d{1,3}[.)]|[가-하][.)])[\s\u3000]*', '', t)
     return re.sub(r'[^0-9A-Za-z가-힣一-龥]', '', t).lower()
 
 
