@@ -241,7 +241,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.20-b'
+VERSION = '2026.12.20-c'
 
 
 def _try_call(f, *a):
@@ -2011,14 +2011,21 @@ class App:
             ttk.Combobox(r, textvariable=v, values=names, state='readonly', font=FONT, width=28).pack(side='left', fill='x', expand=True)
             vs[key] = (v, dict(items))
 
+        fx = tk.IntVar(value=c.get('pl_fix', 1))
+        tk.Checkbutton(w, text='오타 고치기 (되요→돼요, 몇일→며칠, 추진코자→추진하고자 등, 문서 전체)', variable=fx, bg='white', fg=INK, font=FONT,
+                       activebackground='white').pack(anchor='w', padx=6)
+
         def go():
             val = {k: m[v.get()] for k, (v, m) in vs.items()}
+            c['pl_fix'] = fx.get()
             c.update(val)
             save_conf(c)
 
             def f():
                 n, nh, where = self.hwp.polish_paras(val['pl_align'], val['pl_word'], val['pl_hang'], int(val['pl_lh'] or 0))
-                self.say('%s: 문단 %d개를 다듬었습니다 (내어쓰기 맞춤 %d개). 마음에 안 들면 Ctrl+Z' % (where, n, nh))
+                tf = self.hwp.fix_typos() if fx.get() else 0
+                self.say('%s: 문단 %d개를 다듬었습니다 (내어쓰기 맞춤 %d개).%s 마음에 안 들면 Ctrl+Z' % (
+                    where, n, nh, ' 오타 바꾸기 %d번 실행.' % tf if fx.get() else ''))
             self.guard(f)
             w.destroy()
         self.btn(w, '다듬기', go, True).pack(fill='x', padx=6, pady=6)

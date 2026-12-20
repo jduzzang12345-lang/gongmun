@@ -1269,6 +1269,9 @@ def polish_width(measure, pre, face, size, bold):
     return sum(0.5 if (c in ' \t\u00a0-–·․*()' or c.isascii()) else 1.0 for c in pre) * size
 
 
+TYPO_PAIRS = [('되요', '돼요'), ('됬', '됐'), ('몇일', '며칠'), ('금새', '금세'), ('어떻해', '어떻게'), ('역활', '역할'), ('일일히', '일일이'), ('틈틈히', '틈틈이'), ('깨끗히', '깨끗이'), ('곰곰히', '곰곰이'), ('꼼꼼이', '꼼꼼히'), ('설겆이', '설거지'), ('왠만', '웬만'), ('웬지', '왠지'), ('할껄', '할걸'), ('읍니다', '습니다'), ('있슴', '있음'), ('없슴', '없음'), ('했슴', '했음'), ('됨니다', '됩니다'), ('됬다', '됐다'), ('오랫만', '오랜만'), ('희안', '희한'), ('궁시렁', '구시렁'), ('내노라', '내로라'), ('재작년도', '재작년'), ('결제 올', '결재 올'), ('요컨데', '요컨대'), ('댓가', '대가'), ('갯수', '개수'), ('촛점', '초점'), ('나룻터', '나루터'), ('뒷편', '뒤편'), ('윗층', '위층'), ('윗쪽', '위쪽'), ('아랫층', '아래층'), ('안밖', '안팎'), ('짜집기', '짜깁기'), ('어의없', '어이없'), ('도데체', '도대체'), ('연애인', '연예인'), ('애띤', '앳된'), ('통채로', '통째로'), ('개최코자', '개최하고자'), ('추진코자', '추진하고자'), ('협조코자', '협조하고자')]
+
+
 class _More:
     def photo_table(self, items, cols=2, caption=True, line='위아래 진하게', size='중', had_block=False):
         """items: [(그림 경로, 설명)] → 사진 cols장씩 + (설명 줄) 표"""
@@ -1884,6 +1887,27 @@ class _More:
         h.HAction.Run('MoveDocBegin')
 
     # ----- 문단 다듬기: 정렬·어절·내어쓰기(항목 자동 맞춤)·줄간격을 문서 본문 문단마다 -----
+    def fix_typos(self, pairs=None):
+        """문서 전체에서 자주 틀리는 말 바꾸기 (한글 '모두 바꾸기'). 돌려줌: 바꾼 낱말 종류 수"""
+        h = self.ok()
+        n = 0
+        for old, new in pairs or TYPO_PAIRS:
+            h.HAction.Run('Cancel')
+            h.HAction.Run('MoveDocBegin')
+            fr = h.HParameterSet.HFindReplace
+            h.HAction.GetDefault('AllReplace', fr.HSet)
+            fr.FindString = old
+            fr.ReplaceString = new
+            for k, v in (('IgnoreMessage', 1), ('Direction', 0), ('FindRegExp', 0), ('MatchCase', 0), ('WholeWordOnly', 0), ('ReplaceMode', 1)):
+                _try(setattr, fr, k, v)
+            try:
+                if h.HAction.Execute('AllReplace', fr.HSet):
+                    n += 1
+            except Exception:
+                pass
+        h.HAction.Run('MoveDocBegin')
+        return n
+
     def _sel_paras(self):
         """선택한 범위: (list, 첫 문단, 끝 문단). 선택이 없으면 None"""
         h = self.hwp
