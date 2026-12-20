@@ -108,6 +108,7 @@ table.mini{border-collapse:collapse;font-size:13px;width:100%}table.mini th,tabl
 .plate .half{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center}.plate .half+.half{border-top:1px dashed #bbb}
 .plate .up{transform:rotate(180deg)}.plate .nm{font-size:100pt;font-weight:700;letter-spacing:.2em;line-height:1.1}.plate .dp{font-size:28pt;color:#1f3864}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block}}
+.cmp{border-top:1px solid var(--line);padding:8px 0}.cmp-h{font-size:12px;color:#555;margin-bottom:4px}.cmp-tag{display:inline-block;background:#e8f3ee;color:#00463c;border-radius:6px;padding:0 6px;margin-right:4px;font-size:11px}.cmp-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:700px){.cmp-2{grid-template-columns:1fr}}.cmp-2>div{background:#fafafa;border:1px solid #eee;border-radius:8px;padding:6px 8px;min-width:0}.cmp-l{font-size:11px;font-weight:bold;color:#999;margin-bottom:2px}.cmp-l.a{color:#1d6f42}.cmp-p{font-family:'휴먼명조','HCR Batang',serif;font-size:14px;line-height:1.6;white-space:pre-wrap}.cmp-p del{background:#fde2e2;color:#c0392b}.cmp-p ins{background:#d9f2e3;color:#1d6f42;text-decoration:none;font-weight:bold}.cmtab{color:#bbb}.cmpd summary{cursor:pointer;font-weight:bold;margin:8px 0;font-size:14px}.cmpd summary del{color:#c0392b;background:#fde2e2}.cmpd summary ins{color:#1d6f42;background:#d9f2e3;text-decoration:none}
 .plr{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#fff;font-size:14px}.plpv{margin-top:8px;padding:10px 12px;background:#f6f8f7;border-radius:8px;font-family:'휴먼명조','HCR Batang',serif;line-height:1.6}
 @media(max-width:900px){.bz2{grid-template-columns:minmax(0,1fr)}}
 
@@ -311,7 +312,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.20-d</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.20-e</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -1305,7 +1306,7 @@ async function hwpxPolish(f,o){const ext=(f.name.match(/\.([^.]+)$/)||['',''])[1
   CP[m[1]]={size:(+(m[2].match(/height="(\d+)"/)||[0,1000])[1])/100,face:FACE[g(/<hh:fontRef hangul="(\d+)"/,0)]||'',bold:/<hh:bold\b/.test(m[3]),sp:g(/<hh:spacing hangul="(-?\d+)"/,0),ratio:g(/<hh:ratio hangul="(\d+)"/,100)}}
  let next=Math.max(-1,...Object.keys(PP).map(Number))+1;const made={},add=[];let spn=0;
  if(o.sp)H=H.replace(/(<hh:charPr id="\d+"[^>]*>[\s\S]*?<hh:spacing )([^>]*)(\/>)/g,(a,b,c,d)=>{const c2=c.replace(/(\w+)="(-\d+)"/g,(m,k,v)=>+v<-10?(spn++,`${k}="-5"`):m);return b+c2+d});
- const st={p:0,hang:0,changed:0,tbl:0,sample:[],fixed:0,nofix:0,fixes:[],spn:0};
+ const st={p:0,hang:0,changed:0,tbl:0,sample:[],fixed:0,nofix:0,fixes:[],spn:0,cmp:[]};
  const clone=(id,ch)=>{const key=id+'|'+JSON.stringify(ch);if(made[key])return made[key];let x=PP[id];if(!x)return id;const x0=x;
   if(ch.align)x=x.replace(/(<hh:align horizontal=")(JUSTIFY|LEFT|DISTRIBUTE)(")/,`$1${ch.align}$3`);
   if(ch.word)x=x.replace(/breakNonLatinWord="[A-Z_]+"/,`breakNonLatinWord="${ch.word}"`);
@@ -1327,8 +1328,8 @@ async function hwpxPolish(f,o){const ext=(f.name.match(/\.([^.]+)$/)||['',''])[1
   const rep=[];
   for(const p of paras){const pid=(p.tag.match(/paraPrIDRef="(\d+)"/)||[])[1];if(pid==null||!PP[pid])continue;
    if(p.box&&!o.tbl)continue;if(!p.text.trim())continue;st.p++;if(p.box)st.tbl++;
-   if(o.fix){const P1=[{t:p.text,sp:null}],rs=ckText(P1).filter(r=>r.fix!=null&&r.len&&!/순화|괄호/.test(r.cat)).sort((a,b)=>b.idx-a.idx);let last=1e9;
-    const ed={};for(const r of rs){if(r.idx+r.len>last)continue;const n=p.ts.find(n=>n.plain&&r.idx>=n.from&&r.idx+r.len<=n.from+n.tx.length);
+   let ed={};if(o.fix){const P1=[{t:p.text,sp:null}],rs=ckText(P1).filter(r=>r.fix!=null&&r.len&&!/순화|괄호/.test(r.cat)).sort((a,b)=>b.idx-a.idx);let last=1e9;
+    for(const r of rs){if(r.idx+r.len>last)continue;const n=p.ts.find(n=>n.plain&&r.idx>=n.from&&r.idx+r.len<=n.from+n.tx.length);
      if(!n){st.nofix++;continue}last=r.idx;const k=p.ts.indexOf(n);let t=ed[k]??n.tx;const a=r.idx-n.from;
      if(st.fixes.length<80)st.fixes.push([p.text.slice(Math.max(0,r.idx-8),r.idx+r.len+8),r.fix,r.m]);t=t.slice(0,a)+r.fix+t.slice(a+r.len);ed[k]=t;st.fixed++}
     for(const k in ed){const n=p.ts[k];rep.push([n.at,n.raw,ed[k].replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')])}}
@@ -1339,7 +1340,9 @@ async function hwpxPolish(f,o){const ext=(f.name.match(/\.([^.]+)$/)||['',''])[1
    if(o.hang==='none'){if(cur<0)ch.intent=0}
    else if(o.hang&&bm){let w;if(AU){const c=CP[p.cp]||{size:15};w=plWidth(bm[1],c.face,c.size,c.bold,c.sp,c.ratio)}else w=+o.hang;
     ch.intent=-Math.round(w*100);if(Math.abs(ch.intent-cur)<=20||(o.hang==='auto0'&&cur<=ch.intent*0.8))delete ch.intent;else st.hang++}
-   const nid=clone(pid,ch);if(nid!==pid){st.changed++;rep.push([p.at,p.tag,p.tag.replace(/paraPrIDRef="\d+"/,`paraPrIDRef="${nid}"`)]);
+   const nid=clone(pid,ch),after=p.ts.map((n,k)=>ed[k]??n.tx).join('');
+   if((nid!==pid||after!==p.text)&&st.cmp.length<150){const c=CP[p.cp]||{};st.cmp.push({b:p.text,a:after,i0:cur,i1:ch.intent??cur,w0:/breakNonLatinWord="KEEP_WORD"/.test(x),w1:(ch.word||((x.match(/breakNonLatinWord="(\w+)"/)||[])[1]))==='KEEP_WORD',al:(ch.align||((x.match(/horizontal="(\w+)"/)||[])[1])),al0:(x.match(/horizontal="(\w+)"/)||[])[1],size:c.size||15,box:p.box})}
+   if(nid!==pid){st.changed++;rep.push([p.at,p.tag,p.tag.replace(/paraPrIDRef="\d+"/,`paraPrIDRef="${nid}"`)]);
     if(st.sample.length<6&&bm&&!p.box)st.sample.push({t:p.text.slice(0,120),pre:bm[1],c:CP[p.cp]||{}})}}
   if(!rep.length)continue;let out=S;rep.sort((a,b)=>b[0]-a[0]);
   for(const [at,a,b] of rep)out=out.slice(0,at)+b+out.slice(at+a.length);
@@ -1383,6 +1386,22 @@ async function hwpxToc(f){if(!/\.hwpx$/i.test(f.name))throw new Error(/\.hwp$/i.
  secs.forEach(e=>delete e._S);
  return {blob:zipBuild(ents),n,rows:toc.map(x=>({title:x.title,old:x.old,new:x.new,done:x.done}))}}
 let PLR=[];
+/* 전·후 비교: 글자 단위 차이 */
+function txDiff(a,b){if(a===b)return [[0,a]];let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;let j=0;while(j<a.length-i&&j<b.length-i&&a[a.length-1-j]===b[b.length-1-j])j++;
+ const A=a.slice(i,a.length-j),B=b.slice(i,b.length-j),out=[];if(i)out.push([0,a.slice(0,i)]);
+ if(A.length*B.length<=40000){const n=A.length,m=B.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));for(let x=n-1;x>=0;x--)for(let y=m-1;y>=0;y--)L[x][y]=A[x]===B[y]?L[x+1][y+1]+1:Math.max(L[x+1][y],L[x][y+1]);
+  let x=0,y=0;const push=(k,c)=>{const l=out[out.length-1];if(l&&l[0]===k)l[1]+=c;else out.push([k,c])};
+  while(x<n&&y<m){if(A[x]===B[y]){push(0,A[x]);x++;y++}else if(L[x+1][y]>=L[x][y+1]){push(-1,A[x]);x++}else{push(1,B[y]);y++}}
+  while(x<n)push(-1,A[x++]);while(y<m)push(1,B[y++])}else{if(A)out.push([-1,A]);if(B)out.push([1,B])}
+ if(j)out.push([0,a.slice(a.length-j)]);return out}
+function cmpHTML(list){if(!list.length)return '<p class="note">바뀐 문단이 없습니다.</p>';list=[...list.filter(e=>e.a!==e.b),...list.filter(e=>e.a===e.b)];
+ const sh=t=>esc(t).replace(/ /g,' ').replace(/\t/g,'<span class="cmtab">⇥</span>');
+ const para=(d,side,e)=>{const ind=(side?e.i1:e.i0),hang=ind<0?(-ind/100):0,first=ind>0?ind/100:0,kw=side?e.w1:e.w0,al=(side?e.al:e.al0)||'JUSTIFY';
+  const body=d.filter(([k])=>side?k>=0:k<=0).map(([k,t])=>k===0?sh(t):side?`<ins>${sh(t)}</ins>`:`<del>${sh(t)}</del>`).join('');
+  return `<div class="cmp-p" style="padding-left:${hang}pt;text-indent:${hang?-hang:first}pt;word-break:${kw?'keep-all':'break-all'};text-align:${al==='CENTER'?'center':al==='RIGHT'?'right':'left'}">${body||'&nbsp;'}</div>`};
+ return list.map((e,i)=>{const d=txDiff(e.b,e.a),tags=[e.b!==e.a?'오타·띄어쓰기':'',e.i0!==e.i1?'내어쓰기':'',e.w0!==e.w1?'어절':'',e.al0!==e.al?'정렬':''].filter(Boolean);
+  return `<div class="cmp"><div class="cmp-h">${i+1}. ${tags.map(t=>`<span class="cmp-tag">${t}</span>`).join('')}${e.box?' <small>표 안</small>':''}</div>
+   <div class="cmp-2"><div><div class="cmp-l">전</div>${para(d,0,e)}</div><div><div class="cmp-l a">후</div>${para(d,1,e)}</div></div></div>`}).join('')}
 /* ---- 문서 검사 (hwpx·hwp·pdf·글 → 오타·띄어쓰기·표기·자간·간격) ---- */
 const CKTYPO=[['되요','돼요'],['됬','됐'],['몇일','며칠'],['금새','금세'],['어떻해','어떻게'],['역활','역할'],['일일히','일일이'],['틈틈히','틈틈이'],['깨끗히','깨끗이'],['곰곰히','곰곰이'],['꼼꼼이','꼼꼼히'],['설겆이','설거지'],['왠만','웬만'],['웬지','왠지'],['할껄','할걸'],['읍니다','습니다'],['있슴','있음'],['없슴','없음'],['했슴','했음'],['됨니다','됩니다'],['됬다','됐다'],['오랫만','오랜만'],['희안','희한'],['궁시렁','구시렁'],['내노라','내로라'],['재작년도','재작년'],['결제 올','결재 올'],['요컨데','요컨대'],['댓가','대가'],['갯수','개수'],['촛점','초점'],['나룻터','나루터'],['뒷편','뒤편'],['윗층','위층'],['윗쪽','위쪽'],['아랫층','아래층'],['안밖','안팎'],['짜집기','짜깁기'],['어의없','어이없'],['도데체','도대체'],['연애인','연예인'],['애띤','앳된'],['통채로','통째로'],['개최코자','개최하고자'],['추진코자','추진하고자'],['협조코자','협조하고자']];
 const CKLV={1:'□■',2:'❍○●◦ㅇ',3:'․·‧∙-–',4:'※*'},CKLN={0:'본문',1:'□ 줄',2:'○ 줄',3:'- 줄',4:'※ 줄'};
@@ -1901,12 +1920,12 @@ function bizTab(){
   const draw=()=>{const o=$('#plout');if(!PLR.length){o.innerHTML='<p class="note">왼쪽에서 .hwpx 파일을 고르면 바로 다듬습니다.</p>';return}
    o.innerHTML=PLR.map((r,i)=>r.err?`<div class="note">⚠ ${esc(r.name)}: ${esc(r.err)}</div>`:r.busy?`<div class="note">${esc(r.name)} 다듬는 중…</div>`:
     `<div class="plr"><b>${esc(r.out)}</b><br>글 문단 ${r.p}개 중 <b>${r.changed}개</b> 다듬음 · 내어쓰기 맞춤 <b>${r.hang}개</b>${r.tbl?` · 표·글상자 안 ${r.tbl}개 포함`:''}${r.fixed?`<br>오타·띄어쓰기 <b>${r.fixed}곳</b> 고침`:''}${r.nofix?` · ${r.nofix}곳은 글자 모양이 섞여 못 고침 → 문서 검사 탭에서 확인`:''}${r.spn?` · 좁은 자간 ${r.spn}곳 풀기`:''}
-     ${r.fixes&&r.fixes.length?`<details><summary>고친 곳 보기</summary>${r.fixes.map(([a,b,c])=>`<div class="note">…${esc(a)}… → <b>${esc(b)}</b> <small>${esc(c)}</small></div>`).join('')}</details>`:''}
-     <div class="xb"><button class="sm k" data-sv="${i}">저장</button></div>${prev(r)}</div>`).join('')+
+     ${r.cmp&&r.cmp.length?`<details class="cmpd" open><summary>전·후 비교 (${r.cmp.length}문단${r.cmp.length>=150?', 앞 150개':''}) — <del>빨간 줄</del> 지움 · <ins>초록</ins> 고침</summary><p class="note">글자가 고쳐진 문단이 먼저 나옵니다. 줄바꿈·내어쓰기 모양은 이 기기 글꼴로 그린 대략적인 모양이고, 정확한 모양은 저장한 파일을 한글에서 열어 보세요.</p>${cmpHTML(r.cmp)}</details>`:''}
+     <div class="xb"><button class="sm k" data-sv="${i}">고친 파일 저장 (_다듬음.hwpx)</button></div></div>`).join('')+
     `<p class="note">미리보기는 대략적인 모양입니다. 실제 줄바꿈은 한글에서 열어 확인하세요. 이 화면(Claude 안)에서 저장이 막히면 설치한 공문 도우미 앱(<a href="https://jduzzang12345-lang.github.io/gongmun/" target="_blank" rel="noopener">열기</a>)이나 버튼판의 [문단 다듬기]를 쓰세요.</p>`;
    o.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{const r=PLR[+b.dataset.sv];saveBlob(r.blob,r.out)})};
   const run=async fs=>{const op=opt();for(const f of fs){const r={name:f.name,out:f.name.replace(/(\.[^.]+)$/,'_다듬음$1'),file:f,busy:1};PLR=PLR.filter(x=>x.name!==f.name);PLR.unshift(r);draw();
-    try{Object.assign(r,await hwpxPolish(f,op))}catch(x){r.err=x.message}delete r.busy;draw()}};
+    try{Object.assign(r,await hwpxPolish(f,op))}catch(x){r.err=x.message}delete r.busy;draw()}const o=$('#plout');if(o)o.scrollIntoView({behavior:'smooth',block:'start'})};
   [['pla','pla'],['plw','plw'],['plh','plh'],['pll','pll']].forEach(([id,k])=>$('#'+id).onchange=e=>{BZ[k]=e.target.value;bzSave()});
   [['plt','plt'],['plf','plf'],['plg','plg'],['pls','pls']].forEach(([id,k])=>$('#'+id).onchange=e=>{BZ[k]=e.target.checked?1:0;bzSave()});
   $('#plfi').onchange=e=>{const fs=[...e.target.files];e.target.value='';run(fs)};
