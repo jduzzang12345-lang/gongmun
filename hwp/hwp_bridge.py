@@ -2057,6 +2057,30 @@ class _More:
             lid, p1, p2 = 0, 0, limit
             where = '문서 전체'
         n = nh = 0
+        auto = hang in ('auto', 'auto0')
+        ex = {}
+        if auto:  # 이 문서가 이미 쓰는 내어쓰기 값: 같은 글머리·같은 크기끼리 가장 많이 쓴 값
+            for pi in range(p1, p2 + 1):
+                if not h.SetPos(lid, pi, 0) or tuple(h.GetPos()[:2]) != (lid, pi):
+                    break
+                h.HAction.Run('MoveSelParaEnd')
+                t = (self.selected_text() or '').split('\n')[0]
+                h.HAction.Run('Cancel')
+                h.SetPos(lid, pi, 0)
+                pre = polish_prefix(t, True)
+                if not pre:
+                    continue
+                try:
+                    ps = h.HParameterSet.HParaShape
+                    h.HAction.GetDefault('ParagraphShape', ps.HSet)
+                    cs = h.HParameterSet.HCharShape
+                    h.HAction.GetDefault('CharShape', cs.HSet)
+                    c = int(ps.Indentation)
+                    if c < 0:
+                        d = ex.setdefault((pre, int(cs.Height)), {})
+                        d[c] = d.get(c, 0) + 1
+                except Exception:
+                    pass
         for pi in range(p1, p2 + 1):
             if not h.SetPos(lid, pi, 0):
                 break
@@ -2081,21 +2105,31 @@ class _More:
                     _try(setattr, ps, 'LineSpacingType', 0)
                     ps.LineSpacing = int(lh)
                 cur = int(ps.Indentation)
+                if hang == 'auto0' and pre and cur >= 0:  # 한 줄짜리 문단은 내어쓰기가 보이지 않으니 그대로
+                    a = self._ki()
+                    h.HAction.Run('MoveParaEnd')
+                    b = self._ki()
+                    h.SetPos(lid, pi, 0)
+                    if a and b and a == b:
+                        pre = ''
                 if hang == 'none':
                     if cur < 0:
                         ps.Indentation = 0
-                elif hang and pre:
-                    if hang in ('auto', 'auto0'):
+                elif hang and pre and not (hang == 'auto0' and cur < 0):
+                    if auto:
                         cs = h.HParameterSet.HCharShape
                         h.HAction.GetDefault('CharShape', cs.HSet)
-                        size = int(cs.Height) / 100.0
-                        w = polish_width(self.measure, pre, str(cs.FaceNameHangul), size, int(cs.Bold))
-                        w = w * int(getattr(cs, 'RatioHangul', 100) or 100) / 100.0 + len(pre) * size * int(getattr(cs, 'SpacingHangul', 0) or 0) / 100.0
+                        d = ex.get((pre, int(cs.Height)))
+                        if d:
+                            v = max(d.items(), key=lambda kv: kv[1])[0]
+                        else:
+                            size = int(cs.Height) / 100.0
+                            w = polish_width(self.measure, pre, str(cs.FaceNameHangul), size, int(cs.Bold))
+                            w = w * int(getattr(cs, 'RatioHangul', 100) or 100) / 100.0 + len(pre) * size * int(getattr(cs, 'SpacingHangul', 0) or 0) / 100.0
+                            v = -int(round(w * 100))
                     else:
-                        w = float(hang)
-                    v = -int(round(w * 100))
-                    done = cur <= v * 0.8  # 이미 80% 이상 내어쓰기 된 문단
-                    if abs(v - cur) > 20 and not (hang == 'auto0' and done):
+                        v = -int(round(float(hang) * 100))
+                    if abs(v - cur) > 20:
                         ps.Indentation = v
                         nh += 1
                 h.HAction.Execute('ParagraphShape', ps.HSet)

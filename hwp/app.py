@@ -242,7 +242,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.20-d'
+VERSION = '2026.12.20-f'
 
 
 def _try_call(f, *a):
@@ -2011,7 +2011,7 @@ class App:
         c = self.conf
         opts = [('문단 정렬', 'pl_align', [('양쪽 정렬', 'JUSTIFY'), ('왼쪽 정렬', 'LEFT'), ('그대로', '')]),
                 ('어절 정리', 'pl_word', [('어절 유지 (단어 안 잘리게)', 'KEEP'), ('글자 단위 줄바꿈', 'BREAK'), ('그대로', '')]),
-                ('내어쓰기', 'pl_hang', [('항목 자동 맞춤 (전체 다시)', 'auto'), ('자동 맞춤 (안 된 곳만)', 'auto0'), ('12pt', '12'), ('20pt', '20'), ('안 함 (없애기)', 'none'), ('그대로', '')]),
+                ('내어쓰기', 'pl_hang', [('안 된 곳만 맞춤 (잘 된 곳은 그대로)', 'auto0'), ('전체 다시 맞춤 (문서 기준으로 통일)', 'auto'), ('12pt', '12'), ('20pt', '20'), ('안 함 (없애기)', 'none'), ('그대로', '')]),
                 ('줄 간격', 'pl_lh', [('그대로', '0'), ('130%', '130'), ('145%', '145'), ('160%', '160'), ('180%', '180')])]
         vs = {}
         for lab, key, items in opts:
@@ -2019,7 +2019,7 @@ class App:
             r.pack(fill='x', padx=6, pady=2)
             tk.Label(r, text=lab, width=8, anchor='w', bg='white', fg=INK, font=FONT).pack(side='left')
             names = [n for n, _ in items]
-            cur = c.get(key, items[0][1])
+            cur = c.get(key, items[0][1]) if key != 'pl_hang' or c.get('pl_hang_v') == 2 else items[0][1]
             v = tk.StringVar(value=next((n for n, x in items if x == cur), names[0]))
             ttk.Combobox(r, textvariable=v, values=names, state='readonly', font=FONT, width=28).pack(side='left', fill='x', expand=True)
             vs[key] = (v, dict(items))
@@ -2032,6 +2032,7 @@ class App:
             val = {k: m[v.get()] for k, (v, m) in vs.items()}
             c['pl_fix'] = fx.get()
             c.update(val)
+            c['pl_hang_v'] = 2
             save_conf(c)
 
             def f():
