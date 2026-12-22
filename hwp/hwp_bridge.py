@@ -504,6 +504,11 @@ class _Extra:
         p1 = self._addr()
         h.SetPos(b, 0, 0)
         p2 = self._addr()
+        if p1 and p2:
+            # 칸 번호(list)는 표를 고친 순서에 따라 뒤섞일 수 있어 → 표 안을 실제로 걸어 다니며 읽기
+            rows = _try_val(self._walk_cells, lists[0], lists[1])
+            if rows:
+                return rows
         if not p1 or not p2:
             try:
                 ki = str(self.hwp.KeyIndicator()[-1])
@@ -528,6 +533,49 @@ class _Extra:
             raise RuntimeError('선택한 칸을 읽지 못했습니다.')
         h.SetPos(a, 0, 0)
         return rows
+
+    def _walk_cells(self, s_lid, e_lid):
+        """블록 첫 칸·끝 칸 주소로 사각형을 정하고, 왼쪽 위 칸부터 오른쪽·아래로 옮겨 가며 읽기"""
+        h = self.hwp
+        h.SetPos(s_lid, 0, 0)
+        p1 = self._addr()
+        h.SetPos(e_lid, 0, 0)
+        p2 = self._addr()
+        if not p1 or not p2:
+            return None
+        r1, r2 = sorted((p1[0], p2[0]))
+        c1, c2 = sorted((p1[1], p2[1]))
+        h.SetPos(s_lid, 0, 0)
+        for _ in range(200):  # 왼쪽 위 칸으로
+            ad = self._addr()
+            if not ad or (ad[0] <= r1 and ad[1] <= c1):
+                break
+            mv = 'TableUpperCell' if ad[0] > r1 else 'TableLeftCell'
+            if not h.HAction.Run(mv) or self._addr() == ad:
+                return None
+        if self._addr() != (r1, c1):
+            return None
+        rows = []
+        for r in range(r1, r2 + 1):
+            start = h.GetPos()[0]
+            row, seen = [], set()
+            for _ in range(c2 - c1 + 1):
+                lid = h.GetPos()[0]
+                ad = self._addr()
+                if not ad or ad[0] != r or ad[1] > c2 or lid in seen:
+                    break
+                seen.add(lid)
+                row.append((lid, self._cell_text()))
+                if ad[1] >= c2 or not h.HAction.Run('TableRightCell'):
+                    break
+            if row:
+                rows.append(row)
+            if r < r2:
+                h.SetPos(start, 0, 0)
+                if not h.HAction.Run('TableLowerCell'):
+                    break
+        h.SetPos(s_lid, 0, 0)
+        return rows or None
 
     def line_cells(self, axis='row'):
         """커서가 있는 칸의 줄(row) 또는 칸 열(col) 전체: ([(list_id, 글), ...], 지금 칸 순번)"""

@@ -204,7 +204,7 @@ HELP = {
     '합계 ↓': '드래그 없이: 합계 넣을 빈 칸(또는 숫자 칸)에 커서만 두고 누르면 그 열 숫자 합. 빈 칸이 없으면 줄을 하나 늘려서',
     '역합계 ↑': '표에서 ↘ 드래그: 맨 윗줄(합계 줄)에 아래 칸들의 합계',
     '다중비율': '[구분 | 값 | 비율] ↘ 드래그: 맨 끝 칸에 각 값의 비율(%)',
-    '곱': '[단가 | 개수 | 금액] ↘ 드래그: 금액 칸 = 단가 × 개수',
+    '곱': '[단가 | 개수 | 금액] ↘ 드래그: 금액 칸 = 단가 × 개수. 드래그 없이 금액 칸에 커서만 두고 눌러도 그 열 전체를 계산',
     '콤마 빼기': '10,000 → 10000',
     '평균 ↓': '맨 아래 줄에 위 칸들의 평균',
     '←합': '줄마다 맨 앞 칸(합계)에 뒤 칸들의 합',
@@ -245,7 +245,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.22-b'
+VERSION = '2026.12.22-c'
 
 
 def _try_call(f, *a):
@@ -912,6 +912,11 @@ class App:
                         return self.quick_sum(name)
                     except Exception:
                         pass
+                if name == '곱':
+                    try:
+                        return self.quick_mul()
+                    except Exception:
+                        pass
                 if name in native:  # 칸을 못 읽으면 한글에 들어 있는 블록 계산식(가로/세로 합계·평균)으로
                     try:
                         if h.ok().HAction.Run(native[name]):
@@ -922,6 +927,8 @@ class App:
             M = [[t for _, t in row] for row in cells]
             if name in ('합→', '합계 ↓') and len(M) == 1 and len(M[0]) == 1:
                 return self.quick_sum(name)
+            if name == '곱' and (len(M) == 1 and len(M[0]) == 1 or max(len(r) for r in M) < 3):
+                return self.quick_mul()
             if name in ('합→', '합계 ↓'):  # 빈 칸 없이 숫자만 드래그했으면 바로 오른쪽/아래 칸에
                 full = all(C.val(r[-1]) is not None for r in M) if name == '합→' else \
                     (len(M) > 1 and all(C.val(c) is not None or not c.strip() for c in M[-1]) and any(C.val(c) is not None for c in M[-1]))
@@ -956,6 +963,11 @@ class App:
             else:
                 N = C.OPS[name][0](M)
             n = h.write_cells(cells, N)
+            if not n and name == '곱':
+                try:
+                    return self.quick_mul()
+                except Exception:
+                    pass
             if not n:
                 return self.say('바뀐 칸이 없습니다. 읽은 칸: %d줄 × %d칸 [%s]\n%s' % (
                     len(M), max(len(r) for r in M), ' | '.join(c or '빈칸' for c in M[0][:6]),
@@ -963,6 +975,30 @@ class App:
             self.say('%s: %d칸을 고쳤습니다. (%d줄 × %d칸 선택)\n되돌리려면 ↶ 를 여러 번' % (
                 name + (' ' + mode if mode else ''), n, len(M), max(len(r) for r in M)))
         self.guard(f)
+
+    def quick_mul(self):
+        """드래그 없이 [곱]: 금액 칸(빈 칸)에 커서를 두고 누르면, 그 열의 줄마다 바로 왼쪽 두 숫자(단가×개수)를 곱해 넣음"""
+        h = self.hwp
+        col, k = h.line_cells('col')
+        n, out = 0, []
+        for lid, t in col:
+            h.ok().SetPos(lid, 0, 0)
+            row, j = h.line_cells('row')
+            if j < 2:
+                continue
+            a, b = C.val(row[j - 2][1]), C.val(row[j - 1][1])
+            if a is None or b is None or (t.strip() and C.val(t) is None):
+                continue
+            v = C.num(a * b, C.decs(row[j - 2][1], row[j - 1][1]))
+            if t.strip() and C.val(t) == a * b:
+                continue
+            h.write_at(lid, v)
+            n += 1
+            out.append(v)
+        h.ok().SetPos(col[k][0], 0, 0)
+        if not n:
+            return self.say('곱: 이 열에서 왼쪽 두 칸이 숫자인 줄을 찾지 못했습니다.\n금액 칸(빈 칸)에 커서를 두고 누르거나, [단가 | 개수 | 금액]을 ↘ 드래그하세요.', True)
+        self.say('곱: %d줄에 왼쪽 두 칸(단가×개수)을 곱해 넣었습니다 (%s)\n합계는 맨 아래 빈 칸에 커서를 두고 [합계 ↓]\n되돌리려면 ↶' % (n, ', '.join(out[:4]) + (' …' if n > 4 else '')))
 
     def quick_sum(self, name):
         """드래그 없이: 커서 칸이 비었으면 그 왼쪽(위) 숫자 합을 그 칸에,
