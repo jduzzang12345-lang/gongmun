@@ -127,6 +127,8 @@ class Hwp:
                 pass
         h.HAction.Execute('ParagraphShape', ps.HSet)
 
+    lead_sp = {2: 2, 3: 4, 4: 4}  # 글머리 앞 칸 수 (○, -, ※). 기관 양식을 등록하면 양식 것을 씀
+
     def replace(self, text, levels=None, had_block=True):
         """선택한 블록을 text로 바꿉니다. levels: 줄마다 글머리 단계(None이면 서식 그대로)."""
         h = self.ok()
@@ -134,8 +136,11 @@ class Hwp:
         lines = text.rstrip('\n').split('\n')
         if had_block:
             h.HAction.Run('Delete')
+        lead = getattr(self, 'lead_sp', None)
         for i, line in enumerate(lines):
             lv = levels[i] if levels else None
+            if lead and lv in lead and line.strip():
+                line = ' ' * lead[lv] + line.lstrip(' \u3000\u00a0')  # 업무서식: ○ 앞 두 칸, - ·※ 앞 네 칸
             st = self.style_over or STYLE
             if lv in st:
                 face, size, bold, hang = st[lv]

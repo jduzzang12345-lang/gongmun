@@ -245,7 +245,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.20-o'
+VERSION = '2026.12.22-b'
 
 
 def _try_call(f, *a):
@@ -1222,6 +1222,7 @@ class App:
     def _form_style(self):
         """등록한 기관 양식이 있으면 글머리 버튼·초안 뼈대도 그 글꼴·기호·줄간격으로"""
         self.hwp.style_over, self.hwp.line_pct, self.form_bullets = None, 160, None
+        self.hwp.lead_sp = dict(Hwp.lead_sp)
         try:
             if not os.path.exists(self._form_path()):
                 return
@@ -1234,6 +1235,7 @@ class App:
             self.hwp.style_over = base
             self.hwp.line_pct = pr[2].get('lh', 160)
             self.form_bullets = {2: (pr[2]['bullet'], pr[2]['lead']), 3: (pr[3]['bullet'], pr[3]['lead'])}
+            self.hwp.lead_sp = None
         except Exception:
             pass
 

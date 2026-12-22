@@ -275,6 +275,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
      <div class="acts">
       <label class="lhw" title="제목 상자 배경색">제목 색 <select id="tcs"></select><input type="color" id="tcp" title="직접 고르기" style="width:28px;height:26px;padding:0;border:1px solid #bbb;border-radius:4px"></label>
       <label class="lhw" title="제목 글자 크기">제목 크기 <select id="tsz"><option>16</option><option>18</option><option>20</option><option>22</option><option>24</option><option>26</option></select>pt</label>
+      <label class="lhw" title="서식 복사할 때 글머리 앞 띄어쓰기 칸 수">글머리 앞 <select id="ind"><option value="2,4,4">○ 2칸·- 4칸 (업무서식)</option><option value="1,2,3">○ 1칸·- 2칸</option><option value="1,3,3">○ 1칸·- 3칸</option></select></label>
       <label class="lhw" title="한글·워드에 붙일 때 줄 간격">줄간격 <select id="lh"><option value="130">130%</option><option value="160">160% (한글 기본)</option><option value="180">180%</option><option value="200">200%</option><option value="250">250%</option></select></label>
       <button class="sm" id="cpt">글자만 복사</button>
       <button class="sm k" id="cph">서식째 복사</button>
@@ -312,7 +313,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.22-a</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.22-b</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -350,7 +351,7 @@ function ageOf(b){const t=new Date();let a=t.getFullYear()-b.getFullYear();if(t.
 /* ---- line helpers ---- */
 const mapLines=f=>s=>s.split('\n').map((l,i)=>l.trim()?f(l,i):l).join('\n');
 const strip=l=>l.replace(BUL,'$1').replace(NUM,'$1').trimStart();
-const bullet=(b,ind)=>mapLines(l=>ind+b+' '+strip(l));
+const bullet=(b,ind)=>mapLines(l=>(typeof ind==='function'?ind():ind)+b+' '+strip(l));
 let cnt=0;
 const numberer=t=>s=>{cnt=0;return mapLines(l=>{const m=l.match(/^\s*/)[0];const body=l.replace(NUM,'$1').trimStart();cnt++;
  const n=cnt,g=GANA[(n-1)%14];
@@ -368,13 +369,13 @@ function timeRow(b){const m=b.match(/^\s*(\d{1,2}:\d{2})\s*[:~∼\-]\s*(\d{1,2}:
 function kwText(s){let n=0,tm=false;const ls=s.split('\n'),lab=ls.some(l=>KWR.test(l)),out=[];
  for(const l of ls){const m=l.match(KWR);
   if(!m){const g=lab&&!/^\s*[□■○●◦ㅇ\-–·※*]/.test(l)&&l.match(KWL);
-   if(g){tm=false;out.push(' ○ '+g[1].trim()+(g[2].trim()?': '+g[2].trim():''));continue}
+   if(g){tm=false;out.push(LSP(0)+'○ '+g[1].trim()+(g[2].trim()?': '+g[2].trim():''));continue}
    if(l.trim())tm=false;out.push(l);continue}
   const k=m[1],b=m[2].trim();
   if(k==='시간계획표'){if(!tm){out.push('시 간\t\t주요 내용\t비 고');tm=true}out.push(timeRow(b).join('\t'));continue}
   if(k==='표'){if(tm){out.push('');tm=false}out.push(kwCells(b).join('\t'));continue}
   tm=false;
-  if(KWB[k]){const c=KWB[k];out.push(({'□':'','○':' ','-':'  '}[c]??'   ')+c+' '+b);continue}
+  if(KWB[k]){const c=KWB[k];out.push(({'□':'','○':LSP(0),'-':LSP(1)}[c]??LSP(2))+c+' '+b);continue}
   if(k==='소제목'){out.push((++n)+'. '+b);continue}
   out.push(KWX[k]+b)}
  return out.join('\n')}
@@ -432,10 +433,10 @@ function md(s){
   let m;
   if(m=l.match(/^#\s+(.*)/)){out.push(m[1]);first=false;continue}
   if(m=l.match(/^#{2}\s+(.*)/)){out.push('□ '+m[1].replace(/^\d+[.)]\s*/,''));continue}
-  if(m=l.match(/^#{3,}\s+(.*)/)){out.push(' ○ '+m[1].replace(/^\d+[.)]\s*/,''));continue}
-  if(m=l.match(/^>\s?(.*)/)){out.push('   ※ '+m[1]);continue}
+  if(m=l.match(/^#{3,}\s+(.*)/)){out.push(LSP(0)+'○ '+m[1].replace(/^\d+[.)]\s*/,''));continue}
+  if(m=l.match(/^>\s?(.*)/)){out.push(LSP(2)+'※ '+m[1]);continue}
   if(m=l.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)/)){const lv=Math.floor(m[1].replace(/\t/g,'  ').length/2);
-   out.push(lv===0?' ○ '+m[3]:lv===1?'  - '+m[3]:'   · '+m[3]);continue}
+   out.push(lv===0?LSP(0)+'○ '+m[3]:lv===1?LSP(1)+'- '+m[3]:' '.repeat(IND[1]+2)+'· '+m[3]);continue}
   out.push(l.trim());first=false}
  while(out[0]==='')out.shift();
  return out.join('\n').replace(/\n{3,}/g,'\n\n')}
@@ -511,10 +512,10 @@ const T=[
   {l:'키워드 서식',k:1,h:'"네모: 큰 내용" "동그라미: 중간" "바: 작은" "참고: 제목" "상단박스: 글" "소제목: 개요" "로마소제목: 추진 계획" "표: 칸 : 칸" 줄을 한 번에 서식으로',f:kwText,post:renum},
   {l:'글상자',h:'선택한 줄을 위아래 굵은 선 상자로 묶습니다 (요약·핵심 문장). 이어진 줄은 한 상자로',f:mapLines(l=>'[글상자] '+l.replace(MK,'').trim())},
   {l:'<b>□</b> 큰 항목',h:'교육 개요 → □ 교육 개요',f:bullet('□','')},
-  {l:'<b>○</b> 주요내용',h:'주요내용 → ␣○ 주요내용 (한 칸 들여씀)',f:bullet('○',' ')},
-  {l:'<b>-</b> 세부내용',h:'세부내용 → ␣␣- 세부내용',f:bullet('-','  ')},
-  {l:'<b>※</b> 참고',h:'참고내용 → ␣␣␣※ 참고내용 (작은 고딕)',f:bullet('※','   ')},
-  {l:'<b>*</b> 주석',h:'주석내용 → ␣␣␣* 주석내용',f:bullet('*','   ')},
+  {l:'<b>○</b> 주요내용',h:'주요내용 → ␣␣○ 주요내용 (글머리 앞 칸은 위 [글머리 앞]에서)',f:bullet('○',()=>LSP(0))},
+  {l:'<b>-</b> 세부내용',h:'세부내용 → ␣␣␣␣- 세부내용',f:bullet('-',()=>LSP(1))},
+  {l:'<b>※</b> 참고',h:'참고내용 → ␣␣␣␣※ 참고내용 (작은 고딕)',f:bullet('※',()=>LSP(2))},
+  {l:'<b>*</b> 주석',h:'주석내용 → ␣␣␣␣* 주석내용',f:bullet('*',()=>LSP(2))},
   {l:'글머리 지우기',h:'□ ○ - ※ * , 순번, 제목·소제목·참고·글상자 표시를 모두 떼어냅니다',f:mapLines(l=>strip(l.replace(MK,''))),post:renum},
   {l:'( ) 괄호',h:'세부 설명 → (세부 설명)',f:s=>s.split('\n').map(l=>l.trim()?l.replace(/^(\s*)(.*?)(\s*)$/,'$1($2)$3'):l).join('\n'),inline:1},
   {l:'「 」 낫표',h:'사업명 → 「사업명」',f:s=>'「'+s.trim()+'」',inline:1},
@@ -796,6 +797,9 @@ let TS=20;try{TS=+localStorage.getItem('gm.ts')||20}catch(_){}
 const tsz=$('#tsz');tsz.value=String(TS);const tsApply=()=>pv.style.setProperty('--ts',(TS*1.15).toFixed(1)+'px');tsApply();
 tsz.onchange=()=>{TS=+tsz.value;try{localStorage.setItem('gm.ts',TS)}catch(_){}tsApply()};
 let LH=160;try{LH=+localStorage.getItem('gm.lh')||160}catch(_){}
+/* 글머리 앞 칸 수 (○ 줄, - 줄, ※ 줄): 업무서식 기본 = 두 타·네 타·네 타 */
+let IND=[2,4,4];const LSP=k=>' '.repeat(IND[k]);try{const v=(localStorage.getItem('gm.ind')||'').split(',').map(Number);if(v.length===3&&v.every(n=>n>=0&&n<=8))IND=v}catch(_){}
+const indSel=$('#ind');if(indSel){indSel.value=IND.join(',');indSel.onchange=()=>{IND=indSel.value.split(',').map(Number);try{localStorage.setItem('gm.ind',IND.join(','))}catch(_){}toast('글머리 앞 칸: ○ '+IND[0]+'칸 · - '+IND[1]+'칸 · ※ '+IND[2]+'칸')}}
 const lhSel=$('#lh');lhSel.value=String(LH);const lhApply=()=>pv.style.setProperty('--lh',(LH/100).toFixed(2));lhApply();
 lhSel.onchange=()=>{LH=+lhSel.value;try{localStorage.setItem('gm.lh',LH)}catch(_){}lhApply();toast('줄간격 '+LH+'% — 서식째 복사에 적용됩니다')};
 /* 내어쓰기: 둘째 줄이 글머리 뒤 첫 글자와 맞도록 "␣○␣" 폭을 실제 글꼴로 잰다 (pt) */
@@ -815,7 +819,7 @@ $('#cph').onclick=async()=>{
  if(FP){for(const [k,lv] of Object.entries(LVN)){if(k==='nt'&&FP.l4b)continue;const i=FP.info[lv];if(i.face)st[k]=`font-family:'${i.face}';font-size:${i.size}pt;font-weight:${i.bold?'bold':'normal'}`+(k==='l1'?';margin-top:10pt':'')}
   LH=FP.info[2].lh||LH;if(FP.title&&FP.title.face){TF=`'${FP.title.face}'`;TS=FP.title.size}}
  let html='';for(const d of pv.children){const c=d.className;if(c==='raw'){html+=hwpify(d.innerHTML);continue}if(c==='t'){html+=`<table border="1" cellspacing="0" cellpadding="0" width="567" style="border-collapse:collapse;width:425pt;margin:0 0 10pt"><tr><td bgcolor="${TC||'#ffffff'}" style="border:2px solid #222;background:${TC||'#ffffff'};padding:6pt"><p align="center" style="margin:0;text-align:center;font-family:${TF},sans-serif;font-weight:bold;font-size:${TS}pt;line-height:${LH}%"><span style="font-family:${TF},sans-serif;font-size:${TS}pt;font-weight:bold"><b>${d.innerHTML}</b></span></p></td></tr></table>`;continue}const cl=c.split(' ')[0];const ind={l2:'&nbsp;',l3:'&nbsp;&nbsp;',nt:'&nbsp;&nbsp;&nbsp;'}[cl]||'';
-  if(d.dataset.b){let b=d.dataset.b,sp={l2:1,l3:2,nt:3}[cl]||0;if(FP&&!(cl==='nt'&&FP.l4b)){const i=FP.info[LVN[cl]];b=i.bullet;sp=i.lead.length}
+  if(d.dataset.b){let b=d.dataset.b,sp={l2:IND[0],l3:IND[1],nt:IND[2]}[cl]||0;if(FP&&!(cl==='nt'&&FP.l4b)){const i=FP.info[LVN[cl]];b=i.bullet;sp=i.lead.length}
    const w=hangPt(cl,sp,b,st[cl]||'');
    html+=`<p style="margin:0;margin-left:${w}pt;text-indent:-${w}pt;${st[cl]||''};line-height:${LH}%">${'&nbsp;'.repeat(sp)}${esc(b)}&nbsp;${d.querySelector('.tx').innerHTML}</p>`;continue}
   const txt=d.innerHTML.replace(/^(\s*)/,'');html+=`<p style="margin:0;${st[cl]||''};line-height:${LH}%">${ind}${txt||'&nbsp;'}</p>`}
@@ -1102,9 +1106,9 @@ function draftSkeleton(kind,title,memo){
  if(kind==='협조 공문')return `1. 관련: \n\n2. 위 호와 관련하여 ${title||'○○'}을(를) 아래와 같이 요청하오니 협조하여 주시기 바랍니다.\n  가. 일시: \n  나. 장소: \n  다. 내용: ${pts.join(', ')}\n\n붙임  ○○ 1부.  끝.`;
  let out=`[제목] ${title||'제목'}\n`,used=false;
  DOCS[kind].forEach((sec,i)=>{const [h,sub]=sec.split('|');out+=`\n□ ${h}\n`;
-  if(sub)out+=sub.split('\n').map(s=>' ○ '+evenLabel(s)).join('\n')+'\n';
-  else if(!used&&/내용|결과|세부|논의|안건/.test(h)&&pts.length){out+=pts.map(p=>' ○ '+p).join('\n')+'\n';used=true}
-  else out+=' ○ \n'});
+  if(sub)out+=sub.split('\n').map(s=>LSP(0)+'○ '+evenLabel(s)).join('\n')+'\n';
+  else if(!used&&/내용|결과|세부|논의|안건/.test(h)&&pts.length){out+=pts.map(p=>LSP(0)+'○ '+p).join('\n')+'\n';used=true}
+  else out+=LSP(0)+'○ \n'});
  if(!used&&pts.length)out=out.replace(/\n□ /, `\n[글상자] ${pts[0]}\n\n□ `);
  return out.trim()}
 function draftPrompt(kind,title,memo,len){
