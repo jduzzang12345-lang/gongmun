@@ -317,3 +317,48 @@ OPS.update({
     '가로 비율': (lambda M: _share(M, 'row'), '숫자 칸마다 같은 줄 합계 대비 비율 37 → 37 (31.1%)'),
     '세로 비율': (lambda M: _share(M, 'col'), '숫자 칸마다 같은 열 합계 대비 비율 37 → 37 (21.1%)'),
 })
+
+
+_H_PRICE = re.compile(r'단\s*가')
+_H_QTY = re.compile(r'수\s*량|개\s*수|인\s*원|일\s*수|횟\s*수|면\s*적')
+_H_AMT = re.compile(r'금\s*액|합계\s*액|소요\s*액|예\s*산|사업비')
+_H_SKIP = re.compile(r'순\s*번|번\s*호|연\s*번|단\s*가|비\s*율|%|률|연\s*도|년|월|일자|전화|코드')
+_R_SUM = re.compile(r'^(합\s*계|총\s*계|소\s*계|계|총\s*합|합)$')
+
+
+def auto_plan(T):
+    """표 글 행렬 → [((줄, 칸), 값)]: 단가×수량=금액, 합계 줄 = 위 숫자 합 (드래그 없는 자동 계산)"""
+    if len(T) < 2:
+        return []
+    head = T[0]
+    w = max(len(r) for r in T)
+    hc = lambda rx: next((j for j, h in enumerate(head) if rx.search(h)), None)
+    pj, qj, aj = hc(_H_PRICE), hc(_H_QTY), hc(_H_AMT)
+    plan, val = [], {}
+    is_sum = lambda r: bool(r) and any(_R_SUM.match(c.replace(' ', '')) for c in r[:2] if c)
+    for i, r in enumerate(T[1:], 1):
+        if is_sum(r):
+            continue
+        if None not in (pj, qj, aj) and max(pj, qj, aj) < len(r):
+            a, b = val_(r[pj]), val_(r[qj])
+            if a is not None and b is not None and (not r[aj] or val_(r[aj]) is not None):
+                v = num(a * b, decs(r[pj], r[qj]))
+                plan.append(((i, aj), v))
+                val[(i, aj)] = a * b
+    top = 1  # 합계는 제목 줄 아래 전부
+    for i, r in enumerate(T[1:], 1):
+        if not is_sum(r):
+            continue
+        for j in range(w):
+            if j >= len(r) or (j < len(head) and _H_SKIP.search(head[j]) and j != aj) or (r[j] and val_(r[j]) is None):
+                continue
+            col = [(k, T[k][j]) for k in range(top, i) if j < len(T[k]) and not is_sum(T[k])]
+            vs = [val.get((k, j), val_(t)) for k, t in col]
+            vs = [v for v in vs if v is not None]
+            if vs:
+                plan.append(((i, j), num(sum(vs), decs(*[t for _, t in col]))))
+    return plan
+
+
+def val_(t):
+    return val(t) if t and t.strip() else None

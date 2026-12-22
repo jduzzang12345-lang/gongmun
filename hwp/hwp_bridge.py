@@ -534,6 +534,30 @@ class _Extra:
         h.SetPos(a, 0, 0)
         return rows
 
+    def has_cell_block(self):
+        """표 칸을 블록(드래그)으로 잡아 두었는지"""
+        self.ok()
+        try:
+            return bool(self._addr()) and self._sel_lists() is not None
+        except Exception:
+            return False
+
+    def table_grid(self):
+        """커서가 있는 표 전체를 줄×칸으로: [[(list_id, 글), ...], ...] (드래그 필요 없음)"""
+        h = self.ok()
+        h.HAction.Run('Cancel')
+        if not self._addr():
+            raise RuntimeError('표 안 아무 칸에나 커서를 두고 눌러 주세요.')
+        cur = h.GetPos()[0]
+        col, _ = self.line_cells('col')
+        rows = []
+        for lid, _t in col:
+            h.SetPos(lid, 0, 0)
+            r, _k = self.line_cells('row')
+            rows.append(r)
+        h.SetPos(cur, 0, 0)
+        return rows
+
     def _walk_cells(self, s_lid, e_lid):
         """블록 첫 칸·끝 칸 주소로 사각형을 정하고, 왼쪽 위 칸부터 오른쪽·아래로 옮겨 가며 읽기"""
         h = self.hwp

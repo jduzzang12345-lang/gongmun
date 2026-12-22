@@ -204,6 +204,7 @@ HELP = {
     '합계 ↓': '드래그 없이: 합계 넣을 빈 칸(또는 숫자 칸)에 커서만 두고 누르면 그 열 숫자 합. 빈 칸이 없으면 줄을 하나 늘려서',
     '역합계 ↑': '표에서 ↘ 드래그: 맨 윗줄(합계 줄)에 아래 칸들의 합계',
     '다중비율': '[구분 | 값 | 비율] ↘ 드래그: 맨 끝 칸에 각 값의 비율(%)',
+    '표 자동 계산': '드래그 필요 없음. 표 안 아무 칸에 커서만 두고 누르면 금액 = 단가 × 수량(개수), 합계·계·소계 줄 = 위 숫자 더하기를 한 번에',
     '곱': '[단가 | 개수 | 금액] ↘ 드래그: 금액 칸 = 단가 × 개수. 드래그 없이 금액 칸에 커서만 두고 눌러도 그 열 전체를 계산',
     '콤마 빼기': '10,000 → 10000',
     '평균 ↓': '맨 아래 줄에 위 칸들의 평균',
@@ -245,7 +246,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.22-c'
+VERSION = '2026.12.22-e'
 
 
 def _try_call(f, *a):
@@ -557,6 +558,9 @@ class App:
                 row=0, column=i, sticky='nsew', padx=1, pady=1)
             g.columnconfigure(i, weight=1)
 
+        g0 = self.section(f, '표 자동 계산 (가장 쉬움)')
+        self.btn(g0, '🧮 표 자동 계산 — 표 안 아무 칸에 커서만 두고 누르기', self.auto_calc, True,
+                 help_key='표 자동 계산').pack(fill='x', padx=1, pady=1)
         g = self.section(f, '칸 계산 (표에서 ↘ 방향으로 드래그)')
         order = ['순번 채우기', '칸 콤마', '콤마 빼기', '곱', '합계 ↓', '역합계 ↑', '←합', '합→',
                  '평균 ↓', '÷천', '×천', '다중비율', '값(비율%)', '괄호 빼기', '공백 빼기']
@@ -737,7 +741,7 @@ class App:
         self.guard(f)
 
     PRACTICE = [
-        ('1. 곱하기·합계', '※ 단가·개수·금액 칸을 ↘ 드래그 → [곱], 금액 칸 전체를 드래그 → [합계 ↓]',
+        ('1. 곱하기·합계', '※ 제일 쉬운 방법: 표 안 아무 칸이나 클릭 → [🧮 표 자동 계산] 한 번. 금액과 합계가 한꺼번에 채워집니다',
          [['순번', '물품명', '단가', '개수', '금액'], ['1', 'A시약', '35000', '10', ''], ['2', 'B시약', '43000', '20', ''],
           ['3', 'C시약', '63000', '20', ''], ['합계', '', '', '', '']]),
         ('2. 왼쪽 방향 합계', '※ 아래 줄 네 칸을 드래그 → [←합]',
@@ -900,10 +904,17 @@ class App:
                 return
             arg = (old, new)
 
-        native = {'합→': 'TableFormulaSumHor', '합계 ↓': 'TableFormulaSumVer', '평균 ↓': 'TableFormulaAvgVer'}
+        native = {'합→': 'TableFormulaSumHor', '합계 ↓': 'TableFormulaSumVer', '평균 ↓': 'TableFormulaAvgVer', '곱': 'TableFormulaProHor'}
 
         def f():
             h = self.hwp
+            # 칸을 드래그해 두었으면: 먼저 한글에 들어 있는 블록 계산식(표 → 계산식)으로 — 한글 버전과 상관없이 가장 확실
+            if name in native and _try_call(h.has_cell_block):
+                try:
+                    if h.ok().HAction.Run(native[name]):
+                        return self.say('%s: 한글 계산식으로 계산했습니다 (드래그한 끝 빈 칸에 결과).\n숫자를 고치면 결과도 따라 바뀝니다. 되돌리려면 ↶' % name)
+                except Exception:
+                    pass
             try:
                 cells = h.block_cells()
             except Exception:
@@ -974,6 +985,23 @@ class App:
                     C.OPS[name][1] if name in C.OPS else '숫자가 있는 칸을 ↘ 로 드래그했는지 확인하세요.'), True)
             self.say('%s: %d칸을 고쳤습니다. (%d줄 × %d칸 선택)\n되돌리려면 ↶ 를 여러 번' % (
                 name + (' ' + mode if mode else ''), n, len(M), max(len(r) for r in M)))
+        self.guard(f)
+
+    def auto_calc(self):
+        """드래그 없이 표 전체: 단가×수량 → 금액, 합계 줄 → 위 숫자 더하기"""
+        def f():
+            G = self.hwp.table_grid()
+            T = [[t.strip() for _, t in r] for r in G]
+            plan = C.auto_plan(T)
+            if not plan:
+                return self.say('표 자동 계산: 계산할 곳을 찾지 못했습니다.\n· 금액 = 단가 × 수량(개수): 첫 줄에 "단가", "수량"이나 "개수", "금액" 제목이 있어야 합니다\n· 합계: 맨 앞 칸이 "합계"·"계"·"소계"인 줄', True)
+            n = 0
+            for (i, j), v in plan:
+                if T[i][j] != v:
+                    self.hwp.write_at(G[i][j][0], v)
+                    n += 1
+            self.say('표 자동 계산: %d칸을 채웠습니다.%s\n되돌리려면 ↶ 를 여러 번' % (
+                n, '' if n else ' (이미 맞게 계산되어 있습니다)'))
         self.guard(f)
 
     def quick_mul(self):
