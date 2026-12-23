@@ -1414,22 +1414,58 @@ def toc_score(t, n):
     return 0
 
 
-def toc_find(entries, paras):
-    """entries: [(idx, 제목)], paras: [(idx, 글, 쪽)] (목차 뒤 문단) → {idx: 쪽 또는 None}"""
+def toc_find(entries, paras, hit=None):
+    """entries: [(idx, 제목)], paras: [(idx, 글, 쪽)] (목차 뒤 문단) → {idx: 쪽 또는 None}
+    hit 이 dict면 {목차 idx: (본문 idx, 점수)} 도 채움"""
     out = {}
     for i, title in entries:
         t = toc_norm(title)
         page = None
         if len(t) >= 2:
-            best = 0
+            best, bj = 0, None
             for j, txt, pg in paras:
                 sc = toc_score(t, toc_norm(txt))
                 if sc >= 2:
-                    page = pg
+                    page, best, bj = pg, sc, j
                     break
                 if sc > best:
-                    best, page = sc, pg
+                    best, page, bj = sc, pg, j
+            if hit is not None and bj is not None:
+                hit[i] = (bj, best)
         out[i] = page
+    return out
+
+
+_TOC_SKIP = re.compile(r'^[\s\u3000]*(?:[❍○●◦ㅇ•∙‧·\-–※*▶►]|\d{1,2}[.)]|[가-하][.)]|\(\d)')
+
+
+def toc_missing(toc, P, last, hit, sig):
+    """본문에 있는데 목차에 없는 제목 찾기. toc: [(idx, 제목, 쪽)], P: [(idx, 글, 쪽)], hit: {목차 idx: (본문 idx, 점수)},
+    sig(본문 idx) → 모양 표시. 돌려줌: [(붙일 목차 idx, 제목, 쪽)] (목차에 있는 제목과 같은 모양인 문단만)"""
+    good = {i: j for i, (j, sc) in hit.items() if sc >= 2}
+    if not good:
+        return []
+    kinds = set(filter(None, (sig(j) for j in good.values())))
+    used = set(j for j, _ in hit.values())
+    norms = [toc_norm(t) for _, t, _ in toc]
+    order = sorted(good.items(), key=lambda x: x[1])  # 본문 순서대로 (목차 idx, 본문 idx)
+    out = []
+    for j, txt, pg in P:
+        if j <= last or j in used:
+            continue
+        t = txt.strip()
+        n = toc_norm(t)
+        if not (4 <= len(n) and len(t) <= 60) or _TOC_SKIP.match(t) or '\t' in t:
+            continue
+        if any(toc_score(x, n) for x in norms if x):
+            continue
+        if sig(j) not in kinds:
+            continue
+        prev = [ti for ti, bj in order if bj < j]
+        anchor = prev[-1] if prev else None
+        if anchor is None:
+            continue
+        out.append((anchor, t, pg, j))
     return out
 
 
@@ -2203,8 +2239,8 @@ class _More:
                 best, page = sc, (k[0] if k else None)
         return page
 
-    def toc_pages(self):
-        """목차(제목 …… 쪽) 줄의 쪽 번호를 실제 제목이 있는 쪽으로 고침.
+    def toc_pages(self, add_missing=True):
+        """목차(제목 …… 쪽) 줄의 쪽 번호를 실제 제목이 있는 쪽으로 고침. add_missing: 목차에 없는 새 제목도 넣기.
         돌려줌: (고친 수, 목차 줄 수, [(제목, 옛 쪽, 새 쪽 또는 None)])"""
         h = self.ok()
         P = self._body_paras()
@@ -2212,7 +2248,8 @@ class _More:
         if not toc:
             raise RuntimeError('목차 줄(제목 …… 쪽 번호)을 찾지 못했습니다. 제목과 쪽 번호 사이에 점선(탭) 또는 …… 이 있어야 합니다.')
         last = toc[-1][0]
-        found = toc_find([(i, t) for i, t, _ in toc], [(i, t, pg) for i, t, pg in P if i > last])
+        hit = {}
+        found = toc_find([(i, t) for i, t, _ in toc], [(i, t, pg) for i, t, pg in P if i > last], hit)
         for i, t, _ in toc:
             if found[i] is None and not re.match(r'^[\s\u3000]*[Ⅰ-Ⅻ]', t):
                 found[i] = _try_val(self._find_page, t, last)
@@ -2241,9 +2278,89 @@ class _More:
                 h.HAction.Run('Delete')
             self._insert(str(new))
             n += 1
+        # 본문에 새로 넣은 제목이 목차에 없으면: 바로 위 제목의 목차 줄을 복사해 그 아래에 넣고 글·쪽만 바꿈
+        add = _try_val(toc_missing, toc, P, last, hit, self._para_sig) if add_missing else None
+        added = 0
+        if add:
+            titles = dict((i, t) for i, t, _ in toc)
+            olds = dict((i, o) for i, _, o in toc)
+            # 같은 목차 줄 아래 여러 개면 본문 순서대로 보이게: 아래(뒤) 것부터 넣음 (목차 줄 번호가 안 밀림)
+            for anchor, title, pg, _j in sorted(add, key=lambda x: (x[0], x[3]), reverse=True):
+                num = found.get(anchor)
+                num = str(num) if num is not None else olds[anchor]
+                if _try_val(self._toc_clone, anchor, titles[anchor].strip(), num, title, pg):
+                    added += 1
+                    rep.append((title, '＋', pg))
+        n += added
         h.HAction.Run('Cancel')
         h.SetPos(0, toc[0][0], 0)
         return n, len(toc), rep
+
+    def _para_sig(self, pi):
+        """문단 모양 표시: (왼쪽 여백, 들여쓰기, 정렬, 끝 글자 크기·굵기·색·글꼴)"""
+        h = self.hwp
+        if not h.SetPos(0, pi, 0):
+            return None
+        out = []
+        try:
+            ps = h.HParameterSet.HParaShape
+            h.HAction.GetDefault('ParagraphShape', ps.HSet)
+            out += [ps.LeftMargin, ps.Indentation, ps.AlignType]
+        except Exception:
+            pass
+        h.HAction.Run('MoveParaEnd')
+        try:
+            cs = h.HParameterSet.HCharShape
+            h.HAction.GetDefault('CharShape', cs.HSet)
+            out += [cs.Height, cs.Bold, cs.TextColor, cs.FaceNameHangul]
+        except Exception:
+            pass
+        return tuple(out) or None
+
+    def _toc_clone(self, anchor, old_title, num, title, pg):
+        """목차 줄(anchor)을 복사해 바로 아래에 붙이고, 제목·쪽 번호만 바꿈"""
+        h = self.hwp
+        h.HAction.Run('Cancel')
+        h.SetPos(0, anchor, 0)
+        h.HAction.Run('MoveParaBegin')
+        h.HAction.Run('MoveSelParaEnd')
+        if not h.HAction.Run('Copy'):
+            return False
+        h.HAction.Run('Cancel')
+        h.HAction.Run('MoveParaEnd')
+        h.HAction.Run('BreakPara')
+        if not h.HAction.Run('Paste'):
+            h.HAction.Run('Undo')
+            return False
+        h.HAction.Run('MoveParaEnd')
+        if num:
+            for _ in range(len(num)):
+                h.HAction.Run('MoveSelLeft')
+            if (self.selected_text() or '').strip() == num:
+                h.HAction.Run('Delete')
+            else:
+                h.HAction.Run('Cancel')
+                h.HAction.Run('MoveParaEnd')
+        self._insert(str(pg))
+        # 쪽 번호 앞 → 점선 탭·빈칸 건너 → 제목 끝
+        h.HAction.Run('MoveParaEnd')
+        for _ in range(len(str(pg))):
+            h.HAction.Run('MoveLeft')
+        for _ in range(6):
+            h.HAction.Run('MoveSelLeft')
+            t = self.selected_text() or ''
+            h.HAction.Run('Cancel')  # 커서는 왼쪽(옮긴 쪽)에 남음
+            if t.strip():
+                h.HAction.Run('MoveRight')
+                break
+        for _ in range(len(old_title)):
+            h.HAction.Run('MoveSelLeft')
+        if (self.selected_text() or '').strip() == old_title:
+            h.HAction.Run('Delete')
+            self._insert(title)
+        else:
+            h.HAction.Run('Cancel')
+        return True
 
     # ----- 문서 검사: 오타·띄어쓰기·표기·자간 (열린 문서 본문, 또는 선택한 문단) -----
     def doc_check(self, limit=20000):

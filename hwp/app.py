@@ -191,7 +191,7 @@ HELP = {
     '캡션 넣기': '커서가 있는 표에 캡션(표 번호·제목 자리)을 답니다',
     '서식 점검': '문서 전체 문단의 글꼴·크기·자간·장평·줄 간격·스타일·여백을 세어 서로 다른 것을 알려 줍니다',
     '문서 검사': '열린 문서의 오타·띄어쓰기·날짜·시각·숫자 표기·괄호 짝·자간을 찾아 목록으로. 두 번 누르면 그 자리로, 한 번에 고치기도 됩니다',
-    '목차 쪽 번호': '목차(제목 …… 쪽) 줄마다 그 제목이 실제로 있는 쪽을 찾아 쪽 번호를 고칩니다. 문서를 고친 뒤 마지막에 누르세요',
+    '목차 쪽 번호': '목차(제목 …… 쪽) 줄마다 그 제목이 실제로 있는 쪽을 찾아 쪽 번호를 고칩니다. 본문에 새로 넣은 제목(목차 제목과 같은 모양)이 목차에 없으면 바로 위 목차 줄을 복사해 넣고 쪽 번호까지. 문서를 고친 뒤 마지막에 누르세요',
     '문단 다듬기': '문서 본문 문단마다 정렬·어절(단어 안 잘리게)·내어쓰기(□ ○ - 뒤 첫 글자에 맞춤)·줄 간격을 한 번에 맞춥니다',
     '여백 기준': '여백 기준 하나를 골라 문서 전체(모든 구역)를 그 여백으로 맞춥니다',
     '문서 취합': '부서에서 받은 한글 파일 여러 개를 새 문서 하나로 합칩니다 (용지·여백 통일, 부서 소제목, 새 쪽, 자간 정리). 저장한 명단(직제순·팀별) 순서로 정렬하고, [제출 현황 체크]로 안 낸 부서를 O·X 표와 엑셀로 확인합니다.',
@@ -247,7 +247,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.23-a'
+VERSION = '2026.12.23-b'
 
 
 def _try_call(f, *a):
@@ -2316,11 +2316,14 @@ class App:
             n, total, rep = self.hwp.toc_pages()
             miss = [t for t, o, x in rep if x is None]
             w = self._win('목차 쪽 번호 맞추기')
-            lines = ['%s  %s → %s%s' % ('✔' if x is not None and str(x) == o else ('✎' if x is not None else '?'), t, o or '(없음)', x if x is not None else '못 찾음',
+            lines = [('＋  %s → %s쪽  (목차에 새로 넣음)' % (t, x)) if o == '＋' else
+                     '%s  %s → %s%s' % ('✔' if x is not None and str(x) == o else ('✎' if x is not None else '?'), t, o or '(없음)', x if x is not None else '못 찾음',
                                      '' if x is None or str(x) == o else ('  (넣음)' if not o else '  (고침)')) for t, o, x in rep]
+            nadd = sum(1 for _, o, _x in rep if o == '＋')
             self._text(w, '\n'.join(lines), 20).pack(fill='both', expand=True, padx=6, pady=4)
-            self.say('목차 %d줄 중 %d줄의 쪽 번호를 넣거나 고쳤습니다.%s 되돌리려면 Ctrl+Z' % (
-                total, n, ' 못 찾은 제목 %d개(?)는 본문 제목과 글자가 다른지 확인하세요.' % len(miss) if miss else ''))
+            self.say('목차 %d줄 중 %d줄의 쪽 번호를 넣거나 고쳤습니다.%s%s 되돌리려면 Ctrl+Z' % (
+                total, n - nadd, (' 본문에 새로 넣은 제목 %d개를 목차에 넣었습니다(＋).' % nadd) if nadd else '',
+                ' 못 찾은 제목 %d개(?)는 본문 제목과 글자가 다른지 확인하세요.' % len(miss) if miss else ''))
         self.guard(f)
 
     def polish_win(self):
