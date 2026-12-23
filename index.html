@@ -313,7 +313,7 @@ body.wide .tabs{order:-1;margin:0 0 10px;grid-template-columns:repeat(5,minmax(0
   </div>
  </div>
 </main>
-<footer class="band"><div class="in"><b>앱 버전 2026.12.22-b</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
+<footer class="band"><div class="in"><b>앱 버전 2026.12.23-a</b> · 작성 중인 글은 이 폰(브라우저)에만 임시 저장됩니다. 한 번 열어 두면 인터넷 없이도 열립니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <footer class="band"><div class="in">작성 중인 글은 이 브라우저에만 임시 저장됩니다. 한글 프로그램을 직접 조작하지 않으며, 결과를 복사해 붙여넣는 방식입니다.</div></footer>
 <nav class="mbar" aria-label="빠른 동작"><button id="mb-undo">되돌리기</button><button id="mb-pv">미리보기</button><button id="mb-cpt">글자 복사</button><button id="mb-cph" class="k">서식 복사</button></nav>
 <div class="toast" id="toast" role="status"></div>
@@ -1416,8 +1416,8 @@ async function hwpxToc(f){if(!/\.hwpx$/i.test(f.name))throw new Error(/\.hwp$/i.
  for(const e of secs){const S=await rd(e);phys++;let lastV=-1;const stack=[];e._S=S;
   const tk=/<hp:p\b[^>]*>|<\/hp:p>|<hp:lineseg\b[^>]*vertpos="(\d+)"[^>]*>|<hp:newNum\b[^>]*>|<hp:tab\b[^>]*\/>|<hp:t(?:\s[^>]*)?>([\s\S]*?)<\/hp:t>/g;let m;
   while((m=tk.exec(S))){const s=m[0];
-   if(s.startsWith('<hp:p ')||s==='<hp:p>'){const top=!stack.length;if(top&&/pageBreak="1"/.test(s)&&lastV>=0){phys++;lastV=-1}stack.push({top,open:s,text:'',ts:[],kids:[],page:null,sec:e})}
-   else if(s==='</hp:p>'){const p=stack.pop();if(!p)continue;if(p.top){if(p.page==null)p.page=phys;p.kids.forEach(k=>k.page=p.page);all.push(p,...p.kids)}else if(stack.length)stack[0].kids.push(p,...p.kids)}
+   if(s.startsWith('<hp:p ')||s==='<hp:p>'){const top=!stack.length;if(top&&/pageBreak="1"/.test(s)&&lastV>=0){phys++;lastV=-1}stack.push({top,open:s,oi:m.index,text:'',ts:[],kids:[],page:null,sec:e})}
+   else if(s==='</hp:p>'){const p=stack.pop();if(!p)continue;p.ci=m.index+7;if(p.top){if(p.page==null)p.page=phys;p.kids.forEach(k=>k.page=p.page);all.push(p,...p.kids)}else if(stack.length)stack[0].kids.push(p,...p.kids)}
    else if(m[1]!=null){if(stack.length===1){noLayout=false;const v=+m[1];if(v<lastV)phys++;lastV=v;if(stack[0].page==null)stack[0].page=phys}}
    else if(s.startsWith('<hp:newNum')&&/numType="PAGE"/.test(s)){const n=+((s.match(/\bnum="(\d+)"/)||[0,1])[1]);off=phys-n}
    else if(s.startsWith('<hp:tab')){const p=stack[stack.length-1];if(p)p.text+='\t'}
@@ -1428,24 +1428,44 @@ async function hwpxToc(f){if(!/\.hwpx$/i.test(f.name))throw new Error(/\.hwp$/i.
  if(!toc.length)throw new Error('목차 줄(제목 …… 쪽 번호)을 찾지 못했습니다');
  const last=toc[toc.length-1].i,rest=all.slice(last+1);
  for(const x of toc){const t=tocNorm(x.m[1]);x.title=x.m[1].trim();x.old=x.m[2]||'';x.new=null;if(t.length<2)continue;
-  let best=0;for(const p of rest){const sc=tocScore(t,tocNorm(p.text));if(sc>best){best=sc;x.new=p.pn;x.fz=sc<2;if(sc>=2)break}}}
+  let best=0;for(const p of rest){const sc=tocScore(t,tocNorm(p.text));if(sc>best){best=sc;x.new=p.pn;x.fz=sc<2;x.bp=p;if(sc>=2)break}}}
  toc.forEach((x,k)=>{if(x.new==null&&/^[\s\u3000]*[Ⅰ-Ⅻ]/.test(x.title)){const nx=toc.slice(k+1).find(y=>y.new!=null);if(nx)x.new=nx.new}});
  let n=0;const edits=new Map(),put=(sec,t,nr)=>{const m=edits.get(sec)||edits.set(sec,new Map()).get(sec);if(t.orig==null)t.orig=t.raw;t.raw=nr;m.set(t.at,[t.at,t.orig,nr])};
  for(const x of toc){if(x.new==null||String(x.new)===x.old)continue;
   let tn,nr;if(x.old){const re=new RegExp('(^|[^0-9])'+x.old+'([ \\u3000]*)$');tn=[...x.p.ts].reverse().find(t=>/\d/.test(t.tx));if(!tn||!re.test(tn.raw))continue;nr=tn.raw.replace(re,'$1'+x.new+'$2')}
   else{tn=x.p.ts[x.p.ts.length-1];if(!tn)continue;nr=tn.raw+x.new}
   put(x.p.sec,tn,nr);x.done=1;n++}
+ /* 본문에 새로 넣은 제목(목차에 있는 제목과 같은 글자·문단 모양)이 목차에 없으면 목차 줄을 하나 복사해 넣음 */
+ const addT=[];{const sig=p=>{const o=p.sec._S.slice(p.oi,p.oi+4000);return [p.top?1:0,(p.open.match(/paraPrIDRef="(\d+)"/)||[])[1],(o.match(/charPrIDRef="(\d+)"/)||[])[1]].join('|')};
+  const used=new Set(toc.map(x=>x.bp).filter(Boolean)),kinds=new Set(toc.filter(x=>x.bp&&!x.fz&&x.bp.top).map(x=>sig(x.bp)));
+  const hs=rest.filter(p=>p.top&&!used.has(p)&&kinds.has(sig(p))&&tocNorm(p.text).length>=4&&p.text.trim().length<=60&&!toc.some(x=>tocScore(tocNorm(x.m[1]),tocNorm(p.text))));
+  const ins=new Map();let uid=1;const ord=p=>all.indexOf(p);
+  for(const h of hs){const ai=ord(h),mt=toc.filter(x=>x.bp&&x.bp.top&&x.p.top);
+   const prev=mt.filter(x=>ord(x.bp)<ai).sort((a,b)=>ord(b.bp)-ord(a.bp))[0],tp=prev||mt.sort((a,b)=>ord(a.bp)-ord(b.bp))[0];if(!tp)continue;
+   let X=tp.p.sec._S.slice(tp.p.oi,tp.p.ci).replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g,'').replace(/\binstid="(\d+)"/g,(_,v)=>`instid="${+v+7000+uid*10}"`).replace(/(<hp:(?:container|pic|rect|ellipse|tbl)\b[^>]*?\bid=")(\d+)"/g,(_,a,v)=>a+(+v?+v+uid:0)+'"');uid++;
+   const title=h.text.replace(/\t[\s\S]*$/,'').trim();let first=true,hit=false;
+   X=X.replace(/<hp:t(\s[^>]*)?>([\s\S]*?)<\/hp:t>/g,(w,at,raw)=>{if(hit)return w;const k=raw.search(/<hp:tab\b/);
+    if(k<0){const lead=first?(xUnesc(raw).match(/^[ \u3000]*/)[0]):'';if(xUnesc(raw).trim())first=false;return `<hp:t${at||''}>${lead}</hp:t>`}
+    hit=true;const pre=xUnesc(raw.slice(0,k)),lead=first?pre.match(/^[ \u3000]*/)[0]:' ',tab=raw.slice(k).match(/<hp:tab\b[^>]*\/>/)[0];
+    return `<hp:t${at||''}>${esc(lead+title)}${tab}${h.pn}</hp:t>`});
+   if(!hit)continue;
+   const at=prev?tp.p.ci:tp.p.oi,key=tp.p.sec.name+':'+at,L=ins.get(key)||{sec:tp.p.sec,at,xs:[]};L.xs.push(X);ins.set(key,L);
+   addT.push({p:{open:tp.p.open,ts:[],sec:tp.p.sec},title,new:h.pn})}
+  for(const L of ins.values()){const m=edits.get(L.sec)||edits.set(L.sec,new Map()).get(L.sec);m.set('ins'+L.at,[L.at,'',L.xs.join('')])}}
+ n+=addT.length;
  /* 번호 위아래 맞춤: 점선(채움) 탭이 왼쪽 탭이면 오른쪽 탭으로 */
  const hd=ents.find(e=>/Contents\/header\.xml$/i.test(e.name));let aligned=0;
  if(hd){let H=await rd(hd);const tabOf=id=>((H.match(new RegExp('<hh:paraPr id="'+id+'"[^>]*tabPrIDRef="(\\d+)"'))||[])[1]);
   const fix=new Set();for(const x of toc){const pid=(x.p.open||'').match(/paraPrIDRef="(\d+)"/);const tid=pid&&tabOf(pid[1]);if(tid!=null)fix.add(tid)}
   for(const tid of fix){H=H.replace(new RegExp('(<hh:tabPr id="'+tid+'"[\\s\\S]*?</hh:tabPr>)'),blk=>blk.replace(/<hh:tabItem\b[^>]*>/g,ti=>/leader="NONE"/.test(ti)||/type="RIGHT"/.test(ti)?ti:(aligned++,ti.replace(/type="\w+"/,'type="RIGHT"'))))}
   if(aligned){const u=new TextEncoder().encode(H);Object.assign(hd,{data:u,method:0,crc:crc32(u),us:u.length});
-   for(const x of toc)for(const t of x.p.ts){if(!/<hp:tab\b/.test(t.raw)||/type="2"/.test(t.raw))continue;const nr=t.raw.replace(/(<hp:tab\b[^>]*?)type="\d+"/g,'$1type="2"');
+   for(const x of [...toc,...addT])for(const t of x.p.ts){if(!/<hp:tab\b/.test(t.raw)||/type="2"/.test(t.raw))continue;const nr=t.raw.replace(/(<hp:tab\b[^>]*?)type="\d+"/g,'$1type="2"');
     put(x.p.sec,t,nr)}}}
  for(const [e,mm] of edits){let S=e._S;const rs=[...mm.values()].sort((a,b)=>b[0]-a[0]);for(const [at,a,b] of rs)S=S.slice(0,at)+b+S.slice(at+a.length);const u=new TextEncoder().encode(S);Object.assign(e,{data:u,method:0,crc:crc32(u),us:u.length})}
  secs.forEach(e=>delete e._S);
- return {blob:zipBuild(ents),n,aligned,rows:toc.map(x=>({title:x.title,old:x.old,new:x.new,done:x.done,fz:x.fz}))}}
+ const rows=toc.map(x=>({title:x.title,old:x.old,new:x.new,done:x.done,fz:x.fz}));
+ for(const a of addT)rows.push({title:a.title,old:'',new:a.new,done:1,added:1});
+ return {blob:zipBuild(ents),n,aligned,added:addT.length,rows}}
 /* 한 번에 다듬기에서 자동으로는 안 고치는 것: 사람이 일부러 맞춘 모양 */
 function plKeep(t,r){if(/겹쳤/.test(r.m)){const after=t.slice(r.idx+r.len);if(r.len>=3||/^[※*]/.test(after))return true}
  if(/날짜/.test(r.m)&&/\([^)]*$/.test(t.slice(0,r.idx)))return true;return false}
@@ -2090,7 +2110,7 @@ function bizTab(){
   draw()}
  if(s==='toc'){$('#tcfi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const o=$('#tcout');o.innerHTML='<p class="note">읽는 중…</p>';
    try{const r=await hwpxToc(f),out=f.name.replace(/(\.[^.]+)$/,'_목차$1');
-    o.innerHTML=`<p><b>${r.rows.length}줄 중 ${r.n}줄</b>의 쪽 번호를 넣거나 고쳤습니다.${r.aligned?' 번호가 위아래로 맞도록 점선 탭을 오른쪽 끝 맞춤으로 바꿨습니다.':''}</p><table class="mini"><tr><th>목차 제목</th><th>전</th><th>실제 쪽</th></tr>${r.rows.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.old)||'(없음)'}</td><td>${x.new==null?'<span style="color:#c0392b">못 찾음</span>':(x.done?`<b style="color:#1d6f42">${x.new}</b>`:x.new)+(x.fz?' <small title="본문 제목 글자가 조금 달라 붙임 번호·비슷한 글자로 찾았습니다">≈ 비슷한 제목</small>':'')}</td></tr>`).join('')}</table>
+    o.innerHTML=`<p><b>${r.rows.length}줄 중 ${r.n}줄</b>의 쪽 번호를 넣거나 고쳤습니다.${r.added?` 본문에 새로 들어간 제목 <b>${r.added}개</b>를 목차에 넣었습니다 (같은 모양으로, 표 맨 아래 ＋ 표시).`:''}${r.aligned?' 번호가 위아래로 맞도록 점선 탭을 오른쪽 끝 맞춤으로 바꿨습니다.':''}</p><table class="mini"><tr><th>목차 제목</th><th>전</th><th>실제 쪽</th></tr>${r.rows.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.old)||'(없음)'}</td><td>${x.new==null?'<span style="color:#c0392b">못 찾음</span>':(x.done?`<b style="color:#1d6f42">${x.new}</b>`:x.new)+(x.fz?' <small title="본문 제목 글자가 조금 달라 붙임 번호·비슷한 글자로 찾았습니다">≈ 비슷한 제목</small>':'')+(x.added?' <small style="color:#1d6f42">＋ 목차에 새로 넣음</small>':'')}</td></tr>`).join('')}</table>
     ${r.rows.some(x=>x.fz)?'<p class="note">≈ 비슷한 제목 = 본문 제목 글자가 목차와 조금 달라 붙임 번호와 비슷한 글자로 찾은 것입니다. 한 번 확인해 보세요.</p>':''}
     ${r.rows.some(x=>x.new==null)?'<p class="note">못 찾음 = 본문에 같은 제목이 없음 (글자가 다르거나 그림·표 제목). 목차 쪽 글자를 본문 제목과 같게 고쳐 보세요.</p>':''}
     <div class="xb"><button class="k" id="tcsv">고친 파일 저장</button></div>`;$('#tcsv').onclick=()=>saveBlob(r.blob,out)}catch(x){o.innerHTML=`<p class="note">⚠ ${esc(x.message)}</p>`}}}
