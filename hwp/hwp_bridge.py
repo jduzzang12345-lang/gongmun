@@ -1675,6 +1675,78 @@ class _More:
         return fixed, failed, seen
 
 
+    def _page(self):
+        try:
+            return int(self.hwp.KeyIndicator()[3])
+        except Exception:
+            return None
+
+    def _page_of(self, lid, pi, end=False):
+        h = self.hwp
+        if not h.SetPos(lid, pi, 0):
+            return None
+        if end:
+            h.HAction.Run('MoveParaEnd')
+        return self._page()
+
+    def fit_page(self):
+        """드래그한 부분(없으면 지금 쪽 + 다음 쪽)을 한 쪽에 들어가게: 줄간격 → 글자 크기 → 자간 순으로 조금씩 줄임.
+        안 들어가면 원래대로 되돌림. 돌려줌: (성공, 한 일 목록, 시작 쪽)"""
+        h = self.ok()
+        sel = self._sel_paras()
+        h.HAction.Run('Cancel')
+        if sel:
+            lid, p0, p1 = sel
+        else:
+            lid, cur = h.GetPos()[0], h.GetPos()[1]
+            P = self._page()
+            if P is None:
+                raise RuntimeError('쪽 번호를 읽지 못했습니다. 한 쪽에 넣을 부분을 드래그하고 눌러 주세요.')
+            p0 = cur
+            while p0 > 0 and self._page_of(lid, p0 - 1, True) == P:
+                p0 -= 1
+            p1 = cur
+            for _ in range(400):
+                pg = self._page_of(lid, p1 + 1)
+                q = h.GetPos()
+                if pg is None or q[0] != lid or q[1] != p1 + 1 or pg > P + 1:
+                    break
+                p1 += 1
+        P0 = self._page_of(lid, p0)
+
+        def fits():
+            return self._page_of(lid, p1, True) == P0
+
+        def sel_all():
+            h.SetPos(lid, p1, 0)
+            h.HAction.Run('MoveParaEnd')
+            e = h.GetPos()[2]
+            if lid == 0:
+                h.SelectText(p0, 0, p1, e)
+            else:
+                h.SetPos(lid, p0, 0)
+                h.HAction.Run('MoveListBegin')
+                h.HAction.Run('MoveSelListEnd')
+
+        if fits():
+            return True, [], P0
+        plan = [('ParagraphShapeDecreaseLineSpacing', '줄간격 −10%')] * 3 + \
+               [('CharShapeHeightDecrease', '글자 −1pt'), ('ParagraphShapeDecreaseLineSpacing', '줄간격 −10%'),
+                ('CharShapeSpacingDecrease', '자간 −1%'), ('CharShapeSpacingDecrease', '자간 −1%'),
+                ('CharShapeHeightDecrease', '글자 −1pt')]
+        done, n = [], 0
+        for act, label in plan:
+            sel_all()
+            if h.HAction.Run(act):
+                n += 1
+                done.append(label)
+            h.HAction.Run('Cancel')
+            if fits():
+                return True, done, P0
+        for _ in range(n):
+            h.HAction.Run('Undo')
+        return False, done, P0
+
     # ----- 표정리 All In One: 엑셀에서 붙여 온 표를 공문식으로 한 번에 -----
     def _body_w(self):
         h = self.hwp

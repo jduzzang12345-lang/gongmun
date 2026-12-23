@@ -148,6 +148,7 @@ HELP = {
     '자간 0': '자간을 0으로 되돌리기',
     '표정리 All In One': '커서가 있는 표를 한 번에: 이상한 공백·배경색·형광 지움 → 맑은 고딕·가운데·진한 첫 줄(하늘색) → 공문식 테두리 → 너비를 본문 폭에 맞춤',
     '자간 사냥': '한 줄 맞춤(영주시 업무서식): 두 줄로 넘어간 문단을 자간을 1%씩 줄여(한도까지) 한 줄로. 한도까지 줄여도 길면 두 줄로 두고 둘째 줄을 글자 시작에 맞춤. 글머리(□ ○ -)는 자간 그대로. [사냥 설정]에서 꼬리 글자만 당기기로 바꿀 수 있음',
+    '한 쪽에 맞추기': '다음 쪽으로 조금 넘친 내용을 한 쪽에 들어가게. 줄간격 → 글자 크기 → 자간 순으로 조금씩 줄이다가 들어가면 멈춤. 드래그하면 그 부분만, 안 하면 지금 쪽 + 다음 쪽. 너무 많이 넘치면 원래대로 되돌림',
     '사냥 설정': '자간 사냥 기준: 몇 글자 이하 꼬리줄을, 자간 몇 %까지 줄여 당길지',
     '어절 정리 해제': '[어절 정리]를 풀기: 글자 단위 줄바꿈 + 자간 0',
     '반으로 가르기': '지금 칸을 세로로 두 칸으로 나누기',
@@ -246,7 +247,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.22-e'
+VERSION = '2026.12.23-a'
 
 
 def _try_call(f, *a):
@@ -486,6 +487,7 @@ class App:
             g.columnconfigure(i, weight=1)
         self.btn(g, '자간 사냥 (꼬리 줄 당기기)', lambda: self.hunt(), True, help_key='자간 사냥').grid(row=1, column=0, columnspan=3, sticky='nsew', padx=1, pady=1)
         self.btn(g, '사냥 설정', self.hunt_opt, help_key='사냥 설정').grid(row=1, column=3, sticky='nsew', padx=1, pady=1)
+        self.btn(g, '📄 한 쪽에 맞추기 (넘친 줄 당기기)', self.fit_page, True, help_key='한 쪽에 맞추기').grid(row=2, column=0, columnspan=4, sticky='nsew', padx=1, pady=1)
 
         g = self.section(f, '바꾸기')
         self.grid(g, ['AI → 개조식', '공문 → AI', '엔터 정리', '여백 정리'], 2, strong={'AI → 개조식'})
@@ -842,6 +844,17 @@ class App:
                     if r and r[1]:
                         m += ' → 둘째 줄을 글자 시작에 맞춰 내어쓰기 %d문단' % r[1]
             self.say(m + '\n되돌리려면 ↶')
+        self.guard(f)
+
+    def fit_page(self):
+        def f():
+            ok, done, pg = self.hwp.fit_page()
+            if ok and not done:
+                return self.say('이미 한 쪽(%s쪽)에 다 들어가 있습니다 👍' % pg)
+            if ok:
+                return self.say('한 쪽에 맞췄습니다 (%s쪽): %s\n되돌리려면 ↶ 를 여러 번' % (pg, ' → '.join(done)))
+            self.say('줄간격·글자·자간을 꽤 줄여도 한 쪽에 안 들어가서 원래대로 되돌렸습니다.\n'
+                     '내용을 조금 줄이거나, 한 쪽에 넣을 부분만 드래그하고 다시 눌러 보세요.', True)
         self.guard(f)
 
     def hunt_opt(self):
