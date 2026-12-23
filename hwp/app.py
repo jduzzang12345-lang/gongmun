@@ -148,6 +148,7 @@ HELP = {
     '자간 0': '자간을 0으로 되돌리기',
     '표정리 All In One': '커서가 있는 표를 한 번에: 이상한 공백·배경색·형광 지움 → 맑은 고딕·가운데·진한 첫 줄(하늘색) → 공문식 테두리 → 너비를 본문 폭에 맞춤',
     '자간 사냥': '한 줄 맞춤(영주시 업무서식): 두 줄로 넘어간 문단을 자간을 1%씩 줄여(한도까지) 한 줄로. 한도까지 줄여도 길면 두 줄로 두고 둘째 줄을 글자 시작에 맞춤. 글머리(□ ○ -)는 자간 그대로. [사냥 설정]에서 꼬리 글자만 당기기로 바꿀 수 있음',
+    '문단 간격 맞추기': '□ ○ - ※ 종류마다 문단 위 간격을 같게, 띄우려고 넣은 빈 줄은 지우고 간격으로. 줄 간격(문단 안)과 문단 간격(문단 사이)을 구분해 깔끔하게',
     '한 쪽에 맞추기': '다음 쪽으로 조금 넘친 내용을 한 쪽에 들어가게. 줄간격 → 글자 크기 → 자간 순으로 조금씩 줄이다가 들어가면 멈춤. 드래그하면 그 부분만, 안 하면 지금 쪽 + 다음 쪽. 너무 많이 넘치면 원래대로 되돌림',
     '사냥 설정': '자간 사냥 기준: 몇 글자 이하 꼬리줄을, 자간 몇 %까지 줄여 당길지',
     '어절 정리 해제': '[어절 정리]를 풀기: 글자 단위 줄바꿈 + 자간 0',
@@ -247,7 +248,7 @@ HELP = {
 }
 
 
-VERSION = '2026.12.23-b'
+VERSION = '2026.12.23-c'
 
 
 def _try_call(f, *a):
@@ -488,6 +489,8 @@ class App:
         self.btn(g, '자간 사냥 (꼬리 줄 당기기)', lambda: self.hunt(), True, help_key='자간 사냥').grid(row=1, column=0, columnspan=3, sticky='nsew', padx=1, pady=1)
         self.btn(g, '사냥 설정', self.hunt_opt, help_key='사냥 설정').grid(row=1, column=3, sticky='nsew', padx=1, pady=1)
         self.btn(g, '📄 한 쪽에 맞추기 (넘친 줄 당기기)', self.fit_page, True, help_key='한 쪽에 맞추기').grid(row=2, column=0, columnspan=4, sticky='nsew', padx=1, pady=1)
+
+        self.btn(g, '↕ 문단 간격 맞추기 (빈 줄 → 간격)', self.gap_win, True, help_key='문단 간격 맞추기').grid(row=3, column=0, columnspan=4, sticky='nsew', padx=1, pady=1)
 
         g = self.section(f, '바꾸기')
         self.grid(g, ['AI → 개조식', '공문 → AI', '엔터 정리', '여백 정리'], 2, strong={'AI → 개조식'})
@@ -856,6 +859,38 @@ class App:
             self.say('줄간격·글자·자간을 꽤 줄여도 한 쪽에 안 들어가서 원래대로 되돌렸습니다.\n'
                      '내용을 조금 줄이거나, 한 쪽에 넣을 부분만 드래그하고 다시 눌러 보세요.', True)
         self.guard(f)
+
+    def gap_win(self):
+        c = self.conf.get('gaps', {})
+        w = self._win('문단 간격 맞추기')
+        tk.Label(w, text='글머리 종류마다 문단 위 간격을 같게 맞춥니다. (단위 pt, 드래그하면 그 부분만, 아니면 본문 전체)\n'
+                         '줄 간격 = 문단 안 줄 사이 / 문단 간격 = 문단과 문단 사이', bg='white', fg=INK, font=FONT, justify='left').pack(anchor='w', padx=6, pady=4)
+        fr = tk.Frame(w, bg='white')
+        fr.pack(fill='x', padx=6)
+        vs = {}
+        for r, (k, lab, d) in enumerate([('0', 'Ⅰ 큰 제목 앞', 15), ('1', '□ 앞', 10), ('2', '○ 앞', 4), ('3', '- 앞', 0), ('4', '※ 앞', 0), ('blank', '빈 줄 1줄 대신', 8)]):
+            tk.Label(fr, text=lab, bg='white', font=FONT).grid(row=r, column=0, sticky='w')
+            vs[k] = tk.IntVar(value=int(c.get(k, d)))
+            tk.Spinbox(fr, from_=0, to=40, width=4, textvariable=vs[k], font=FONT).grid(row=r, column=1, padx=4, pady=1)
+            tk.Label(fr, text='pt', bg='white', font=FONT).grid(row=r, column=2, sticky='w')
+        kb = tk.BooleanVar(value=c.get('kill', True))
+        tk.Checkbutton(w, text='띄우려고 넣은 빈 줄(1~2줄)은 지우고 문단 간격으로 (표지처럼 빈 줄이 3줄 이상 이어진 곳은 그대로)',
+                       variable=kb, bg='white', font=FONT, wraplength=300, justify='left').pack(anchor='w', padx=6, pady=4)
+
+        def go():
+            try:
+                g = {k: int(v.get()) for k, v in vs.items()}
+            except Exception:
+                return self.say('간격은 숫자로 넣어 주세요', True)
+            self.conf['gaps'] = dict({k: v for k, v in g.items()}, kill=kb.get())
+            save_conf(self.conf)
+            gaps = {int(k) if k.isdigit() else k: v for k, v in g.items()}
+
+            def f():
+                n, rm = self.hwp.para_gaps(gaps, kb.get(), T.level_of)
+                self.say('문단 간격 맞추기: %d문단 간격을 맞추고 빈 줄 %d개를 간격으로 바꿨습니다.\n되돌리려면 Ctrl+Z 여러 번' % (n, rm))
+            self.guard(f)
+        self.btn(w, '맞추기', go, True).pack(fill='x', padx=6, pady=6)
 
     def hunt_opt(self):
         from tkinter import simpledialog

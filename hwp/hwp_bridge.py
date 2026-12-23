@@ -2296,6 +2296,77 @@ class _More:
         h.SetPos(0, toc[0][0], 0)
         return n, len(toc), rep
 
+    def para_gaps(self, gaps, kill_blank=True, level_of=None):
+        """문단 간격 맞추기: 글머리 종류마다 문단 위 간격을 같게(gaps={단계: pt}), 띄우려고 넣은 빈 줄(1~2줄)은 지우고
+        그만큼 다음 문단 위 간격으로. 드래그하면 그 부분만, 아니면 본문 전체. 돌려줌: (간격 맞춘 문단, 지운 빈 줄)"""
+        h = self.ok()
+        sel = self._sel_paras()
+        h.HAction.Run('Cancel')
+        lid, p0, p1 = sel if sel else (0, 0, 20000)
+        info = []  # (문단 번호, 글, 비었나)
+        for pi in range(p0, p1 + 1):
+            if not h.SetPos(lid, pi, 0) or tuple(h.GetPos()[:2]) != (lid, pi):
+                break
+            h.HAction.Run('MoveSelParaEnd')
+            t = (self.selected_text() or '').split('\n')[0].rstrip('\r')
+            h.HAction.Run('Cancel')
+            h.HAction.Run('MoveParaEnd')
+            info.append((pi, t, not t.strip() and h.GetPos()[2] == 0))  # 그림·표가 든 문단은 빈 줄 아님
+        lv = {}
+        for k, (pi, t, empty) in enumerate(info):
+            if empty:
+                continue
+            v = level_of(t) if level_of else None
+            if v is None and t.lstrip()[:1] in '\uf09f\uf0a7•∙▪':
+                v = 3  # 기호 글꼴의 • 줄
+            lead = len(t) - len(t.lstrip(' \u3000'))
+            if v is None and lead <= 1 and len(t.strip()) <= 60:  # □ 가 그림인 제목: 바로 다음 글이 ○ 줄이면 □ 단계로
+                nx = next((x for x in info[k + 1:] if not x[2]), None)
+                if nx and level_of and level_of(nx[1]) == 2 and not t.strip().endswith(('.', '다')):
+                    v = 1
+            lv[pi] = v
+        ops = []  # 아래에서 위로: (문단, pt, 지울 빈 줄 목록)
+        k = 0
+        while k < len(info):
+            pi, t, empty = info[k]
+            if empty:
+                k += 1
+                continue
+            j = k - 1
+            blanks = []
+            while j >= 0 and info[j][2]:
+                blanks.append(info[j][0])
+                j -= 1
+            prev_text = j >= 0
+            v = lv.get(pi)
+            pt = gaps.get(v) if v is not None else None
+            rm = []
+            if kill_blank and blanks and len(blanks) <= 2 and prev_text and (v is not None or lv.get(info[j][0]) is not None):
+                rm = blanks
+                pt = max(pt or 0, gaps.get('blank', 8) * len(blanks))
+            if pt is not None and k > 0:
+                ops.append((pi, pt, rm))
+            k += 1
+        fixed = removed = 0
+        for pi, pt, rm in reversed(ops):
+            h.SetPos(lid, pi, 0)
+            try:
+                ps = h.HParameterSet.HParaShape
+                h.HAction.GetDefault('ParagraphShape', ps.HSet)
+                if int(ps.PrevSpacing) != int(pt * 100):
+                    ps.PrevSpacing = int(pt * 100)
+                    h.HAction.Execute('ParagraphShape', ps.HSet)
+                    fixed += 1
+            except Exception:
+                pass
+            for b in sorted(rm, reverse=True):  # 빈 줄: 그 앞 문단 끝에서 Delete → 빈 줄만 사라지고 앞 문단 모양 유지
+                if h.SetPos(lid, b - 1, 0):
+                    h.HAction.Run('MoveParaEnd')
+                    h.HAction.Run('Delete')
+                    removed += 1
+        h.HAction.Run('Cancel')
+        return fixed, removed
+
     def _para_sig(self, pi):
         """문단 모양 표시: (왼쪽 여백, 들여쓰기, 정렬, 끝 글자 크기·굵기·색·글꼴)"""
         h = self.hwp
